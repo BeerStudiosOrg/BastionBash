@@ -214,13 +214,16 @@ public class GameEndUI : MonoBehaviour {
 
     private void OnShopClicked() {
         EventBus.Publish(new UIClickEvent());
-        GameObject reopenTarget = (gameManager != null && gameManager.CurrentState == GameState.WaveWin)
+        GameState expectedState = gameManager != null ? gameManager.CurrentState : GameState.WaveWin;
+        GameObject reopenTarget = expectedState == GameState.WaveWin
             ? victoryPanel
             : defeatPanel;
         if (reopenTarget != null) reopenTarget.SetActive(false);
 
         upgradeShopUI?.OpenShop(() => {
-            if (reopenTarget != null) reopenTarget.SetActive(true);
+            if (reopenTarget != null && (gameManager == null || gameManager.CurrentState == expectedState)) {
+                reopenTarget.SetActive(true);
+            }
         });
     }
 

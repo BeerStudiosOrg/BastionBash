@@ -43,7 +43,11 @@ public class QuitUI : MonoBehaviour {
     }
 
     private void Update() {
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) {
+        bool cancelPressed = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+        if (!cancelPressed && Gamepad.current != null) {
+            cancelPressed = Gamepad.current.buttonEast.wasPressedThisFrame;
+        }
+        if (cancelPressed) {
             HandleBackNavigation();
         }
     }
@@ -76,7 +80,9 @@ public class QuitUI : MonoBehaviour {
 
         if (gameManager == null ||
             gameManager.CurrentState == GameState.MainMenu ||
-            gameManager.CurrentState == GameState.WavePaused) {
+            gameManager.CurrentState == GameState.WavePaused ||
+            gameManager.CurrentState == GameState.WaveWin ||
+            gameManager.CurrentState == GameState.WaveLost) {
             EventBus.Publish(new UIClickEvent());
             OpenQuitDialog();
         }
@@ -103,6 +109,10 @@ public class QuitUI : MonoBehaviour {
         var safeFitter = quitOverlay.GetComponentInChildren<SafeAreaFitter>(true);
         if (safeFitter != null) {
             safeFitter.ForceRefresh();
+        }
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es != null && cancelQuitButton != null) {
+            es.SetSelectedGameObject(cancelQuitButton.gameObject);
         }
     }
 
@@ -139,6 +149,8 @@ public class QuitUI : MonoBehaviour {
 
     private void HideQuitDialogSilently() {
         if (quitOverlay != null) quitOverlay.SetActive(false);
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es != null) es.SetSelectedGameObject(null);
     }
 }
 

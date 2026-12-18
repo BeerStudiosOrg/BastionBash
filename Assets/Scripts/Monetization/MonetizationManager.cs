@@ -31,6 +31,8 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     private Coroutine activeAdCoroutine;
     private Action<bool> pendingRewardCallback;
     private Action pendingInterstitialCallback;
+    private bool hasPausedTimeScaleForAd;
+    private float preAdTimeScale = 1f;
 
     public bool IsBannerVisible => bannerBarObject != null && bannerBarObject.activeSelf && !IsRemoveAdsActive;
     public bool IsAdOverlayActive => simulatedAdOverlay != null && simulatedAdOverlay.activeInHierarchy;
@@ -108,7 +110,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             return;
         }
 
-        if (activeAdCoroutine != null) StopCoroutine(activeAdCoroutine);
+        CleanupActiveAd();
         pendingInterstitialCallback = onClosed;
         activeAdCoroutine = StartCoroutine(SimulateAdRoutine("Sponsored Interstitial (Preview)", false, null, onClosed));
     }
@@ -123,7 +125,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             return;
         }
 
-        if (activeAdCoroutine != null) StopCoroutine(activeAdCoroutine);
+        CleanupActiveAd();
         string title = placementId == "energy_surge"
             ? "Rewarded Ad Preview: +30 Energy Surge"
             : "Rewarded Ad Preview: 2x Victory Gold";
@@ -163,6 +165,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             activeAdCoroutine = null;
         }
         if (simulatedAdOverlay != null) simulatedAdOverlay.SetActive(false);
+        RestoreAdTimeScale();
 
         var rewardCb = pendingRewardCallback;
         var interstitialCb = pendingInterstitialCallback;
@@ -184,8 +187,13 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             yield break;
         }
 
+        PauseTimeScaleForAd();
         simulatedAdOverlay.SetActive(true);
         if (simulatedAdTitleText != null) simulatedAdTitleText.text = title;
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es != null && simulatedAdSkipButton != null) {
+            es.SetSelectedGameObject(simulatedAdSkipButton.gameObject);
+        }
 
         float remaining = simulatedAdSeconds;
         while (remaining > 0f) {
@@ -197,6 +205,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
         }
 
         simulatedAdOverlay.SetActive(false);
+        RestoreAdTimeScale();
         activeAdCoroutine = null;
         pendingRewardCallback = null;
         pendingInterstitialCallback = null;
@@ -205,11 +214,35 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
         else closedCallback?.Invoke();
     }
 
-    private void OnDisable() {
+    private void PauseTimeScaleForAd() {
+        if (!hasPausedTimeScaleForAd && Time.timeScale > 0f) {
+            preAdTimeScale = Time.timeScale;
+            hasPausedTimeScaleForAd = true;
+            Time.timeScale = 0f;
+        }
+    }
+
+    private void RestoreAdTimeScale() {
+        if (!hasPausedTimeScaleForAd) return;
+        hasPausedTimeScaleForAd = false;
+        if (Mathf.Approximately(Time.timeScale, 0f)) {
+            Time.timeScale = preAdTimeScale;
+        }
+    }
+
+    private void CleanupActiveAd() {
         if (activeAdCoroutine != null) {
             StopCoroutine(activeAdCoroutine);
             activeAdCoroutine = null;
         }
+        if (simulatedAdOverlay != null) simulatedAdOverlay.SetActive(false);
+        RestoreAdTimeScale();
+        pendingRewardCallback = null;
+        pendingInterstitialCallback = null;
+    }
+
+    private void OnDisable() {
+        CleanupActiveAd();
     }
 }
 

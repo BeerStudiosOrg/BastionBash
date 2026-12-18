@@ -29,10 +29,18 @@ public class UpgradeShopUI : MonoBehaviour {
 
     private void OnEnable() {
         EventBus.Subscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
+        EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
     }
 
     private void OnDisable() {
         EventBus.Unsubscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
+        EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
+    }
+
+    private void HandleGameStateChanged(GameStateChangedEvent evt) {
+        if (evt.state == GameState.WavePlaying && IsOpen) {
+            CloseShopSilently();
+        }
     }
 
     private void HandleCampaignUpdated(CampaignUpdatedEvent _) {
@@ -46,14 +54,27 @@ public class UpgradeShopUI : MonoBehaviour {
         BuildCardsIfNeeded();
         if (shopPanel != null) shopPanel.SetActive(true);
         RefreshAll(true);
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es != null && closeButton != null) {
+            es.SetSelectedGameObject(closeButton.gameObject);
+        }
     }
 
     public void CloseShop() {
         EventBus.Publish(new UIClickEvent());
         if (shopPanel != null) shopPanel.SetActive(false);
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es != null) es.SetSelectedGameObject(null);
         var cb = onClosedCallback;
         onClosedCallback = null;
         cb?.Invoke();
+    }
+
+    private void CloseShopSilently() {
+        if (shopPanel != null) shopPanel.SetActive(false);
+        onClosedCallback = null;
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es != null) es.SetSelectedGameObject(null);
     }
 
     private void BuildCardsIfNeeded() {
