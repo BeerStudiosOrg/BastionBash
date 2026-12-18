@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9894be84b71ff094c8ed5402c12f38f2, type: 3}
+  m_Name: Wave23
+  m_EditorClassIdentifier: SiegeFront.Runtime::WaveData
+  waveNumber: 23
+  spawnList:
+  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
+    spawnTime: 1.5
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 4.83
+  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
+    spawnTime: 5.68
+  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
+    spawnTime: 8.91
+  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
+    spawnTime: 12.24
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 16.32
+  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
+    spawnTime: 17.17
+  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
+    spawnTime: 19.65
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 23.73
+  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
+    spawnTime: 27.06
+  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
+    spawnTime: 27.91
+  isBossWave: 0
+  bossPrefab: {fileID: 0}

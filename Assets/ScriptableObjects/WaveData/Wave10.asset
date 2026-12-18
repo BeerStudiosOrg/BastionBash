@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9894be84b71ff094c8ed5402c12f38f2, type: 3}
+  m_Name: Wave10
+  m_EditorClassIdentifier: SiegeFront.Runtime::WaveData
+  waveNumber: 10
+  spawnList:
+  - Data: {fileID: 11400000, guid: 0713cdb9ce1fe9a4f8fc1a3da30d2209, type: 2}
+    spawnTime: 1.5
+  - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
+    spawnTime: 5.6
+  - Data: {fileID: 11400000, guid: 0713cdb9ce1fe9a4f8fc1a3da30d2209, type: 2}
+    spawnTime: 10.6
+  - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
+    spawnTime: 14.69
+  - Data: {fileID: 11400000, guid: 0713cdb9ce1fe9a4f8fc1a3da30d2209, type: 2}
+    spawnTime: 19.7
+  isBossWave: 1
+  bossPrefab: {fileID: 7044120624911891796, guid: 52858d718427de54ea7667787f304f78, type: 3}

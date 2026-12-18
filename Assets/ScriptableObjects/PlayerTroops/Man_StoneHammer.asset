@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e31cd40c54f46f478cb9d423246db71, type: 3}
+  m_Name: Man_StoneHammer
+  m_EditorClassIdentifier: Assembly-CSharp::TroopData
+  troopName: Man_StoneHammer
+  troopIcon: {fileID: 21300000, guid: 709549f691f94664f83311a3f2bf499a, type: 3}
+  maxHealth: 250
+  cost: 30
+  attackCooldown: 2.5
+  attackDamage: 45
+  attackRange: 1.5
+  moveSpeed: 1.2
+  damageType: 0
+  armorType: 2
+  prefab: {fileID: 6974378412044888541, guid: 115667c4f33856a45b3c55cf67948657, type: 3}

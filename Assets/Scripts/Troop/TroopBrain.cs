@@ -1,0 +1,269 @@
+using System.Collections;
+using MyLib.Events;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+[RequireComponent(typeof(TroopMovement), typeof(TroopCombat))]
+public class TroopBrain : MonoBehaviour, IArmored {
+    private static readonly int AnimIsMoving = Animator.StringToHash("IsMoving");
+    private static readonly int AnimIsDead = Animator.StringToHash("IsDead");
+    private static readonly int AnimAttack = Animator.StringToHash("Attack");
+
+    [Header("Data")]
+    [SerializeField] private TroopData data;
+    [SerializeField] private UnitHealth healthComponent;
+    [SerializeField] private Animator animator;
+    [SerializeField] private SortingGroup sortingGroup;
+    [SerializeField] private SpriteHitFlash hitFlash;
+
+    private TroopState state;
+    private TroopPool myPool;
+
+    private TroopMovement movement;
+    private TroopCombat combat;
+    private StatusEffectManager statusManager;
+    private Collider2D bodyCollider;
+    private Faction myFaction;
+    private Coroutine deathRoutine;
+    private bool registeredEvents;
+
+    public TroopData Data => data;
+    public Faction TroopFaction => myFaction;
+    public UnitHealth HealthComponent => healthComponent;
+    public ArmorType Armor => data != null ? data.ArmorType : ArmorType.Unarmored;
+    public FloatStat MovementSpeed { get; private set; }
+    public IntStat AttackDamage { get; private set; }
+    public FloatStat AttackRange { get; private set; }
+    public FloatStat AttackCooldown { get; private set; }
+
+    private void Awake() {
+        movement = GetComponent<TroopMovement>();
+        combat = GetComponent<TroopCombat>();
+        statusManager = GetComponent<StatusEffectManager>();
+        bodyCollider = GetComponent<Collider2D>();
+        if (healthComponent == null) healthComponent = GetComponent<UnitHealth>();
+        if (animator == null) animator = GetComponent<Animator>();
+        if (sortingGroup == null) sortingGroup = GetComponent<SortingGroup>();
+        if (hitFlash == null) hitFlash = GetComponent<SpriteHitFlash>();
+    }
+
+    private void OnEnable() {
+        state = TroopState.Idle;
+        SubscribeEvents();
+    }
+
+    private void SubscribeEvents() {
+        if (registeredEvents) return;
+        if (healthComponent != null) {
+            healthComponent.OnDeath.AddListener(HandleDeath);
+            healthComponent.OnDamaged.AddListener(HandleDamaged);
+        }
+        if (combat != null) {
+            combat.OnAttackExecuted += HandleAttackExecuted;
+        }
+        registeredEvents = true;
+    }
+
+    private void UnsubscribeEvents() {
+        if (!registeredEvents) return;
+        if (healthComponent != null) {
+            healthComponent.OnDeath.RemoveListener(HandleDeath);
+            healthComponent.OnDamaged.RemoveListener(HandleDamaged);
+        }
+        if (combat != null) {
+            combat.OnAttackExecuted -= HandleAttackExecuted;
+        }
+        registeredEvents = false;
+    }
+
+    public void Initialize(TroopPool pool, LayerMask targetLayerMask, float dir, Faction faction, int upgradeLevel = 1) {
+        Initialize(pool, targetLayerMask, dir, faction, upgradeLevel, 1f, 1f);
+    }
+
+    /// <summary>
+    /// Full initializer. Player troops scale by upgrade level (+12%/level); enemy troops scale by the
+    /// wave difficulty multipliers supplied by <see cref="WaveManager"/> (see <see cref="CampaignBalance"/>).
+    /// </summary>
+    public void Initialize(TroopPool pool, LayerMask targetLayerMask, float dir, Faction faction, int upgradeLevel,
+        float enemyHealthMultiplier, float enemyDamageMultiplier) {
+        myPool = pool;
+        myFaction = faction;
+
+        if (deathRoutine != null) {
+            StopCoroutine(deathRoutine);
+            deathRoutine = null;
+        }
+
+        if (bodyCollider != null) bodyCollider.enabled = true;
+        statusManager?.ClearAllEffects();
+        hitFlash?.RestoreColors();
+
+        float healthMultiplier;
+        float damageMultiplier;
+        if (faction == Faction.Player) {
+            healthMultiplier = damageMultiplier = GetUpgradeMultiplier(upgradeLevel);
+        } else {
+            healthMultiplier = Mathf.Max(0.1f, enemyHealthMultiplier);
+            damageMultiplier = Mathf.Max(0.1f, enemyDamageMultiplier);
+        }
+        int scaledMaxHealth = Mathf.Max(1, Mathf.RoundToInt(data.MaxHealth * healthMultiplier));
+        int scaledAttackDamage = Mathf.Max(1, Mathf.RoundToInt(data.AttackDamage * damageMultiplier));
+
+        MovementSpeed = new FloatStat(data.MoveSpeed);
+        AttackDamage = new IntStat(scaledAttackDamage);
+        AttackRange = new FloatStat(data.AttackRange);
+        AttackCooldown = new FloatStat(data.AttackCooldown);
+
+        healthComponent.Initialize(scaledMaxHealth);
+        movement.Initialize(dir, MovementSpeed);
+        combat.Initialize(targetLayerMask, AttackDamage, AttackRange, AttackCooldown, data.DamageType, faction);
+
+        RefreshSortingOrder();
+
+        if (animator != null) {
+            animator.Rebind();
+            animator.SetBool(AnimIsDead, false);
+            animator.SetBool(AnimIsMoving, true);
+        }
+
+        state = TroopState.Moving;
+
+        EventBus.Publish(new UnitSpawnedEvent {
+            faction = myFaction,
+            worldPosition = transform.position,
+            isBoss = false,
+            troop = this
+        });
+    }
+
+    public const float UpgradeBonusPerLevel = 0.12f;
+
+    public static float GetUpgradeMultiplier(int upgradeLevel) {
+        return 1f + (Mathf.Max(1, upgradeLevel) - 1) * UpgradeBonusPerLevel;
+    }
+
+    public bool IsAlive => state != TroopState.Dead && gameObject.activeInHierarchy &&
+                           healthComponent != null && !healthComponent.IsDead;
+
+    /// <summary>Kills the unit through the normal death path (animation, VFX, events, pool return).</summary>
+    public void Kill() {
+        if (!IsAlive) return;
+        healthComponent.DamageTaken(healthComponent.CurrentHealth);
+    }
+
+    public void RefreshSortingOrder() {
+        if (sortingGroup != null) {
+            sortingGroup.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100f);
+        }
+    }
+
+    private void Update() {
+        switch (state) {
+            case TroopState.Idle:
+                state = TroopState.Moving;
+                if (animator != null) animator.SetBool(AnimIsMoving, true);
+                break;
+
+            case TroopState.Moving:
+                combat.TickCooldown(Time.deltaTime);
+                if (combat.HasValidTarget()) {
+                    state = TroopState.Attacking;
+                    if (combat.TryGetCurrentTargetPoint(out Vector3 targetPoint)) {
+                        movement.FacePosition(targetPoint.x);
+                    }
+                    if (animator != null) animator.SetBool(AnimIsMoving, false);
+                } else {
+                    bool moved;
+                    if (combat.TryFindNearestThreatPoint(out Vector3 threatPos, out _)) {
+                        movement.MoveToward(threatPos, out moved);
+                    } else {
+                        movement.AdvanceToRallyOrHold(out moved);
+                    }
+                    if (moved) RefreshSortingOrder();
+                    if (animator != null) animator.SetBool(AnimIsMoving, moved);
+                }
+                break;
+
+            case TroopState.Attacking:
+                if (!combat.HasValidTarget()) {
+                    state = TroopState.Moving;
+                    if (animator != null) animator.SetBool(AnimIsMoving, true);
+                } else {
+                    if (combat.TryGetCurrentTargetPoint(out Vector3 targetPoint)) {
+                        movement.FacePosition(targetPoint.x);
+                    }
+                    combat.ProcessAttack(Time.deltaTime);
+                }
+                break;
+
+            case TroopState.Dead:
+                break;
+        }
+    }
+
+    private void HandleDamaged() {
+        hitFlash?.PlayFlash();
+    }
+
+    private void HandleAttackExecuted() {
+        if (animator != null) {
+            animator.SetTrigger(AnimAttack);
+        }
+    }
+
+    private void HandleDeath() {
+        if (state == TroopState.Dead) return;
+        state = TroopState.Dead;
+
+        if (bodyCollider != null) bodyCollider.enabled = false;
+        statusManager?.ClearAllEffects();
+
+        if (animator != null) {
+            animator.SetBool(AnimIsMoving, false);
+            animator.SetBool(AnimIsDead, true);
+        }
+
+        EventBus.Publish(new UnitDiedEvent {
+            faction = myFaction,
+            worldPosition = transform.position,
+            isBoss = false,
+            unitName = data != null ? data.TroopName : gameObject.name
+        });
+
+        deathRoutine = StartCoroutine(AfterDeathRoutine());
+    }
+
+    public void ForceDespawn() {
+        if (deathRoutine != null) {
+            StopCoroutine(deathRoutine);
+            deathRoutine = null;
+        }
+        statusManager?.ClearAllEffects();
+        if (bodyCollider != null) bodyCollider.enabled = true;
+
+        if (myPool != null) {
+            myPool.ReturnToPool(this);
+        } else {
+            gameObject.SetActive(false);
+        }
+    }
+
+    private IEnumerator AfterDeathRoutine() {
+        yield return new WaitForSeconds(0.65f);
+        deathRoutine = null;
+        if (myPool != null) {
+            myPool.ReturnToPool(this);
+        } else {
+            gameObject.SetActive(false);
+        }
+    }
+
+    private void OnDisable() {
+        UnsubscribeEvents();
+        if (deathRoutine != null) {
+            StopCoroutine(deathRoutine);
+            deathRoutine = null;
+        }
+        StopAllCoroutines();
+    }
+}

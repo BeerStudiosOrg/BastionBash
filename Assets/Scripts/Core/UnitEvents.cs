@@ -1,0 +1,89 @@
+using MyLib.Events;
+using UnityEngine;
+
+[System.Serializable]
+public struct TroopPoolMapping {
+    public TroopData data;
+    public TroopPool pool;
+}
+
+public struct SpawnTroopEvent : IEvent {
+    public TroopData Data;
+}
+
+public struct UnitSpawnedEvent : IEvent {
+    public Faction faction;
+    public Vector3 worldPosition;
+    public bool isBoss;
+    public TroopBrain troop;
+}
+
+public struct UnitDiedEvent : IEvent {
+    public Faction faction;
+    public Vector3 worldPosition;
+    public bool isBoss;
+    public string unitName;
+}
+
+public struct UnitAttackedEvent : IEvent {
+    public Faction attackerFaction;
+    public DamageType damageType;
+    public Vector3 worldPosition;
+    public Vector3 targetPosition;
+    public bool isRanged;
+}
+
+public struct UnitDamagedEvent : IEvent {
+    public Faction targetFaction;
+    public Vector3 worldPosition;
+    public int damage;
+    public float multiplier;
+    public DamageType damageType;
+    public bool isCave;
+}
+
+public struct SpecialAbilityTriggeredEvent : IEvent {
+    public string abilityKey;
+    public Vector3 worldPosition;
+    public float radius;
+    public bool shakeCamera;
+}
+
+public struct WaveStartedEvent : IEvent {
+    public int waveNumber;
+    public bool isBossWave;
+    public int chapterIndex;
+    public string waveTitle;
+}
+
+public struct BossSpawnedEvent : IEvent {
+    public string bossName;
+    public UnitHealth health;
+}
+
+public struct CampaignUpdatedEvent : IEvent {
+    public int gold;
+    public int wavesCleared;
+    public string unlockedTroopName;
+}
+
+public struct EnergyWholeChangedEvent : IEvent {
+    public int currentWholeEnergy;
+    public int maxEnergy;
+}
+
+public struct UIClickEvent : IEvent { }
+
+public struct WaveObjectiveClearedEvent : IEvent {
+    public int waveNumber;
+}
+
+/// <summary>Raised when the enemy cave is reduced to 0 HP during a boss wave: the boss is summoned early instead of the wave ending.</summary>
+public struct EnemyCaveBreachedEvent : IEvent {
+    public CaveBase cave;
+}
+
+/// <summary>Raised when a wave starts so the battlefield backdrop can re-tint for the current chapter.</summary>
+public struct ChapterThemeChangedEvent : IEvent {
+    public int chapterIndex;
+}

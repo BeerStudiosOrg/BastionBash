@@ -1,0 +1,21 @@
+{
+  "name": "SiegeFront.Runtime",
+  "rootNamespace": "",
+  "references": [
+    "Beers.DevLibrary.Runtime",
+    "Unity.TextMeshPro",
+    "Unity.InputSystem",
+    "UnityEngine.UI",
+    "Unity.2D.Animation.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
+

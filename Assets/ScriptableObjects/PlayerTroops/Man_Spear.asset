@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e31cd40c54f46f478cb9d423246db71, type: 3}
+  m_Name: Man_Spear
+  m_EditorClassIdentifier: Assembly-CSharp::TroopData
+  troopName: Man_Spear
+  troopIcon: {fileID: 21300000, guid: 50410e567561d2644acb649ac3abf9c6, type: 3}
+  maxHealth: 90
+  cost: 15
+  attackCooldown: 1.5
+  attackDamage: 35
+  attackRange: 1.8
+  moveSpeed: 2
+  damageType: 2
+  armorType: 1
+  prefab: {fileID: 7388446134458157231, guid: 2e2176eff98372843960a70f1d438dfd, type: 3}

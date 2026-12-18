@@ -1,0 +1,26 @@
+{
+  "name": "SiegeFront.Editor",
+  "rootNamespace": "",
+  "references": [
+    "SiegeFront.Runtime",
+    "Beers.DevLibrary.Runtime",
+    "Unity.TextMeshPro",
+    "Unity.TextMeshPro.Editor",
+    "Unity.InputSystem",
+    "UnityEngine.UI",
+    "UnityEditor.UI",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
+

@@ -1,0 +1,249 @@
+using System;
+using MyLib.Combat;
+using MyLib.Events;
+using UnityEngine;
+
+public class TroopCombat : MonoBehaviour {
+    private const float BattlefieldScanRadius = 28f;
+    public const float RangedAttackThreshold = 3f;
+
+    private ContactFilter2D enemyFilter;
+    private Collider2D[] detectionResults;
+    private IDamageable currentTarget;
+    private Collider2D currentTargetCollider;
+    private bool currentTargetIsCave;
+    private DamageType myDamageType;
+    private Faction attackerFaction;
+
+    private IntStat attackDamage;
+    private FloatStat attackRange;
+    private FloatStat attackCooldown;
+    private float attackTimer;
+
+    public event Action OnAttackExecuted;
+
+    private void Awake() {
+        detectionResults = new Collider2D[64];
+        enemyFilter = new ContactFilter2D { useLayerMask = true, useTriggers = false };
+    }
+
+    public void Initialize(LayerMask enemyLayer, IntStat damage, FloatStat range, FloatStat cooldown, DamageType dType, Faction faction = Faction.Player) {
+        enemyFilter.SetLayerMask(enemyLayer);
+        attackDamage = damage;
+        attackRange = range;
+        attackCooldown = cooldown;
+        attackTimer = 0f;
+        currentTarget = null;
+        currentTargetCollider = null;
+        currentTargetIsCave = false;
+        myDamageType = dType;
+        attackerFaction = faction;
+    }
+
+    private static bool IsAliveUnityInterface(object candidate) {
+        if (candidate == null) return false;
+        return !(candidate is UnityEngine.Object unityObj) || unityObj != null;
+    }
+
+    private void ClearCurrentTarget() {
+        currentTarget = null;
+        currentTargetCollider = null;
+        currentTargetIsCave = false;
+    }
+
+    private bool HasLiveCurrentTarget() {
+        if (!IsAliveUnityInterface(currentTarget) ||
+            currentTargetCollider == null ||
+            !currentTargetCollider.enabled ||
+            !currentTargetCollider.gameObject.activeInHierarchy) {
+            ClearCurrentTarget();
+            return false;
+        }
+
+        if (!currentTarget.IsTargetable) {
+            ClearCurrentTarget();
+            return false;
+        }
+
+        return true;
+    }
+
+    public bool HasValidTarget() {
+        if (HasLiveCurrentTarget()) {
+            // Always allow enemy units or bosses entering range to take priority over attacking a cave
+            if (currentTargetIsCave) {
+                return DetectEnemies();
+            }
+
+            float dist = Vector2.Distance(transform.position, currentTargetCollider.ClosestPoint(transform.position));
+            if (dist <= attackRange.Value + 0.15f) {
+                return true;
+            }
+        }
+
+        ClearCurrentTarget();
+        return DetectEnemies();
+    }
+
+    public bool TryGetCurrentTargetPoint(out Vector3 point) {
+        if (currentTargetCollider != null && currentTargetCollider.enabled && currentTargetCollider.gameObject.activeInHierarchy) {
+            point = currentTargetCollider.ClosestPoint(transform.position);
+            return true;
+        }
+        point = transform.position;
+        return false;
+    }
+
+    public bool TryFindNearestThreatPoint(out Vector3 threatPoint, out bool isCaveThreat) {
+        int count = Physics2D.OverlapCircle(transform.position, BattlefieldScanRadius, enemyFilter, detectionResults);
+
+        Vector2 bestUnitPoint = Vector2.zero;
+        float minUnitDistance = float.MaxValue;
+        bool foundUnit = false;
+
+        Vector2 bestCavePoint = Vector2.zero;
+        float minCaveDistance = float.MaxValue;
+        bool foundCave = false;
+
+        for (int i = 0; i < count; i++) {
+            Collider2D col = detectionResults[i];
+            if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) continue;
+            if (!col.TryGetComponent(out IDamageable potentialTarget) ||
+                !IsAliveUnityInterface(potentialTarget) ||
+                !potentialTarget.IsTargetable) {
+                continue;
+            }
+
+            Vector2 closestPt = col.ClosestPoint(transform.position);
+            float dist = Vector2.Distance(transform.position, closestPt);
+            bool isCave = col.TryGetComponent<CaveBase>(out _);
+
+            if (!isCave) {
+                if (dist < minUnitDistance) {
+                    minUnitDistance = dist;
+                    bestUnitPoint = closestPt;
+                    foundUnit = true;
+                }
+            } else {
+                if (dist < minCaveDistance) {
+                    minCaveDistance = dist;
+                    bestCavePoint = closestPt;
+                    foundCave = true;
+                }
+            }
+        }
+
+        if (foundUnit) {
+            threatPoint = bestUnitPoint;
+            isCaveThreat = false;
+            return true;
+        }
+
+        if (foundCave) {
+            threatPoint = bestCavePoint;
+            isCaveThreat = true;
+            return true;
+        }
+
+        threatPoint = transform.position;
+        isCaveThreat = false;
+        return false;
+    }
+
+    public void TickCooldown(float deltaTime) {
+        if (attackTimer > 0f) {
+            attackTimer = Mathf.Max(0f, attackTimer - deltaTime);
+        }
+    }
+
+    public void ProcessAttack(float deltaTime) {
+        if (!HasLiveCurrentTarget()) return;
+
+        attackTimer -= deltaTime;
+        if (attackTimer <= 0f) {
+            int finalDamage = attackDamage.Value;
+            float multiplier = 1f;
+
+            if (currentTarget is IArmored armoredTarget && IsAliveUnityInterface(armoredTarget)) {
+                finalDamage = CombatCalculator.CalculateDamage(finalDamage, myDamageType, armoredTarget.Armor, out multiplier);
+            }
+
+            Vector3 hitPos = currentTargetCollider != null
+                ? (Vector3)currentTargetCollider.ClosestPoint(transform.position)
+                : transform.position;
+            bool targetIsCave = currentTargetCollider != null && currentTargetCollider.TryGetComponent<CaveBase>(out _);
+            Faction targetFaction = attackerFaction == Faction.Player ? Faction.Enemy : Faction.Player;
+
+            currentTarget.DamageTaken(finalDamage);
+            attackTimer = attackCooldown.Value;
+
+            OnAttackExecuted?.Invoke();
+            EventBus.Publish(new UnitAttackedEvent {
+                attackerFaction = attackerFaction,
+                damageType = myDamageType,
+                worldPosition = transform.position + Vector3.up * 0.5f,
+                targetPosition = hitPos + Vector3.up * 0.35f,
+                isRanged = attackRange.Value >= RangedAttackThreshold
+            });
+            EventBus.Publish(new UnitDamagedEvent {
+                targetFaction = targetFaction,
+                worldPosition = hitPos + Vector3.up * 0.7f,
+                damage = finalDamage,
+                multiplier = multiplier,
+                damageType = myDamageType,
+                isCave = targetIsCave
+            });
+        }
+    }
+
+    private bool DetectEnemies() {
+        int count = Physics2D.OverlapCircle(transform.position, attackRange.Value, enemyFilter, detectionResults);
+
+        IDamageable closestUnitTarget = null;
+        Collider2D closestUnitCollider = null;
+        float minUnitDistance = float.MaxValue;
+
+        IDamageable closestCaveTarget = null;
+        Collider2D closestCaveCollider = null;
+        float minCaveDistance = float.MaxValue;
+
+        for (int i = 0; i < count; i++) {
+            Collider2D col = detectionResults[i];
+            if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) continue;
+
+            if (col.TryGetComponent(out IDamageable potentialTarget) &&
+                IsAliveUnityInterface(potentialTarget) &&
+                potentialTarget.IsTargetable) {
+                Vector2 closestPt = col.ClosestPoint(transform.position);
+                float currDistance = Vector2.Distance(transform.position, closestPt);
+                bool isCave = col.TryGetComponent<CaveBase>(out _);
+
+                if (!isCave) {
+                    if (currDistance < minUnitDistance) {
+                        minUnitDistance = currDistance;
+                        closestUnitTarget = potentialTarget;
+                        closestUnitCollider = col;
+                    }
+                } else {
+                    if (currDistance < minCaveDistance) {
+                        minCaveDistance = currDistance;
+                        closestCaveTarget = potentialTarget;
+                        closestCaveCollider = col;
+                    }
+                }
+            }
+        }
+
+        if (closestUnitTarget != null) {
+            currentTarget = closestUnitTarget;
+            currentTargetCollider = closestUnitCollider;
+            currentTargetIsCave = false;
+            return true;
+        }
+
+        currentTarget = closestCaveTarget;
+        currentTargetCollider = closestCaveCollider;
+        currentTargetIsCave = closestCaveTarget != null;
+        return currentTarget != null;
+    }
+}
