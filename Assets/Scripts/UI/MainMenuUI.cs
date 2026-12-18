@@ -1,4 +1,5 @@
 using MyLib.Events;
+using MyLib.Settings;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -67,11 +68,19 @@ public class MainMenuUI : MonoBehaviour {
     private void OnEnable() {
         EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
         EventBus.Subscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
+        SettingsManager.OnAudioMuteChanged += HandleAudioMuteChanged;
     }
 
     private void OnDisable() {
         EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
         EventBus.Unsubscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
+        SettingsManager.OnAudioMuteChanged -= HandleAudioMuteChanged;
+    }
+
+    private void HandleAudioMuteChanged(bool _) {
+        if (soundButtonText != null && audioController != null) {
+            soundButtonText.text = audioController.IsMuted ? "SOUND: OFF" : "SOUND: ON";
+        }
     }
 
     private void Start() {

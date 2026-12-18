@@ -1,5 +1,6 @@
 using System.Collections;
 using MyLib.Events;
+using MyLib.Settings;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -63,8 +64,13 @@ public class BattleHUDUI : MonoBehaviour {
     private int lastBossHp = int.MaxValue;
     private float progressRefreshTimer;
     private int lastFoesShown = -1;
+    private CanvasGroup hudCanvasGroup;
 
     private void Awake() {
+        if (hudContainer != null) {
+            hudCanvasGroup = hudContainer.GetComponent<CanvasGroup>();
+            if (hudCanvasGroup == null) hudCanvasGroup = hudContainer.AddComponent<CanvasGroup>();
+        }
         if (alertBannerObject != null) alertBannerObject.SetActive(false);
         if (bossHpBannerObject != null) bossHpBannerObject.SetActive(false);
         if (bossIntroBannerObject != null) bossIntroBannerObject.SetActive(false);
@@ -82,6 +88,7 @@ public class BattleHUDUI : MonoBehaviour {
         EventBus.Subscribe<WaveStartedEvent>(HandleWaveStarted);
         EventBus.Subscribe<BossSpawnedEvent>(HandleBossSpawned);
         EventBus.Subscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
+        SettingsManager.OnAudioMuteChanged += HandleAudioMuteChanged;
 
         if (playerCave != null && playerCave.HealthComponent != null) {
             playerCave.HealthComponent.OnHealthChanged.AddListener(UpdatePlayerCaveHp);
@@ -96,6 +103,7 @@ public class BattleHUDUI : MonoBehaviour {
         EventBus.Unsubscribe<WaveStartedEvent>(HandleWaveStarted);
         EventBus.Unsubscribe<BossSpawnedEvent>(HandleBossSpawned);
         EventBus.Unsubscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
+        SettingsManager.OnAudioMuteChanged -= HandleAudioMuteChanged;
 
         if (playerCave != null && playerCave.HealthComponent != null) {
             playerCave.HealthComponent.OnHealthChanged.RemoveListener(UpdatePlayerCaveHp);
@@ -112,6 +120,7 @@ public class BattleHUDUI : MonoBehaviour {
                 (gameManager.CurrentState == GameState.WavePlaying || gameManager.CurrentState == GameState.WavePaused);
             if (hudContainer != null) hudContainer.SetActive(visible);
         }
+        SetHudInteractable(gameManager != null && gameManager.CurrentState == GameState.WavePlaying);
         RefreshControlLabels();
         RefreshGold(true);
     }
@@ -152,7 +161,13 @@ public class BattleHUDUI : MonoBehaviour {
         hasReceivedStateEvent = true;
         bool visible = evt.state == GameState.WavePlaying || evt.state == GameState.WavePaused;
         if (hudContainer != null) hudContainer.SetActive(visible);
+        SetHudInteractable(evt.state == GameState.WavePlaying);
         if (!visible) {
+            if (alertCoroutine != null) {
+                StopCoroutine(alertCoroutine);
+                alertCoroutine = null;
+            }
+            if (alertBannerObject != null) alertBannerObject.SetActive(false);
             if (bossIntroCoroutine != null) {
                 StopCoroutine(bossIntroCoroutine);
                 bossIntroCoroutine = null;
@@ -160,6 +175,12 @@ public class BattleHUDUI : MonoBehaviour {
             if (bossIntroBannerObject != null) bossIntroBannerObject.SetActive(false);
         }
         RefreshControlLabels();
+    }
+
+    private void SetHudInteractable(bool interactable) {
+        if (hudCanvasGroup == null) return;
+        hudCanvasGroup.interactable = interactable;
+        hudCanvasGroup.blocksRaycasts = interactable;
     }
 
     private void HandleWaveStarted(WaveStartedEvent evt) {
@@ -288,6 +309,8 @@ public class BattleHUDUI : MonoBehaviour {
             goldText.text = $"{profileManager.Gold} G";
         }
     }
+
+    private void HandleAudioMuteChanged(bool _) => RefreshControlLabels();
 
     private void RefreshControlLabels() {
         if (speedButtonLabel != null && gameManager != null) {

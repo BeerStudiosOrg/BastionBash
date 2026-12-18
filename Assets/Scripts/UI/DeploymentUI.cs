@@ -14,9 +14,16 @@ public class DeploymentUI : MonoBehaviour {
     private readonly List<TroopButton> activeButtons = new List<TroopButton>(8);
     private bool dirtyButtons = true;
     private bool hasReceivedStateEvent;
+    private CanvasGroup menuCanvasGroup;
 
     private void Awake() {
+        GameObject target = menuContainer != null ? menuContainer : (horizontalLayoutGroup != null ? horizontalLayoutGroup.gameObject : null);
+        if (target != null) {
+            menuCanvasGroup = target.GetComponent<CanvasGroup>();
+            if (menuCanvasGroup == null) menuCanvasGroup = target.AddComponent<CanvasGroup>();
+        }
         SetVisible(false);
+        SetInteractable(false);
     }
 
     private void OnEnable() {
@@ -38,6 +45,7 @@ public class DeploymentUI : MonoBehaviour {
                 (gameManager.CurrentState == GameState.WavePlaying || gameManager.CurrentState == GameState.WavePaused);
             SetVisible(visible);
         }
+        SetInteractable(gameManager != null && gameManager.CurrentState == GameState.WavePlaying);
         RefreshButtonEnergies();
     }
 
@@ -49,6 +57,7 @@ public class DeploymentUI : MonoBehaviour {
         hasReceivedStateEvent = true;
         bool show = evt.state == GameState.WavePlaying || evt.state == GameState.WavePaused;
         SetVisible(show);
+        SetInteractable(evt.state == GameState.WavePlaying);
 
         if (show) {
             if (dirtyButtons) {
@@ -66,6 +75,12 @@ public class DeploymentUI : MonoBehaviour {
                 activeButtons[i].SetEnergy(currentEnergy);
             }
         }
+    }
+
+    private void SetInteractable(bool interactable) {
+        if (menuCanvasGroup == null) return;
+        menuCanvasGroup.interactable = interactable;
+        menuCanvasGroup.blocksRaycasts = interactable;
     }
 
     private void SetVisible(bool visible) {

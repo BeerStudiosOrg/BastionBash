@@ -1,4 +1,5 @@
 using MyLib.Events;
+using MyLib.Settings;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,10 +27,16 @@ public class PauseUI : MonoBehaviour {
 
     private void OnEnable() {
         EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
+        SettingsManager.OnAudioMuteChanged += HandleAudioMuteChanged;
     }
 
     private void OnDisable() {
         EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
+        SettingsManager.OnAudioMuteChanged -= HandleAudioMuteChanged;
+    }
+
+    private void HandleAudioMuteChanged(bool _) {
+        RefreshSoundLabel();
     }
 
     private void HandleGameStateChanged(GameStateChangedEvent evt) {

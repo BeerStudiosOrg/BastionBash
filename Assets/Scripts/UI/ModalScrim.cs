@@ -31,7 +31,11 @@ public class ModalScrim : MonoBehaviour {
     }
 
     private void LateUpdate() {
-        float goal = AnyPanelOpen ? targetAlpha : 0f;
+        bool open = AnyPanelOpen;
+        if (image != null) {
+            image.raycastTarget = open;
+        }
+        float goal = open ? targetAlpha : 0f;
         if (Mathf.Approximately(goal, currentAlpha)) return;
         currentAlpha = Mathf.MoveTowards(currentAlpha, goal, fadeSpeed * targetAlpha * Time.unscaledDeltaTime);
         ApplyAlpha();

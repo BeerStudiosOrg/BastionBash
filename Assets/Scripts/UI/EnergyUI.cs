@@ -21,9 +21,15 @@ public class EnergyUI : MonoBehaviour {
     private bool isBattleActive;
     private bool hasReceivedStateEvent;
     private float smoothFill;
+    private CanvasGroup containerCanvasGroup;
 
     private void Awake() {
-        if (containerObject != null) containerObject.SetActive(false);
+        if (containerObject != null) {
+            containerCanvasGroup = containerObject.GetComponent<CanvasGroup>();
+            if (containerCanvasGroup == null) containerCanvasGroup = containerObject.AddComponent<CanvasGroup>();
+            containerObject.SetActive(false);
+        }
+        SetInteractable(false);
         if (energyBoostJuice == null && energyBoostButton != null) {
             energyBoostJuice = energyBoostButton.GetComponent<UIButtonJuice>();
         }
@@ -45,6 +51,7 @@ public class EnergyUI : MonoBehaviour {
             isBattleActive = gameManager.CurrentState == GameState.WavePlaying || gameManager.CurrentState == GameState.WavePaused;
             if (containerObject != null) containerObject.SetActive(isBattleActive);
         }
+        SetInteractable(gameManager != null && gameManager.CurrentState == GameState.WavePlaying);
         RefreshBoostButton();
     }
 
@@ -52,6 +59,7 @@ public class EnergyUI : MonoBehaviour {
         hasReceivedStateEvent = true;
         isBattleActive = evt.state == GameState.WavePlaying || evt.state == GameState.WavePaused;
         if (containerObject != null) containerObject.SetActive(isBattleActive);
+        SetInteractable(evt.state == GameState.WavePlaying);
         if (evt.state == GameState.WavePlaying) {
             lastDisplayedWhole = -1;
             if (battleManager != null && battleManager.MaxEnergy > 0) {
@@ -92,6 +100,12 @@ public class EnergyUI : MonoBehaviour {
             }
             RefreshBoostButton();
         });
+    }
+
+    private void SetInteractable(bool interactable) {
+        if (containerCanvasGroup == null) return;
+        containerCanvasGroup.interactable = interactable;
+        containerCanvasGroup.blocksRaycasts = interactable;
     }
 
     private void RefreshBoostButton() {
