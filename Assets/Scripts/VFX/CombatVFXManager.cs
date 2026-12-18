@@ -78,11 +78,13 @@ public class CombatVFXManager : MonoBehaviour {
 
         CreateProjectileSprite();
 
-        Shader shader = Shader.Find("Sprites/Default");
-        if (shader == null) shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
-        particleMaterial = new Material(shader) {
-            mainTexture = softCircleTexture
-        };
+        Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader != null) {
+            particleMaterial = new Material(shader) {
+                mainTexture = softCircleTexture
+            };
+        }
     }
 
     private void CreateProjectileSprite() {
@@ -156,8 +158,9 @@ public class CombatVFXManager : MonoBehaviour {
             float t = Mathf.Clamp01(fx.elapsed / fx.duration);
             float arc = ProjectileArcHeight * Mathf.Min(1f, Vector2.Distance(fx.from, fx.to) / 6f);
             Vector3 pos = Vector3.Lerp(fx.from, fx.to, t) + Vector3.up * (4f * arc * t * (1f - t));
-            Vector3 ahead = Vector3.Lerp(fx.from, fx.to, Mathf.Min(1f, t + 0.05f)) +
-                            Vector3.up * (4f * arc * (t + 0.05f) * (1f - (t + 0.05f)));
+            float nextT = Mathf.Clamp01(t + 0.05f);
+            Vector3 ahead = Vector3.Lerp(fx.from, fx.to, nextT) +
+                            Vector3.up * (4f * arc * nextT * (1f - nextT));
             Vector3 dir = ahead - pos;
             if (dir.sqrMagnitude > 0.000001f) {
                 float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
@@ -219,7 +222,7 @@ public class CombatVFXManager : MonoBehaviour {
         colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
 
         var renderer = ps.GetComponent<ParticleSystemRenderer>();
-        renderer.sharedMaterial = particleMaterial;
+        if (particleMaterial != null) renderer.sharedMaterial = particleMaterial;
         renderer.sortingOrder = 450;
 
         go.SetActive(false);

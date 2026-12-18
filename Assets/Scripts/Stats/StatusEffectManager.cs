@@ -26,6 +26,8 @@ public class StatusEffectManager : MonoBehaviour {
     }
 
     private void Update() {
+        if (activeEffects.Count == 0) return;
+
         // Iterate backwards so we can safely remove items from the list while looping
         for (int i = activeEffects.Count - 1; i >= 0; i--) {
             ActiveEffect effect = activeEffects[i];

@@ -369,14 +369,19 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
                 finalDamage = CombatCalculator.CalculateDamage(rawDamage, damageType, armoredTarget.Armor, out multiplier);
             }
 
+            bool isCave = col.TryGetComponent<CaveBase>(out _);
+            Vector3 popupPos = isCave
+                ? (Vector3)col.ClosestPoint(transform.position) + Vector3.up * 0.7f
+                : col.transform.position + Vector3.up * 0.7f;
+
             damageable.DamageTaken(finalDamage);
             EventBus.Publish(new UnitDamagedEvent {
                 targetFaction = Faction.Player,
-                worldPosition = col.transform.position + Vector3.up * 0.7f,
+                worldPosition = popupPos,
                 damage = finalDamage,
                 multiplier = multiplier,
                 damageType = damageType,
-                isCave = col.TryGetComponent<CaveBase>(out _)
+                isCave = isCave
             });
         }
     }

@@ -175,4 +175,10 @@ public class GameManager : MonoBehaviour {
         }
         EventBus.Publish(new GameStateChangedEvent { state = GameState.WaveLost });
     }
+
+    private void OnApplicationPause(bool paused) {
+        if (paused && !Application.isEditor && currentState == GameState.WavePlaying) {
+            PauseWave();
+        }
+    }
 }

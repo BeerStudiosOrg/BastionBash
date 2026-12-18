@@ -292,4 +292,14 @@ public class PlayerProfileManager : MonoBehaviour {
             savedData = SaveManager.Load();
         }
     }
+
+    private void OnApplicationPause(bool paused) {
+        if (paused) {
+            SaveManager.FlushPendingSaves();
+        }
+    }
+
+    private void OnApplicationQuit() {
+        SaveManager.FlushPendingSaves();
+    }
 }

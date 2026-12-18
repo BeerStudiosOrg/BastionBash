@@ -64,6 +64,7 @@ public class BattleHUDUI : MonoBehaviour {
     private int lastBossHp = int.MaxValue;
     private float progressRefreshTimer;
     private int lastFoesShown = -1;
+    private bool lastBossAliveShown;
     private CanvasGroup hudCanvasGroup;
 
     private void Awake() {
@@ -145,12 +146,17 @@ public class BattleHUDUI : MonoBehaviour {
         if (waveProgressFill != null) {
             waveProgressFill.fillAmount = Mathf.MoveTowards(waveProgressFill.fillAmount, defeated, 0.25f);
         }
-        if (enemiesLeftText != null && foes != lastFoesShown) {
+        bool bossAlive = waveManager.IsCurrentWaveBoss && waveManager.BossHasSpawned &&
+                         trackedBossHealth != null && !trackedBossHealth.IsDead;
+        if (enemiesLeftText != null && (foes != lastFoesShown || bossAlive != lastBossAliveShown)) {
             lastFoesShown = foes;
-            if (waveManager.IsCurrentWaveBoss && waveManager.BossHasSpawned) {
+            lastBossAliveShown = bossAlive;
+            if (bossAlive) {
                 enemiesLeftText.text = $"<color=#FF7A7A>BOSS</color> + {Mathf.Max(0, alive - 1)} FOES";
             } else if (foes == 0) {
-                enemiesLeftText.text = waveManager.IsCurrentWaveBoss ? "<color=#FF7A7A>BOSS INCOMING</color>" : "<color=#8CFFB0>STORM THE GATE!</color>";
+                enemiesLeftText.text = (waveManager.IsCurrentWaveBoss && !waveManager.BossHasSpawned)
+                    ? "<color=#FF7A7A>BOSS INCOMING</color>"
+                    : "<color=#8CFFB0>STORM THE GATE!</color>";
             } else {
                 enemiesLeftText.text = $"FOES LEFT  {foes}";
             }
@@ -221,6 +227,7 @@ public class BattleHUDUI : MonoBehaviour {
         }
 
         lastFoesShown = -1;
+        lastBossAliveShown = false;
         if (waveProgressFill != null) waveProgressFill.fillAmount = 0f;
         progressRefreshTimer = 0f;
 
