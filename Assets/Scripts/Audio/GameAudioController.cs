@@ -25,6 +25,9 @@ public class GameAudioController : MonoBehaviour {
     private float lastHitSfxTime;
     private float lastDeathSfxTime;
     private float lastSpawnSfxTime;
+    private const int PitchedPoolSize = 8;
+    private readonly System.Collections.Generic.List<AudioSource> pitchedSfxPool = new System.Collections.Generic.List<AudioSource>(PitchedPoolSize);
+    private int pitchedPoolCursor;
 
     public bool IsMuted => SettingsManager.IsAudioMuted;
 
@@ -73,6 +76,11 @@ public class GameAudioController : MonoBehaviour {
         }
         if (sfxSource != null) {
             sfxSource.mute = muted;
+        }
+        for (int i = 0; i < pitchedSfxPool.Count; i++) {
+            if (pitchedSfxPool[i] != null) {
+                pitchedSfxPool[i].mute = muted;
+            }
         }
     }
 
@@ -128,8 +136,52 @@ public class GameAudioController : MonoBehaviour {
 
     private void PlaySfx(AudioClip clip, float volume, float pitch) {
         if (clip == null || sfxSource == null || SettingsManager.IsAudioMuted) return;
-        sfxSource.pitch = pitch;
-        sfxSource.PlayOneShot(clip, volume);
+
+        if (Mathf.Approximately(pitch, 1f)) {
+            sfxSource.pitch = 1f;
+            sfxSource.PlayOneShot(clip, volume);
+            return;
+        }
+
+        AudioSource voice = AcquirePitchedVoice();
+        if (voice == null) {
+            sfxSource.pitch = 1f;
+            sfxSource.PlayOneShot(clip, volume);
+            return;
+        }
+
+        voice.Stop();
+        voice.outputAudioMixerGroup = sfxSource.outputAudioMixerGroup;
+        voice.spatialBlend = sfxSource.spatialBlend;
+        voice.mute = SettingsManager.IsAudioMuted;
+        voice.pitch = pitch;
+        voice.clip = clip;
+        voice.volume = Mathf.Clamp01(sfxSource.volume * volume);
+        voice.Play();
+    }
+
+    private AudioSource AcquirePitchedVoice() {
+        for (int i = 0; i < pitchedSfxPool.Count; i++) {
+            AudioSource candidate = pitchedSfxPool[i];
+            if (candidate != null && !candidate.isPlaying) {
+                return candidate;
+            }
+        }
+
+        if (pitchedSfxPool.Count < PitchedPoolSize) {
+            GameObject child = new GameObject($"PitchedSfxVoice_{pitchedSfxPool.Count}");
+            child.transform.SetParent(transform, false);
+            AudioSource created = child.AddComponent<AudioSource>();
+            created.playOnAwake = false;
+            created.loop = false;
+            created.mute = SettingsManager.IsAudioMuted;
+            pitchedSfxPool.Add(created);
+            return created;
+        }
+
+        AudioSource recycled = pitchedSfxPool[pitchedPoolCursor % pitchedSfxPool.Count];
+        pitchedPoolCursor = (pitchedPoolCursor + 1) % pitchedSfxPool.Count;
+        return recycled;
     }
 }
 

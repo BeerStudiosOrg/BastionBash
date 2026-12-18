@@ -13,6 +13,8 @@ public class SpriteHitFlash : MonoBehaviour {
     private readonly List<SpriteRenderer> renderers = new List<SpriteRenderer>(12);
     private readonly List<Color> baseColors = new List<Color>(12);
     private Coroutine flashRoutine;
+    private WaitForSeconds cachedWait;
+    private float cachedWaitDuration = -1f;
 
     private void Awake() {
         CacheRenderers();
@@ -22,9 +24,28 @@ public class SpriteHitFlash : MonoBehaviour {
         renderers.Clear();
         baseColors.Clear();
         GetComponentsInChildren(true, renderers);
-        for (int i = 0; i < renderers.Count; i++) {
-            baseColors.Add(renderers[i] != null ? renderers[i].color : Color.white);
+        for (int i = renderers.Count - 1; i >= 0; i--) {
+            if (IsExcludedRenderer(renderers[i])) {
+                renderers.RemoveAt(i);
+            }
         }
+        for (int i = 0; i < renderers.Count; i++) {
+            baseColors.Add(renderers[i].color);
+        }
+    }
+
+    private bool IsExcludedRenderer(SpriteRenderer sr) {
+        if (sr == null) return true;
+        Transform t = sr.transform;
+        while (t != null) {
+            if (t.name.Equals("Shadow", System.StringComparison.OrdinalIgnoreCase) ||
+                t.name.IndexOf("HealthBar", System.StringComparison.OrdinalIgnoreCase) >= 0) {
+                return true;
+            }
+            if (t == transform) break;
+            t = t.parent;
+        }
+        return false;
     }
 
     public void SetBaseColor(Color color) {
@@ -65,7 +86,12 @@ public class SpriteHitFlash : MonoBehaviour {
             }
         }
 
-        yield return new WaitForSeconds(flashDuration);
+        if (cachedWait == null || !Mathf.Approximately(cachedWaitDuration, flashDuration)) {
+            cachedWaitDuration = flashDuration;
+            cachedWait = new WaitForSeconds(flashDuration);
+        }
+
+        yield return cachedWait;
 
         for (int i = 0; i < renderers.Count && i < baseColors.Count; i++) {
             if (renderers[i] != null) {
