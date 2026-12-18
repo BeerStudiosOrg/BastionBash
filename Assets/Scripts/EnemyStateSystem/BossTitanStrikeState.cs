@@ -10,9 +10,9 @@ public class BossTitanStrikeState : IState {
     public void Enter() {
         // Route to the correct mechanical execution based on the flag
         if (isStomp) {
-            boss.ExecuteAttackAnimation(true, boss.ExecuteStomp);
+            boss.ExecuteAttackAnimation(true, boss.ApplyStompImpact, () => boss.ChangeState(new BossMoveState(boss)));
         } else {
-            boss.ExecuteAttackAnimation(false, boss.ExecuteCleave);
+            boss.ExecuteAttackAnimation(false, boss.ApplyCleaveImpact, () => boss.ChangeState(new BossMoveState(boss)));
         }
     }
 

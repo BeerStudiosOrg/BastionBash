@@ -6,7 +6,7 @@ public class BossJumpState : IState {
     }
 
     public void Enter() {
-        boss.ExecuteJumpAnimation(boss.ExecuteSlamAoE);
+        boss.ExecuteJumpAnimation(boss.ApplySlamImpact, () => boss.ChangeState(new BossMoveState(boss)));
     }
 
     public void Update() { }

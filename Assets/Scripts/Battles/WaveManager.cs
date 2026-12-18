@@ -47,6 +47,7 @@ public class WaveManager : MonoBehaviour {
     private float enemyHealthMultiplier = 1f;
     private float enemyDamageMultiplier = 1f;
     private int totalScheduledSpawns;
+    private int waveRunId;
 
     public int CurrentWaveNumber => currentWaveIndex + 1;
     public bool IsCurrentWaveBoss => isBossWave;
@@ -171,9 +172,11 @@ public class WaveManager : MonoBehaviour {
             if (!bossSacrificeTriggered && !bossHasSpawned) {
                 bossSacrificeTriggered = true;
                 GameObject bossPrefab = runtimeWaves[currentWaveIndex].BossPrefab;
+                int expectedRunId = waveRunId;
 
                 if (enemyCave != null && enemyCave.gameObject.activeInHierarchy) {
                     enemyCave.TriggerBossSacrifice(() => {
+                        if (waveRunId != expectedRunId || !isWaveActive || !isBossWave) return;
                         SpawnBoss(bossPrefab);
                         bossHasSpawned = true;
                     });
@@ -190,7 +193,24 @@ public class WaveManager : MonoBehaviour {
         }
     }
 
+    /// <summary>Aborts the active wave (e.g. returning to MainMenu), cancelling pending spawns and any in-flight boss sacrifice.</summary>
+    public void AbortWave() {
+        waveRunId++;
+        isWaveActive = false;
+        isBossWave = false;
+        bossSacrificeTriggered = false;
+        bossHasSpawned = false;
+        activeWaveQueue?.Clear();
+        if (enemyCave != null) {
+            enemyCave.CancelBossSacrifice();
+        }
+        ClearActiveEnemies();
+    }
+
     public void ClearActiveEnemies() {
+        if (!bossHasSpawned && enemyCave != null) {
+            enemyCave.CancelBossSacrifice();
+        }
         if (routRoutine != null) {
             StopCoroutine(routRoutine);
             routRoutine = null;
@@ -284,12 +304,15 @@ public class WaveManager : MonoBehaviour {
             return;
         }
 
+        waveRunId++;
         ClearActiveEnemies();
 
         currentWaveIndex = waveNumber - 1;
         WaveData currentWave = runtimeWaves[currentWaveIndex];
 
-        var sortedSpawns = new List<TroopSpawnData>(currentWave.SpawnList);
+        var sortedSpawns = currentWave.SpawnList != null
+            ? new List<TroopSpawnData>(currentWave.SpawnList)
+            : new List<TroopSpawnData>();
         sortedSpawns.Sort((a, b) => a.spawnTime.CompareTo(b.spawnTime));
 
         activeWaveQueue.Clear();

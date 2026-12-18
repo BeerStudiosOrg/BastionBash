@@ -26,6 +26,7 @@ public class TroopBrain : MonoBehaviour, IArmored {
     private Faction myFaction;
     private Coroutine deathRoutine;
     private bool registeredEvents;
+    private bool combatHalted;
 
     public TroopData Data => data;
     public Faction TroopFaction => myFaction;
@@ -61,6 +62,7 @@ public class TroopBrain : MonoBehaviour, IArmored {
         if (combat != null) {
             combat.OnAttackExecuted += HandleAttackExecuted;
         }
+        EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
         registeredEvents = true;
     }
 
@@ -73,7 +75,19 @@ public class TroopBrain : MonoBehaviour, IArmored {
         if (combat != null) {
             combat.OnAttackExecuted -= HandleAttackExecuted;
         }
+        EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
         registeredEvents = false;
+    }
+
+    private void HandleGameStateChanged(GameStateChangedEvent evt) {
+        if (evt.state == GameState.WaveWin || evt.state == GameState.WaveLost || evt.state == GameState.MainMenu) {
+            combatHalted = true;
+            if (animator != null && state != TroopState.Dead) {
+                animator.SetBool(AnimIsMoving, false);
+            }
+        } else if (evt.state == GameState.WavePlaying) {
+            combatHalted = false;
+        }
     }
 
     public void Initialize(TroopPool pool, LayerMask targetLayerMask, float dir, Faction faction, int upgradeLevel = 1) {
@@ -88,6 +102,7 @@ public class TroopBrain : MonoBehaviour, IArmored {
         float enemyHealthMultiplier, float enemyDamageMultiplier) {
         myPool = pool;
         myFaction = faction;
+        combatHalted = false;
 
         if (deathRoutine != null) {
             StopCoroutine(deathRoutine);
@@ -158,6 +173,8 @@ public class TroopBrain : MonoBehaviour, IArmored {
     }
 
     private void Update() {
+        if (combatHalted || Time.timeScale <= 0f) return;
+
         switch (state) {
             case TroopState.Idle:
                 state = TroopState.Moving;

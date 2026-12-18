@@ -118,6 +118,16 @@ public class CaveBase : MonoBehaviour {
         hitFlash?.SetBaseColor(tint);
     }
 
+    public void CancelBossSacrifice() {
+        if (sacrificeRoutine != null) {
+            StopCoroutine(sacrificeRoutine);
+            sacrificeRoutine = null;
+        }
+        isSacrificing = false;
+        transform.localPosition = baseLocalPos;
+        if (caveRenderer != null) caveRenderer.color = baseColor;
+    }
+
     public void TriggerBossSacrifice(Action onSacrificeComplete) {
         if (isSacrificing) return;
         isSacrificing = true;

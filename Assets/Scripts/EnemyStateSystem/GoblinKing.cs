@@ -99,6 +99,15 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
 
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         battleActive = (evt.state == GameState.WavePlaying);
+        if (evt.state != GameState.WavePlaying && evt.state != GameState.WavePaused) {
+            if (activeRoutine != null) {
+                StopCoroutine(activeRoutine);
+                activeRoutine = null;
+            }
+            SetMovingAnimation(false);
+            currentState?.Exit();
+            currentState = null;
+        }
     }
 
     private void HandleDamaged() {
@@ -221,6 +230,11 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         float elapsed = 0f;
         Vector3 baseScale = visualsTransform != null ? visualsTransform.localScale : Vector3.one;
         while (elapsed < hornAnimationDuration) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+                if (visualsTransform != null) visualsTransform.localScale = baseScale;
+                activeRoutine = null;
+                yield break;
+            }
             elapsed += Time.deltaTime;
             if (visualsTransform != null) {
                 float pulse = 1f + Mathf.Sin(elapsed * 14f) * 0.08f;
@@ -231,6 +245,7 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
 
         if (visualsTransform != null) visualsTransform.localScale = baseScale;
         activeRoutine = null;
+        if (!battleActive || (healthComponent != null && healthComponent.IsDead)) yield break;
         onHornComplete?.Invoke();
     }
 

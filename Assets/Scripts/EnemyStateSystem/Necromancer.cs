@@ -91,6 +91,15 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
 
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         battleActive = (evt.state == GameState.WavePlaying);
+        if (evt.state != GameState.WavePlaying && evt.state != GameState.WavePaused) {
+            if (activeRoutine != null) {
+                StopCoroutine(activeRoutine);
+                activeRoutine = null;
+            }
+            SetMovingAnimation(false);
+            currentState?.Exit();
+            currentState = null;
+        }
     }
 
     private void HandleDamaged() {
@@ -212,6 +221,14 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         float elapsed = 0f;
         Vector3 baseScale = visualsTransform != null ? visualsTransform.localScale : Vector3.one;
         while (elapsed < castAnimationDuration) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+                if (visualsTransform != null) {
+                    visualsTransform.localPosition = Vector3.zero;
+                    visualsTransform.localScale = baseScale;
+                }
+                activeRoutine = null;
+                yield break;
+            }
             elapsed += Time.deltaTime;
             if (visualsTransform != null) {
                 float bob = Mathf.Sin(elapsed * 8f) * 0.08f;
@@ -226,6 +243,7 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
             visualsTransform.localScale = baseScale;
         }
         activeRoutine = null;
+        if (!battleActive || (healthComponent != null && healthComponent.IsDead)) yield break;
         onCastComplete?.Invoke();
     }
 

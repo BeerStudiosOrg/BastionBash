@@ -92,6 +92,15 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
 
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         battleActive = (evt.state == GameState.WavePlaying);
+        if (evt.state != GameState.WavePlaying && evt.state != GameState.WavePaused) {
+            if (activeRoutine != null) {
+                StopCoroutine(activeRoutine);
+                activeRoutine = null;
+            }
+            SetMovingAnimation(false);
+            currentState?.Exit();
+            currentState = null;
+        }
     }
 
     private void HandleDamaged() {
@@ -207,12 +216,12 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         return new BossTitanStrikeState(this, isStomp);
     }
 
-    public void ExecuteAttackAnimation(bool isStomp, Action onStrikeComplete) {
+    public void ExecuteAttackAnimation(bool isStomp, Action onStrikeComplete, Action onRecoveryComplete = null) {
         if (activeRoutine != null) StopCoroutine(activeRoutine);
-        activeRoutine = StartCoroutine(AttackRoutine(isStomp, onStrikeComplete));
+        activeRoutine = StartCoroutine(AttackRoutine(isStomp, onStrikeComplete, onRecoveryComplete));
     }
 
-    private IEnumerator AttackRoutine(bool isStomp, Action onStrikeComplete) {
+    private IEnumerator AttackRoutine(bool isStomp, Action onStrikeComplete, Action onRecoveryComplete) {
         if (animator != null) {
             animator.SetTrigger(isStomp ? AnimSpecialAlt : AnimAttack);
         }
@@ -221,6 +230,11 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         Vector3 baseScale = visualsTransform != null ? visualsTransform.localScale : Vector3.one;
         float windup = attackAnimationDuration * 0.65f;
         while (elapsed < windup) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+                if (visualsTransform != null) visualsTransform.localScale = baseScale;
+                activeRoutine = null;
+                yield break;
+            }
             elapsed += Time.deltaTime;
             if (visualsTransform != null) {
                 float charge = 1f + (elapsed / windup) * 0.14f;
@@ -230,6 +244,10 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         }
 
         if (visualsTransform != null) visualsTransform.localScale = baseScale;
+        if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+            activeRoutine = null;
+            yield break;
+        }
 
         EventBus.Publish(new SpecialAbilityTriggeredEvent {
             abilityKey = isStomp ? "boss_slam" : "boss_cleave",
@@ -241,20 +259,37 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         onStrikeComplete?.Invoke();
 
         float recover = attackAnimationDuration - windup;
-        if (recover > 0f) yield return new WaitForSeconds(recover);
+        float recoverElapsed = 0f;
+        while (recoverElapsed < recover) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+                activeRoutine = null;
+                yield break;
+            }
+            recoverElapsed += Time.deltaTime;
+            yield return null;
+        }
         activeRoutine = null;
+        onRecoveryComplete?.Invoke();
+    }
+
+    public void ApplyStompImpact() {
+        int count = Physics2D.OverlapCircle(transform.position, stompRadius, enemyFilter, hitResults);
+        DealDamageToResults(count, stompDamage);
+    }
+
+    public void ApplyCleaveImpact() {
+        Vector2 boxCenter = (Vector2)transform.position + new Vector2(currentFacingSign * cleaveBoxSize.x * 0.5f, 0f);
+        int count = Physics2D.OverlapBox(boxCenter, cleaveBoxSize, 0f, enemyFilter, hitResults);
+        DealDamageToResults(count, cleaveDamage);
     }
 
     public void ExecuteStomp() {
-        int count = Physics2D.OverlapCircle(transform.position, stompRadius, enemyFilter, hitResults);
-        DealDamageToResults(count, stompDamage);
+        ApplyStompImpact();
         ChangeState(new BossMoveState(this));
     }
 
     public void ExecuteCleave() {
-        Vector2 boxCenter = (Vector2)transform.position + new Vector2(currentFacingSign * cleaveBoxSize.x * 0.5f, 0f);
-        int count = Physics2D.OverlapBox(boxCenter, cleaveBoxSize, 0f, enemyFilter, hitResults);
-        DealDamageToResults(count, cleaveDamage);
+        ApplyCleaveImpact();
         ChangeState(new BossMoveState(this));
     }
 

@@ -92,6 +92,15 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
 
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         battleActive = (evt.state == GameState.WavePlaying);
+        if (evt.state != GameState.WavePlaying && evt.state != GameState.WavePaused) {
+            if (activeRoutine != null) {
+                StopCoroutine(activeRoutine);
+                activeRoutine = null;
+            }
+            SetMovingAnimation(false);
+            currentState?.Exit();
+            currentState = null;
+        }
     }
 
     private void HandleDamaged() {
@@ -181,15 +190,18 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
 
     public void TickSiegeAttack(float deltaTime) => TickCombatAttack(deltaTime);
 
-    public void ExecuteJumpAnimation(Action onSlamCallback) {
+    public void ExecuteJumpAnimation(Action onSlamCallback, Action onComplete = null) {
         if (activeRoutine != null) StopCoroutine(activeRoutine);
-        activeRoutine = StartCoroutine(JumpRoutine(onSlamCallback));
+        activeRoutine = StartCoroutine(JumpRoutine(onSlamCallback, onComplete));
     }
 
-    private IEnumerator JumpRoutine(Action onSlamCallback) {
+    private IEnumerator JumpRoutine(Action onSlamCallback, Action onComplete) {
         if (visualsTransform == null) {
             yield return new WaitForSeconds(0.5f);
+            activeRoutine = null;
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) yield break;
             onSlamCallback?.Invoke();
+            onComplete?.Invoke();
             yield break;
         }
 
@@ -199,6 +211,11 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         // Phase 1: Anticipation (Squish Down)
         float time = 0f;
         while (time < 0.2f) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+                visualsTransform.localScale = originalVisualScale;
+                activeRoutine = null;
+                yield break;
+            }
             time += Time.deltaTime;
             float t = time / 0.2f;
             visualsTransform.localScale = Vector3.Lerp(
@@ -213,6 +230,13 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         time = 0f;
         float halfDuration = jumpDuration * 0.5f;
         while (time < halfDuration) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+                visualsTransform.localPosition = Vector3.zero;
+                visualsTransform.localScale = originalVisualScale;
+                if (shadowTransform != null) shadowTransform.localScale = originalShadowScale;
+                activeRoutine = null;
+                yield break;
+            }
             time += Time.deltaTime;
             float t = Mathf.Clamp01(time / halfDuration);
             float easedT = 1f - Mathf.Pow(1f - t, 2f);
@@ -232,6 +256,13 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         // Phase 3: The Fall
         time = 0f;
         while (time < halfDuration) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+                visualsTransform.localPosition = Vector3.zero;
+                visualsTransform.localScale = originalVisualScale;
+                if (shadowTransform != null) shadowTransform.localScale = originalShadowScale;
+                activeRoutine = null;
+                yield break;
+            }
             time += Time.deltaTime;
             float t = Mathf.Clamp01(time / halfDuration);
             float easedT = t * t;
@@ -251,6 +282,12 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         visualsTransform.localPosition = Vector3.zero;
         if (shadowTransform != null) shadowTransform.localScale = originalShadowScale;
 
+        if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+            visualsTransform.localScale = originalVisualScale;
+            activeRoutine = null;
+            yield break;
+        }
+
         EventBus.Publish(new SpecialAbilityTriggeredEvent {
             abilityKey = "boss_slam",
             worldPosition = transform.position,
@@ -262,6 +299,11 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         // Phase 4: Impact Recovery
         time = 0f;
         while (time < 0.15f) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+                visualsTransform.localScale = originalVisualScale;
+                activeRoutine = null;
+                yield break;
+            }
             time += Time.deltaTime;
             visualsTransform.localScale = Vector3.Lerp(
                 new Vector3(originalVisualScale.x * 1.35f, originalVisualScale.y * squishAmount, originalVisualScale.z),
@@ -273,6 +315,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
 
         visualsTransform.localScale = originalVisualScale;
         activeRoutine = null;
+        onComplete?.Invoke();
     }
 
     private void Update() {
@@ -283,9 +326,13 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         currentState?.Update();
     }
 
-    public void ExecuteSlamAoE() {
+    public void ApplySlamImpact() {
         int count = Physics2D.OverlapCircle(transform.position, jumpAoERadius, enemyFilter, slamHitResults);
         ApplyCalculatedDamage(count, jumpDamage, DamageType.Blunt);
+    }
+
+    public void ExecuteSlamAoE() {
+        ApplySlamImpact();
         ChangeState(new BossMoveState(this));
     }
 

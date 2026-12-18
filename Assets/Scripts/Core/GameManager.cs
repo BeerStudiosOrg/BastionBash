@@ -66,7 +66,7 @@ public class GameManager : MonoBehaviour {
     public void EnterMainMenu() {
         Time.timeScale = 1f;
         deploymentManager?.ClearActiveTroops();
-        waveManager?.ClearActiveEnemies();
+        waveManager?.AbortWave();
         currentState = GameState.MainMenu;
         monetizationManager?.ShowBanner();
         EventBus.Publish(new GameStateChangedEvent { state = currentState });
@@ -78,6 +78,12 @@ public class GameManager : MonoBehaviour {
     }
 
     public void StartWave(int waveNumber) {
+        if (waveManager != null && waveManager.TotalWaveCount > 0 &&
+            (waveNumber < 1 || waveNumber > waveManager.TotalWaveCount)) {
+            Debug.LogError($"[GameManager] Cannot start invalid wave {waveNumber} (valid: 1..{waveManager.TotalWaveCount}).");
+            return;
+        }
+
         Time.timeScale = battleSpeedMultiplier;
         profileManager?.SetSelectedWave(waveNumber);
         monetizationManager?.ResetWaveAdLimits();
