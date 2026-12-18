@@ -11,6 +11,11 @@ public static class BossCombatHelper {
         return fallbackVisual;
     }
 
+    /// <summary>Returns VisualRoot when present so Animator clips targeting VisualRoot/AnimPivot do not overwrite boss ability motion.</summary>
+    public static Transform ResolveAbilityVisualTransform(Transform bossRoot, Transform configuredVisual) {
+        return ResolveFacingTransform(bossRoot, configuredVisual);
+    }
+
     public static Vector3 CaptureAbsScale(Transform facingTransform) {
         if (facingTransform == null) return Vector3.one;
         return new Vector3(

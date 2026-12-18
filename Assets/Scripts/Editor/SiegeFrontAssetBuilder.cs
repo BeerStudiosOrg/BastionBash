@@ -830,7 +830,7 @@ public static class SiegeFrontAssetBuilder {
             ("animator", anim),
             ("sortingGroup", sg),
             ("hitFlash", hitFlash),
-            ("visualsTransform", animPivot),
+            ("visualsTransform", visualRoot.transform),
             ("shadowTransform", foundShadow),
             ("enemyLayer", (LayerMask)(1 << PlayerLayer)),
             ("allyLayer", (LayerMask)(1 << EnemyLayer))

@@ -64,6 +64,7 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         if (hitFlash == null) hitFlash = GetComponent<SpriteHitFlash>();
         bodyCollider = GetComponent<Collider2D>();
 
+        visualsTransform = BossCombatHelper.ResolveAbilityVisualTransform(transform, visualsTransform);
         facingTransform = BossCombatHelper.ResolveFacingTransform(transform, visualsTransform);
         baseFacingScale = BossCombatHelper.CaptureAbsScale(facingTransform);
 

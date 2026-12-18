@@ -59,6 +59,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         if (hitFlash == null) hitFlash = GetComponent<SpriteHitFlash>();
         bodyCollider = GetComponent<Collider2D>();
 
+        visualsTransform = BossCombatHelper.ResolveAbilityVisualTransform(transform, visualsTransform);
         facingTransform = BossCombatHelper.ResolveFacingTransform(transform, visualsTransform);
         baseFacingScale = BossCombatHelper.CaptureAbsScale(facingTransform);
 
@@ -207,12 +208,23 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
 
         Vector3 originalVisualScale = visualsTransform.localScale;
         Vector3 originalShadowScale = shadowTransform != null ? shadowTransform.localScale : Vector3.one;
+        Vector3 originalShadowLocalPos = shadowTransform != null ? shadowTransform.localPosition : Vector3.zero;
+        bool shadowIsChild = shadowTransform != null && shadowTransform.IsChildOf(visualsTransform);
+
+        void ResetAbilityTransforms() {
+            visualsTransform.localPosition = Vector3.zero;
+            visualsTransform.localScale = originalVisualScale;
+            if (shadowTransform != null) {
+                shadowTransform.localPosition = originalShadowLocalPos;
+                shadowTransform.localScale = originalShadowScale;
+            }
+        }
 
         // Phase 1: Anticipation (Squish Down)
         float time = 0f;
         while (time < 0.2f) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                visualsTransform.localScale = originalVisualScale;
+                ResetAbilityTransforms();
                 activeRoutine = null;
                 yield break;
             }
@@ -231,17 +243,16 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         float halfDuration = jumpDuration * 0.5f;
         while (time < halfDuration) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                visualsTransform.localPosition = Vector3.zero;
-                visualsTransform.localScale = originalVisualScale;
-                if (shadowTransform != null) shadowTransform.localScale = originalShadowScale;
+                ResetAbilityTransforms();
                 activeRoutine = null;
                 yield break;
             }
             time += Time.deltaTime;
             float t = Mathf.Clamp01(time / halfDuration);
             float easedT = 1f - Mathf.Pow(1f - t, 2f);
+            float yOffset = Mathf.Lerp(0f, jumpHeight, easedT);
 
-            visualsTransform.localPosition = new Vector3(0f, Mathf.Lerp(0f, jumpHeight, easedT), 0f);
+            visualsTransform.localPosition = new Vector3(0f, yOffset, 0f);
             visualsTransform.localScale = Vector3.Lerp(
                 new Vector3(originalVisualScale.x * 1.35f, originalVisualScale.y * squishAmount, originalVisualScale.z),
                 originalVisualScale * 1.15f,
@@ -249,6 +260,9 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
             );
             if (shadowTransform != null) {
                 shadowTransform.localScale = Vector3.Lerp(originalShadowScale, originalShadowScale * 0.45f, easedT);
+                if (shadowIsChild) {
+                    shadowTransform.localPosition = originalShadowLocalPos - new Vector3(0f, yOffset / Mathf.Max(0.01f, Mathf.Abs(visualsTransform.localScale.y)), 0f);
+                }
             }
             yield return null;
         }
@@ -257,17 +271,16 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         time = 0f;
         while (time < halfDuration) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                visualsTransform.localPosition = Vector3.zero;
-                visualsTransform.localScale = originalVisualScale;
-                if (shadowTransform != null) shadowTransform.localScale = originalShadowScale;
+                ResetAbilityTransforms();
                 activeRoutine = null;
                 yield break;
             }
             time += Time.deltaTime;
             float t = Mathf.Clamp01(time / halfDuration);
             float easedT = t * t;
+            float yOffset = Mathf.Lerp(jumpHeight, 0f, easedT);
 
-            visualsTransform.localPosition = new Vector3(0f, Mathf.Lerp(jumpHeight, 0f, easedT), 0f);
+            visualsTransform.localPosition = new Vector3(0f, yOffset, 0f);
             visualsTransform.localScale = Vector3.Lerp(
                 originalVisualScale * 1.15f,
                 new Vector3(originalVisualScale.x * 0.92f, originalVisualScale.y * 1.2f, originalVisualScale.z),
@@ -275,15 +288,21 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
             );
             if (shadowTransform != null) {
                 shadowTransform.localScale = Vector3.Lerp(originalShadowScale * 0.45f, originalShadowScale, easedT);
+                if (shadowIsChild) {
+                    shadowTransform.localPosition = originalShadowLocalPos - new Vector3(0f, yOffset / Mathf.Max(0.01f, Mathf.Abs(visualsTransform.localScale.y)), 0f);
+                }
             }
             yield return null;
         }
 
         visualsTransform.localPosition = Vector3.zero;
-        if (shadowTransform != null) shadowTransform.localScale = originalShadowScale;
+        if (shadowTransform != null) {
+            shadowTransform.localPosition = originalShadowLocalPos;
+            shadowTransform.localScale = originalShadowScale;
+        }
 
         if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-            visualsTransform.localScale = originalVisualScale;
+            ResetAbilityTransforms();
             activeRoutine = null;
             yield break;
         }
@@ -300,7 +319,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         time = 0f;
         while (time < 0.15f) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                visualsTransform.localScale = originalVisualScale;
+                ResetAbilityTransforms();
                 activeRoutine = null;
                 yield break;
             }
@@ -313,7 +332,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
             yield return null;
         }
 
-        visualsTransform.localScale = originalVisualScale;
+        ResetAbilityTransforms();
         activeRoutine = null;
         onComplete?.Invoke();
     }
