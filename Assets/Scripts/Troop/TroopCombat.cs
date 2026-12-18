@@ -133,15 +133,15 @@ public class TroopCombat : MonoBehaviour {
             }
         }
 
-        if (foundUnit) {
-            threatPoint = bestUnitPoint;
-            isCaveThreat = false;
+        if (foundCave && (!foundUnit || (minCaveDistance < minUnitDistance && (minUnitDistance - minCaveDistance > 1.5f || minCaveDistance <= attackRange.Value + 1.5f)))) {
+            threatPoint = bestCavePoint;
+            isCaveThreat = true;
             return true;
         }
 
-        if (foundCave) {
-            threatPoint = bestCavePoint;
-            isCaveThreat = true;
+        if (foundUnit) {
+            threatPoint = bestUnitPoint;
+            isCaveThreat = false;
             return true;
         }
 

@@ -273,6 +273,9 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
             }
         }
 
+        // Sync newly spawned/activated runner transforms before immediate OverlapCircle buff check.
+        Physics2D.SyncTransforms();
+
         // 2. Apply AoE Speed Buff to Allies
         int count = Physics2D.OverlapCircle(transform.position, buffRadius, allyFilter, buffHitResults);
         for (int i = 0; i < count; i++) {
