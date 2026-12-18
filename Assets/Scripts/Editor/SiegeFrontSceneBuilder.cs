@@ -618,6 +618,8 @@ public static class SiegeFrontSceneBuilder {
         deployHlg.childAlignment = TextAnchor.MiddleLeft;
         deployHlg.childControlWidth = false;
         deployHlg.childControlHeight = false;
+        deployHlg.childForceExpandWidth = false;
+        deployHlg.childForceExpandHeight = false;
 
         var deployUI = SiegeFrontAssetBuilder.GetOrAdd<DeploymentUI>(staticCanvas.gameObject);
         SiegeFrontAssetBuilder.SetSerializedFields(deployUI,
@@ -794,7 +796,7 @@ public static class SiegeFrontSceneBuilder {
 
         // 2c. MainMenu Panel (Medieval Obsidian Crest Modal + Wave Selector + Studio Signature)
         var menuPanel = CreatePanel("MainMenuPanel", staticSafe.transform, panelObsidian, Color.white,
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(960f, 840f));
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 26f), new Vector2(960f, 796f));
         menuPanel.AddComponent<UIPanelAnimator>();
 
         // Top Gold Pill
@@ -939,7 +941,7 @@ public static class SiegeFrontSceneBuilder {
 
         // Compact Framed Studio Crest Signature at bottom of MainMenu
         var studioBadge = CreatePanel("StudioBadge", menuPanel.transform, portraitWell, Color.white,
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(310f, 58f), false);
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(310f, 58f), false);
         if (studioLogo != null) {
             var logoGo = SiegeFrontAssetBuilder.CreateUIElement("Logo", studioBadge.transform,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(46f, 0f), new Vector2(68f, 52f));

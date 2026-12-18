@@ -22,6 +22,13 @@ public class DeploymentUI : MonoBehaviour {
             menuCanvasGroup = target.GetComponent<CanvasGroup>();
             if (menuCanvasGroup == null) menuCanvasGroup = target.AddComponent<CanvasGroup>();
         }
+        if (horizontalLayoutGroup != null) {
+            var hlg = horizontalLayoutGroup.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            if (hlg != null) {
+                hlg.childForceExpandWidth = false;
+                hlg.childForceExpandHeight = false;
+            }
+        }
         SetVisible(false);
         SetInteractable(false);
     }

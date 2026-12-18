@@ -567,12 +567,12 @@ public static class SiegeFrontAssetBuilder {
         cardPortrait.raycastTarget = false;
 
         var cName = CreateTMP("NameText", cardRoot.transform, font, "Sword • 10 Energy", 23f, TextAlignmentOptions.Left,
-            new Color(0.98f, 0.95f, 0.88f, 1f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(380f, 28f), new Vector2(500f, 34f));
+            new Color(0.98f, 0.95f, 0.88f, 1f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(370f, 28f), new Vector2(480f, 34f));
         cName.fontStyle = FontStyles.Bold;
         if (headingMat != null) cName.fontSharedMaterial = headingMat;
 
         var cStats = CreateTMP("StatsText", cardRoot.transform, font, "HP 120   |   DMG 20   |   Unarmored", 16f, TextAlignmentOptions.Left,
-            new Color(0.76f, 0.85f, 0.96f, 1f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(380f, -4f), new Vector2(500f, 28f));
+            new Color(0.76f, 0.85f, 0.96f, 1f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(370f, -4f), new Vector2(480f, 28f));
         cStats.textWrappingMode = TextWrappingModes.NoWrap;
         cStats.enableAutoSizing = true;
         cStats.fontSizeMin = 11f;
@@ -580,7 +580,7 @@ public static class SiegeFrontAssetBuilder {
         if (labelMat != null) cStats.fontSharedMaterial = labelMat;
 
         var cLevel = CreateTMP("LevelText", cardRoot.transform, font, "LV 1 / 10   (+12% per level)", 16f, TextAlignmentOptions.Left,
-            new Color(0.54f, 0.90f, 1f, 1f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(380f, -34f), new Vector2(500f, 26f));
+            new Color(0.54f, 0.90f, 1f, 1f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(370f, -34f), new Vector2(480f, 26f));
         cLevel.fontStyle = FontStyles.Bold;
         if (labelMat != null) cLevel.fontSharedMaterial = labelMat;
 

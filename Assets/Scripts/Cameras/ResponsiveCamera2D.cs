@@ -4,7 +4,7 @@ using UnityEngine;
 public class ResponsiveCamera2D : MonoBehaviour {
     [SerializeField] private float targetHalfWorldWidth = 9.55f;
     [SerializeField] private float minOrthoSize = 4.10f;
-    [SerializeField] private float maxOrthoSize = 7.40f;
+    [SerializeField] private float maxOrthoSize = 9.80f;
 
     private Camera targetCamera;
     private int lastScreenWidth;
