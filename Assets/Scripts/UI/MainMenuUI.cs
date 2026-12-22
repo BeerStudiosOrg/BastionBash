@@ -69,13 +69,17 @@ public class MainMenuUI : MonoBehaviour {
         EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
         EventBus.Subscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
         SettingsManager.OnAudioMuteChanged += HandleAudioMuteChanged;
+        if (monetizationManager != null) monetizationManager.StoreStateUpdated += HandleStoreStateUpdated;
     }
 
     private void OnDisable() {
         EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
         EventBus.Unsubscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
         SettingsManager.OnAudioMuteChanged -= HandleAudioMuteChanged;
+        if (monetizationManager != null) monetizationManager.StoreStateUpdated -= HandleStoreStateUpdated;
     }
+
+    private void HandleStoreStateUpdated() => RefreshUI(false);
 
     private void HandleAudioMuteChanged(bool _) {
         if (soundButtonText != null && audioController != null) {

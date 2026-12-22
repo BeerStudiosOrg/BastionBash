@@ -1,12 +1,22 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+#if ADMOB_SDK
+using GoogleMobileAds.Api;
+using GoogleMobileAds.Common;
+#endif
+#if UNITY_IAP
+using System.Threading.Tasks;
+using UnityEngine.Purchasing;
+#endif
 
 /// <summary>
 /// Ethical monetization facade coordinating Ads (Banner, Interstitial, Opt-in Rewarded) and $0.99 Remove Ads IAP.
-/// Uses clean interfaces backed by built-in simulated preview flows when external SDK defines (ADMOB_SDK / UNITY_IAP) are not yet installed.
+/// Uses clean interfaces backed by built-in simulated preview flows when external SDK defines (ADMOB_SDK / UNITY_IAP) are not yet active
+/// or when running inside the Unity Editor for local playtesting.
 /// </summary>
 public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     public const string RemoveAdsProductId = "com.siegefront.remove_ads";
@@ -17,6 +27,11 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     [Header("Ethical Cadence")]
     [SerializeField] private int wavesPerInterstitial = 3;
     [SerializeField] private float simulatedAdSeconds = 1.5f;
+
+    [Header("AdMob Android Ad Unit IDs (Test IDs — replace with live IDs before Play upload)")]
+    [SerializeField] private string androidBannerAdUnitId = "ca-app-pub-3940256099942544/6300978111";
+    [SerializeField] private string androidInterstitialAdUnitId = "ca-app-pub-3940256099942544/1033173712";
+    [SerializeField] private string androidRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917";
 
     [Header("Optional UI Preview Elements")]
     [SerializeField] private GameObject bannerBarObject;
@@ -33,12 +48,42 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     private Action pendingInterstitialCallback;
     private bool hasPausedTimeScaleForAd;
     private float preAdTimeScale = 1f;
+    private string localizedRemoveAdsPrice = "$0.99";
+
+    public event Action StoreStateUpdated;
+
+#if ADMOB_SDK
+    private BannerView bannerView;
+    private InterstitialAd interstitialAd;
+    private RewardedAd rewardedAd;
+    private bool adMobInitialized;
+    private bool adMobInitializing;
+    private bool bannerShouldBeVisible;
+    private bool bannerLoaded;
+    private bool isLoadingInterstitial;
+    private bool isLoadingRewarded;
+#endif
+
+#if UNITY_IAP
+    private StoreController storeController;
+    private CatalogProvider catalogProvider;
+    private Product removeAdsProduct;
+    private bool iapInitialized;
+    private bool iapConnecting;
+    private bool isPurchaseInFlight;
+    private Action<bool, string> pendingPurchaseCallback;
+    private Action<bool, string> pendingRestoreCallback;
+    private readonly HashSet<string> processedOrderIds = new HashSet<string>();
+#endif
 
     public bool IsBannerVisible => bannerBarObject != null && bannerBarObject.activeSelf && !IsRemoveAdsActive;
     public bool IsAdOverlayActive => simulatedAdOverlay != null && simulatedAdOverlay.activeInHierarchy;
     public bool IsRemoveAdsActive => profileManager != null && profileManager.RemoveAdsPurchased;
     public bool IsRemoveAdsPurchased => IsRemoveAdsActive;
-    public string RemoveAdsPriceLabel => "$0.99";
+    public string RemoveAdsPriceLabel => localizedRemoveAdsPrice;
+    public string AndroidBannerAdUnitId => androidBannerAdUnitId;
+    public string AndroidInterstitialAdUnitId => androidInterstitialAdUnitId;
+    public string AndroidRewardedAdUnitId => androidRewardedAdUnitId;
     public bool CanUseRewardedEnergy => !rewardedEnergyUsedThisWave;
     public bool CanUseRewardedDoubleGold => !rewardedGoldUsedThisVictory;
 
@@ -55,10 +100,14 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             HideBanner();
         }
 #if ADMOB_SDK
-        // Placeholder hook: MobileAds.Initialize(initStatus => { });
+        if (!Application.isEditor) {
+            InitializeAdMob();
+        }
 #endif
 #if UNITY_IAP
-        // Placeholder hook: UnityPurchasing.Initialize(...)
+        if (!Application.isEditor) {
+            InitializeIap();
+        }
 #endif
     }
 
@@ -69,7 +118,12 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
 
     public void SetRemoveAds(bool removed) {
         profileManager?.SetRemoveAdsPurchased(removed);
-        if (removed) HideBanner();
+        if (removed) {
+            HideBanner();
+#if ADMOB_SDK
+            DestroyBannerView();
+#endif
+        }
     }
 
     public void ShowBanner() {
@@ -77,11 +131,41 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             HideBanner();
             return;
         }
-        if (bannerBarObject != null) bannerBarObject.SetActive(true);
+#if ADMOB_SDK
+        bannerShouldBeVisible = true;
+        if (bannerBarObject != null) {
+            bannerBarObject.SetActive(true);
+            SetPlaceholderTextVisible(!bannerLoaded);
+        }
+        if (!Application.isEditor && adMobInitialized) {
+            if (bannerView == null) {
+                LoadAndShowBanner();
+            } else {
+                bannerView.Show();
+            }
+        }
+#else
+        if (bannerBarObject != null) {
+            bannerBarObject.SetActive(true);
+            SetPlaceholderTextVisible(true);
+        }
+#endif
     }
 
     public void HideBanner() {
+#if ADMOB_SDK
+        bannerShouldBeVisible = false;
+        bannerView?.Hide();
+#endif
         if (bannerBarObject != null) bannerBarObject.SetActive(false);
+    }
+
+    private void SetPlaceholderTextVisible(bool visible) {
+        if (bannerBarObject == null) return;
+        TMP_Text placeholder = bannerBarObject.GetComponentInChildren<TMP_Text>(true);
+        if (placeholder != null) {
+            placeholder.gameObject.SetActive(visible);
+        }
     }
 
     public bool ShouldShowInterstitialAfterWave(int waveNumber) {
@@ -103,7 +187,16 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
         }
 
 #if ADMOB_SDK
-        // Real SDK hook: Show loaded InterstitialAd and invoke onClosed on OnAdFullScreenContentClosed.
+        if (!Application.isEditor) {
+            if (interstitialAd != null && interstitialAd.CanShowAd()) {
+                ShowLoadedInterstitial(onClosed);
+                return;
+            }
+            // Do not soft-lock wave progression if the interstitial has not loaded yet.
+            LoadInterstitial();
+            onClosed?.Invoke();
+            return;
+        }
 #endif
         if (!gameObject.activeInHierarchy) {
             onClosed?.Invoke();
@@ -117,7 +210,15 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
 
     public void ShowRewardedAd(string placementId, Action<bool> onCompleted) {
 #if ADMOB_SDK
-        // Real SDK hook: Show RewardedAd for placementId and grant reward on user-earned callback.
+        if (!Application.isEditor) {
+            if (rewardedAd != null && rewardedAd.CanShowAd()) {
+                ShowLoadedRewardedAd(placementId, onCompleted);
+                return;
+            }
+            LoadRewarded();
+            onCompleted?.Invoke(false);
+            return;
+        }
 #endif
         if (!gameObject.activeInHierarchy) {
             MarkPlacementUsed(placementId);
@@ -148,13 +249,50 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
         }
 
 #if UNITY_IAP
-        // Real SDK hook: InitiatePurchase(RemoveAdsProductId)
+        if (!Application.isEditor) {
+            if (!iapInitialized || storeController == null) {
+                InitializeIap();
+                onCompleted?.Invoke(false, "Store is still connecting. Please try again.");
+                return;
+            }
+            if (isPurchaseInFlight) {
+                onCompleted?.Invoke(false, "Purchase is already in progress.");
+                return;
+            }
+
+            isPurchaseInFlight = true;
+            pendingPurchaseCallback = onCompleted;
+            if (removeAdsProduct != null) {
+                storeController.PurchaseProduct(removeAdsProduct);
+            } else {
+                storeController.PurchaseProduct(RemoveAdsProductId);
+            }
+            return;
+        }
 #endif
         SetRemoveAds(true);
         onCompleted?.Invoke(true, "Remove Ads unlocked! (Local Preview IAP)");
     }
 
     public void RestorePurchases(Action<bool, string> onCompleted) {
+#if UNITY_IAP
+        if (!Application.isEditor) {
+            if (!iapInitialized || storeController == null) {
+                bool localRestored = IsRemoveAdsPurchased;
+                onCompleted?.Invoke(localRestored, localRestored ? "Purchases restored." : "Store is unavailable offline.");
+                return;
+            }
+
+            pendingRestoreCallback = onCompleted;
+            storeController.RestoreTransactions((success, error) => {
+                if (!success && !string.IsNullOrEmpty(error)) {
+                    Debug.LogWarning($"[MonetizationManager] RestoreTransactions warning: {error}");
+                }
+                storeController.FetchPurchases();
+            });
+            return;
+        }
+#endif
         bool restored = IsRemoveAdsPurchased;
         onCompleted?.Invoke(restored, restored ? "Purchases restored." : "No prior purchases found.");
     }
@@ -244,5 +382,387 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     private void OnDisable() {
         CleanupActiveAd();
     }
-}
 
+    private void OnDestroy() {
+#if ADMOB_SDK
+        DestroyBannerView();
+        DestroyInterstitialAd();
+        DestroyRewardedAd();
+#endif
+#if UNITY_IAP
+        UnsubscribeIapEvents();
+#endif
+    }
+
+#if UNITY_IAP
+    private void InitializeIap() {
+        if (iapInitialized || iapConnecting) return;
+        iapConnecting = true;
+        _ = ConnectIapAsync();
+    }
+
+    private async Task ConnectIapAsync() {
+        try {
+            if (storeController == null) {
+                storeController = UnityIAPServices.StoreController();
+                SubscribeIapEvents();
+            }
+
+            await storeController.Connect();
+
+            catalogProvider ??= new CatalogProvider();
+            catalogProvider.AddProduct(RemoveAdsProductId, ProductType.NonConsumable);
+            catalogProvider.FetchProducts(storeController.FetchProductsWithNoRetries);
+            iapInitialized = true;
+        } catch (Exception ex) {
+            Debug.LogWarning($"[MonetizationManager] Unity IAP initialization error: {ex.Message}");
+        } finally {
+            iapConnecting = false;
+        }
+    }
+
+    private void SubscribeIapEvents() {
+        if (storeController == null) return;
+        storeController.OnStoreConnected += HandleIapStoreConnected;
+        storeController.OnStoreDisconnected += HandleIapStoreDisconnected;
+        storeController.OnProductsFetched += HandleIapProductsFetched;
+        storeController.OnProductsFetchFailed += HandleIapProductsFetchFailed;
+        storeController.OnPurchasesFetched += HandleIapPurchasesFetched;
+        storeController.OnPurchasesFetchFailed += HandleIapPurchasesFetchFailed;
+        storeController.OnPurchasePending += HandleIapPurchasePending;
+        storeController.OnPurchaseConfirmed += HandleIapPurchaseConfirmed;
+        storeController.OnPurchaseFailed += HandleIapPurchaseFailed;
+        storeController.OnPurchaseDeferred += HandleIapPurchaseDeferred;
+        storeController.OnCheckEntitlement += HandleIapCheckEntitlement;
+    }
+
+    private void UnsubscribeIapEvents() {
+        if (storeController == null) return;
+        storeController.OnStoreConnected -= HandleIapStoreConnected;
+        storeController.OnStoreDisconnected -= HandleIapStoreDisconnected;
+        storeController.OnProductsFetched -= HandleIapProductsFetched;
+        storeController.OnProductsFetchFailed -= HandleIapProductsFetchFailed;
+        storeController.OnPurchasesFetched -= HandleIapPurchasesFetched;
+        storeController.OnPurchasesFetchFailed -= HandleIapPurchasesFetchFailed;
+        storeController.OnPurchasePending -= HandleIapPurchasePending;
+        storeController.OnPurchaseConfirmed -= HandleIapPurchaseConfirmed;
+        storeController.OnPurchaseFailed -= HandleIapPurchaseFailed;
+        storeController.OnPurchaseDeferred -= HandleIapPurchaseDeferred;
+        storeController.OnCheckEntitlement -= HandleIapCheckEntitlement;
+    }
+
+    private void HandleIapStoreConnected() {
+        iapInitialized = true;
+    }
+
+    private void HandleIapStoreDisconnected(StoreConnectionFailureDescription failure) {
+        iapInitialized = false;
+        Debug.LogWarning($"[MonetizationManager] Store disconnected: {failure.Message} (retryable={failure.IsRetryable})");
+    }
+
+    private void HandleIapProductsFetched(List<Product> products) {
+        if (products == null) return;
+        for (int i = 0; i < products.Count; i++) {
+            Product product = products[i];
+            if (product?.definition != null && product.definition.id == RemoveAdsProductId) {
+                removeAdsProduct = product;
+                string priceStr = product.metadata != null ? product.metadata.localizedPriceString : null;
+                if (!string.IsNullOrEmpty(priceStr)) {
+                    localizedRemoveAdsPrice = priceStr;
+                }
+                StoreStateUpdated?.Invoke();
+                break;
+            }
+        }
+
+        storeController?.FetchPurchases();
+        if (removeAdsProduct != null) {
+            storeController?.CheckEntitlement(removeAdsProduct);
+        }
+    }
+
+    private void HandleIapProductsFetchFailed(ProductFetchFailed failure) {
+        Debug.LogWarning($"[MonetizationManager] Products fetch failed: {failure.FailureReason}");
+    }
+
+    private void HandleIapPurchasesFetched(Orders orders) {
+        if (orders != null && orders.ConfirmedOrders != null) {
+            for (int i = 0; i < orders.ConfirmedOrders.Count; i++) {
+                if (OrderContainsProduct(orders.ConfirmedOrders[i], RemoveAdsProductId)) {
+                    GrantRemoveAdsFromStore();
+                    break;
+                }
+            }
+        }
+
+        var restoreCb = pendingRestoreCallback;
+        pendingRestoreCallback = null;
+        if (restoreCb != null) {
+            bool owned = IsRemoveAdsPurchased;
+            restoreCb.Invoke(owned, owned ? "Purchases restored!" : "No prior purchases found.");
+        }
+    }
+
+    private void HandleIapPurchasesFetchFailed(PurchasesFetchFailureDescription failure) {
+        Debug.LogWarning($"[MonetizationManager] Purchases fetch failed: {failure.Message}");
+        var restoreCb = pendingRestoreCallback;
+        pendingRestoreCallback = null;
+        restoreCb?.Invoke(IsRemoveAdsPurchased, $"Could not restore purchases: {failure.FailureReason}");
+    }
+
+    private void HandleIapCheckEntitlement(Entitlement entitlement) {
+        if (entitlement?.Product?.definition?.id == RemoveAdsProductId &&
+            entitlement.Status == EntitlementStatus.FullyEntitled) {
+            GrantRemoveAdsFromStore();
+        }
+    }
+
+    private void HandleIapPurchasePending(PendingOrder order) {
+        if (order == null || !OrderContainsProduct(order, RemoveAdsProductId)) {
+            return;
+        }
+
+        string txId = order.Info != null ? order.Info.TransactionID : string.Empty;
+        if (string.IsNullOrEmpty(txId) || processedOrderIds.Add(txId)) {
+            GrantRemoveAdsFromStore();
+        }
+
+        // Persist entitlement cleanly before confirming the pending order with the store.
+        SaveManager.FlushPendingSaves();
+        if (IsRemoveAdsPurchased) {
+            storeController?.ConfirmPurchase(order);
+        }
+
+        isPurchaseInFlight = false;
+        var cb = pendingPurchaseCallback;
+        pendingPurchaseCallback = null;
+        cb?.Invoke(true, "Remove Ads unlocked!");
+    }
+
+    private void HandleIapPurchaseConfirmed(Order order) {
+        if (order is ConfirmedOrder confirmedOrder) {
+            if (OrderContainsProduct(confirmedOrder, RemoveAdsProductId)) {
+                GrantRemoveAdsFromStore();
+            }
+        } else if (order is FailedOrder failedOrder) {
+            Debug.LogWarning($"[MonetizationManager] Purchase confirmation failed: {failedOrder.FailureReason} - {failedOrder.Details}");
+        }
+    }
+
+    private void HandleIapPurchaseDeferred(DeferredOrder order) {
+        isPurchaseInFlight = false;
+        var cb = pendingPurchaseCallback;
+        pendingPurchaseCallback = null;
+        cb?.Invoke(false, "Purchase pending approval.");
+    }
+
+    private void HandleIapPurchaseFailed(FailedOrder failedOrder) {
+        isPurchaseInFlight = false;
+        var cb = pendingPurchaseCallback;
+        pendingPurchaseCallback = null;
+        string reason = failedOrder != null ? failedOrder.FailureReason.ToString() : "Unknown";
+        cb?.Invoke(false, $"Purchase failed: {reason}");
+    }
+
+    private void GrantRemoveAdsFromStore() {
+        if (!IsRemoveAdsPurchased) {
+            SetRemoveAds(true);
+            SaveManager.FlushPendingSaves();
+        } else {
+            HideBanner();
+        }
+        StoreStateUpdated?.Invoke();
+    }
+
+    private static bool OrderContainsProduct(Order order, string productId) {
+        var items = order?.CartOrdered?.Items();
+        if (items == null) return false;
+        for (int i = 0; i < items.Count; i++) {
+            var item = items[i];
+            if (item?.Product?.definition != null && item.Product.definition.id == productId) {
+                return true;
+            }
+        }
+        return false;
+    }
+#endif
+
+#if ADMOB_SDK
+    private void InitializeAdMob() {
+        if (adMobInitialized || adMobInitializing) return;
+        adMobInitializing = true;
+        MobileAdsEventExecutor.Initialize();
+
+        MobileAds.Initialize(_ => {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                adMobInitialized = true;
+                adMobInitializing = false;
+                if (!IsRemoveAdsActive && bannerShouldBeVisible) {
+                    LoadAndShowBanner();
+                }
+                if (!IsRemoveAdsActive) {
+                    LoadInterstitial();
+                }
+                LoadRewarded();
+            });
+        });
+    }
+
+    private void LoadAndShowBanner() {
+        if (IsRemoveAdsActive || string.IsNullOrEmpty(androidBannerAdUnitId)) return;
+        DestroyBannerView();
+
+        bannerView = new BannerView(androidBannerAdUnitId, AdSize.Banner, AdPosition.Bottom);
+        bannerView.OnBannerAdLoaded += () => {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                bannerLoaded = true;
+                if (IsRemoveAdsActive || !bannerShouldBeVisible) {
+                    bannerView?.Hide();
+                    return;
+                }
+                SetPlaceholderTextVisible(false);
+                bannerView?.Show();
+            });
+        };
+        bannerView.OnBannerAdLoadFailed += error => {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                bannerLoaded = false;
+                SetPlaceholderTextVisible(true);
+                Debug.LogWarning($"[MonetizationManager] Banner failed to load: {error?.GetMessage()}");
+            });
+        };
+
+        bannerView.LoadAd(new AdRequest());
+    }
+
+    private void LoadInterstitial() {
+        if (IsRemoveAdsActive || isLoadingInterstitial || !adMobInitialized || string.IsNullOrEmpty(androidInterstitialAdUnitId)) return;
+        isLoadingInterstitial = true;
+        DestroyInterstitialAd();
+
+        InterstitialAd.Load(androidInterstitialAdUnitId, new AdRequest(), (ad, error) => {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                isLoadingInterstitial = false;
+                if (error != null || ad == null) {
+                    Debug.LogWarning($"[MonetizationManager] Interstitial load failed: {error?.GetMessage()}");
+                    return;
+                }
+                interstitialAd = ad;
+            });
+        });
+    }
+
+    private void ShowLoadedInterstitial(Action onClosed) {
+        InterstitialAd ad = interstitialAd;
+        interstitialAd = null;
+        bool callbackSent = false;
+
+        void FinishInterstitial() {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                if (callbackSent) return;
+                callbackSent = true;
+                ad?.Destroy();
+                LoadInterstitial();
+                onClosed?.Invoke();
+            });
+        }
+
+        ad.OnAdFullScreenContentClosed += FinishInterstitial;
+        ad.OnAdFullScreenContentFailed += err => {
+            Debug.LogWarning($"[MonetizationManager] Interstitial show failed: {err?.GetMessage()}");
+            FinishInterstitial();
+        };
+        ad.Show();
+    }
+
+    private void LoadRewarded() {
+        if (isLoadingRewarded || !adMobInitialized || string.IsNullOrEmpty(androidRewardedAdUnitId)) return;
+        isLoadingRewarded = true;
+        DestroyRewardedAd();
+
+        RewardedAd.Load(androidRewardedAdUnitId, new AdRequest(), (ad, error) => {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                isLoadingRewarded = false;
+                if (error != null || ad == null) {
+                    Debug.LogWarning($"[MonetizationManager] Rewarded load failed: {error?.GetMessage()}");
+                    return;
+                }
+                rewardedAd = ad;
+            });
+        });
+    }
+
+    private void ShowLoadedRewardedAd(string placementId, Action<bool> onCompleted) {
+        RewardedAd ad = rewardedAd;
+        rewardedAd = null;
+        bool rewardEarned = false;
+        bool adClosed = false;
+        bool delivered = false;
+
+        void DeliverResult(bool granted) {
+            if (delivered) return;
+            delivered = true;
+            if (granted) {
+                MarkPlacementUsed(placementId);
+            }
+            ad?.Destroy();
+            LoadRewarded();
+            onCompleted?.Invoke(granted);
+        }
+
+        ad.OnAdFullScreenContentClosed += () => {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                adClosed = true;
+                if (rewardEarned) {
+                    DeliverResult(true);
+                } else {
+                    StartCoroutine(FinalizeRewardAfterCloseFrame(() => rewardEarned, DeliverResult));
+                }
+            });
+        };
+
+        ad.OnAdFullScreenContentFailed += err => {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                Debug.LogWarning($"[MonetizationManager] Rewarded show failed: {err?.GetMessage()}");
+                DeliverResult(false);
+            });
+        };
+
+        ad.Show(_ => {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                rewardEarned = true;
+                if (adClosed) {
+                    DeliverResult(true);
+                }
+            });
+        });
+    }
+
+    private static IEnumerator FinalizeRewardAfterCloseFrame(Func<bool> earnedCheck, Action<bool> deliver) {
+        yield return null;
+        deliver(earnedCheck());
+    }
+
+    private void DestroyBannerView() {
+        bannerLoaded = false;
+        if (bannerView != null) {
+            bannerView.Destroy();
+            bannerView = null;
+        }
+    }
+
+    private void DestroyInterstitialAd() {
+        if (interstitialAd != null) {
+            interstitialAd.Destroy();
+            interstitialAd = null;
+        }
+    }
+
+    private void DestroyRewardedAd() {
+        if (rewardedAd != null) {
+            rewardedAd.Destroy();
+            rewardedAd = null;
+        }
+    }
+#endif
+}
