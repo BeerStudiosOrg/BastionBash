@@ -63,6 +63,12 @@ crashlytics-build.properties
 /[Aa]ssets/StreamingAssets/aa.meta
 /[Aa]ssets/StreamingAssets/aa/*
 
+# Tool / QA / recovery artifacts (not source)
+.uloop/
+QA_Reports/
+Assets/_Recovery/
+Assets/_Recovery.meta
+
 # OS junk files
 .DS_Store
 .DS_Store?
