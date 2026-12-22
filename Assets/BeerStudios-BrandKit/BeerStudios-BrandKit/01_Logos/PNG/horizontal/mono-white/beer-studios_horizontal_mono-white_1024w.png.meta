@@ -1,0 +1,468 @@
+fileFormatVersion: 2
+guid: b4494581da0562b499099234a8f17256
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 8987462933741277885
+    second: beer-studios_horizontal_mono-white_1024w_0
+  - first:
+      213: 7252254494041692731
+    second: beer-studios_horizontal_mono-white_1024w_1
+  - first:
+      213: 3661467951488967114
+    second: beer-studios_horizontal_mono-white_1024w_2
+  - first:
+      213: -1570882793736978102
+    second: beer-studios_horizontal_mono-white_1024w_3
+  - first:
+      213: 5811151546747597720
+    second: beer-studios_horizontal_mono-white_1024w_4
+  - first:
+      213: 3688090592892152339
+    second: beer-studios_horizontal_mono-white_1024w_5
+  - first:
+      213: 8527211870979240490
+    second: beer-studios_horizontal_mono-white_1024w_6
+  - first:
+      213: -906608207235958459
+    second: beer-studios_horizontal_mono-white_1024w_7
+  - first:
+      213: -451136035162317758
+    second: beer-studios_horizontal_mono-white_1024w_8
+  - first:
+      213: -7723311457943243146
+    second: beer-studios_horizontal_mono-white_1024w_9
+  - first:
+      213: -2636113898545628261
+    second: beer-studios_horizontal_mono-white_1024w_10
+  - first:
+      213: 9103652304404006836
+    second: beer-studios_horizontal_mono-white_1024w_11
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_0
+      rect:
+        serializedVersion: 2
+        x: 79
+        y: 80
+        width: 202
+        height: 377
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: db293adabe1e9bc70800000000000000
+      internalID: 8987462933741277885
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_1
+      rect:
+        serializedVersion: 2
+        x: 441
+        y: 234
+        width: 136
+        height: 165
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b3ad51ac90f25a460800000000000000
+      internalID: 7252254494041692731
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_2
+      rect:
+        serializedVersion: 2
+        x: 595
+        y: 231
+        width: 116
+        height: 124
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ac12afcd3b520d230800000000000000
+      internalID: 3661467951488967114
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_3
+      rect:
+        serializedVersion: 2
+        x: 728
+        y: 231
+        width: 116
+        height: 124
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a41c8870c6a133ae0800000000000000
+      internalID: -1570882793736978102
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_4
+      rect:
+        serializedVersion: 2
+        x: 867
+        y: 234
+        width: 72
+        height: 118
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8933adffa8b55a050800000000000000
+      internalID: 5811151546747597720
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_5
+      rect:
+        serializedVersion: 2
+        x: 436
+        y: 138
+        width: 41
+        height: 55
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 31aebc89adabe2330800000000000000
+      internalID: 3688090592892152339
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_6
+      rect:
+        serializedVersion: 2
+        x: 513
+        y: 139
+        width: 42
+        height: 53
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a22363e740eb65670800000000000000
+      internalID: 8527211870979240490
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_7
+      rect:
+        serializedVersion: 2
+        x: 596
+        y: 138
+        width: 41
+        height: 54
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5493f3193a41b63f0800000000000000
+      internalID: -906608207235958459
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_8
+      rect:
+        serializedVersion: 2
+        x: 679
+        y: 139
+        width: 44
+        height: 53
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 24c95ce8a2e3db9f0800000000000000
+      internalID: -451136035162317758
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_9
+      rect:
+        serializedVersion: 2
+        x: 766
+        y: 139
+        width: 10
+        height: 53
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 676b69b162941d490800000000000000
+      internalID: -7723311457943243146
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_10
+      rect:
+        serializedVersion: 2
+        x: 820
+        y: 138
+        width: 43
+        height: 55
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b9bb7b14064aa6bd0800000000000000
+      internalID: -2636113898545628261
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_horizontal_mono-white_1024w_11
+      rect:
+        serializedVersion: 2
+        x: 904
+        y: 138
+        width: 41
+        height: 55
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4b7caa2a98ba65e70800000000000000
+      internalID: 9103652304404006836
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      beer-studios_horizontal_mono-white_1024w_0: 8987462933741277885
+      beer-studios_horizontal_mono-white_1024w_1: 7252254494041692731
+      beer-studios_horizontal_mono-white_1024w_10: -2636113898545628261
+      beer-studios_horizontal_mono-white_1024w_11: 9103652304404006836
+      beer-studios_horizontal_mono-white_1024w_2: 3661467951488967114
+      beer-studios_horizontal_mono-white_1024w_3: -1570882793736978102
+      beer-studios_horizontal_mono-white_1024w_4: 5811151546747597720
+      beer-studios_horizontal_mono-white_1024w_5: 3688090592892152339
+      beer-studios_horizontal_mono-white_1024w_6: 8527211870979240490
+      beer-studios_horizontal_mono-white_1024w_7: -906608207235958459
+      beer-studios_horizontal_mono-white_1024w_8: -451136035162317758
+      beer-studios_horizontal_mono-white_1024w_9: -7723311457943243146
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

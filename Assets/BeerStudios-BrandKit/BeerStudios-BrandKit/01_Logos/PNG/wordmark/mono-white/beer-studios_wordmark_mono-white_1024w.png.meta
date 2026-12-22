@@ -1,0 +1,442 @@
+fileFormatVersion: 2
+guid: 797b0bf87d9d6534d9756e66a3e7440f
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -3406520075370597539
+    second: beer-studios_wordmark_mono-white_1024w_0
+  - first:
+      213: -5773453119400076294
+    second: beer-studios_wordmark_mono-white_1024w_1
+  - first:
+      213: 875230959651213680
+    second: beer-studios_wordmark_mono-white_1024w_2
+  - first:
+      213: -2872323933803452491
+    second: beer-studios_wordmark_mono-white_1024w_3
+  - first:
+      213: 38138267050345347
+    second: beer-studios_wordmark_mono-white_1024w_4
+  - first:
+      213: -5768170554955871342
+    second: beer-studios_wordmark_mono-white_1024w_5
+  - first:
+      213: -1144690680414097789
+    second: beer-studios_wordmark_mono-white_1024w_6
+  - first:
+      213: 6203000570905783920
+    second: beer-studios_wordmark_mono-white_1024w_7
+  - first:
+      213: 6835920095123376043
+    second: beer-studios_wordmark_mono-white_1024w_8
+  - first:
+      213: 9068107981801695024
+    second: beer-studios_wordmark_mono-white_1024w_9
+  - first:
+      213: -552501461117390312
+    second: beer-studios_wordmark_mono-white_1024w_10
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_0
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 270
+        width: 207
+        height: 251
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d537c4b3a0c99b0d0800000000000000
+      internalID: -3406520075370597539
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_1
+      rect:
+        serializedVersion: 2
+        x: 366
+        y: 265
+        width: 177
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: afb99ca1af290efa0800000000000000
+      internalID: -5773453119400076294
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_2
+      rect:
+        serializedVersion: 2
+        x: 571
+        y: 265
+        width: 176
+        height: 189
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0715f6eabe1752c00800000000000000
+      internalID: 875230959651213680
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_3
+      rect:
+        serializedVersion: 2
+        x: 784
+        y: 270
+        width: 108
+        height: 180
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5b7eac5b9947328d0800000000000000
+      internalID: -2872323933803452491
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_4
+      rect:
+        serializedVersion: 2
+        x: 123
+        y: 123
+        width: 61
+        height: 83
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 38382e34d8e778000800000000000000
+      internalID: 38138267050345347
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_5
+      rect:
+        serializedVersion: 2
+        x: 242
+        y: 125
+        width: 62
+        height: 80
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 29bccfbf07753ffa0800000000000000
+      internalID: -5768170554955871342
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_6
+      rect:
+        serializedVersion: 2
+        x: 368
+        y: 123
+        width: 61
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 38ea73814ed3d10f0800000000000000
+      internalID: -1144690680414097789
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_7
+      rect:
+        serializedVersion: 2
+        x: 496
+        y: 125
+        width: 65
+        height: 80
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 07e6262872c751650800000000000000
+      internalID: 6203000570905783920
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_8
+      rect:
+        serializedVersion: 2
+        x: 628
+        y: 125
+        width: 15
+        height: 80
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ba788c6bb111ede50800000000000000
+      internalID: 6835920095123376043
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_9
+      rect:
+        serializedVersion: 2
+        x: 711
+        y: 123
+        width: 65
+        height: 83
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 037ac202a2468dd70800000000000000
+      internalID: 9068107981801695024
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: beer-studios_wordmark_mono-white_1024w_10
+      rect:
+        serializedVersion: 2
+        x: 840
+        y: 123
+        width: 61
+        height: 83
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 812b63039de1558f0800000000000000
+      internalID: -552501461117390312
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      beer-studios_wordmark_mono-white_1024w_0: -3406520075370597539
+      beer-studios_wordmark_mono-white_1024w_1: -5773453119400076294
+      beer-studios_wordmark_mono-white_1024w_10: -552501461117390312
+      beer-studios_wordmark_mono-white_1024w_2: 875230959651213680
+      beer-studios_wordmark_mono-white_1024w_3: -2872323933803452491
+      beer-studios_wordmark_mono-white_1024w_4: 38138267050345347
+      beer-studios_wordmark_mono-white_1024w_5: -5768170554955871342
+      beer-studios_wordmark_mono-white_1024w_6: -1144690680414097789
+      beer-studios_wordmark_mono-white_1024w_7: 6203000570905783920
+      beer-studios_wordmark_mono-white_1024w_8: 6835920095123376043
+      beer-studios_wordmark_mono-white_1024w_9: 9068107981801695024
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

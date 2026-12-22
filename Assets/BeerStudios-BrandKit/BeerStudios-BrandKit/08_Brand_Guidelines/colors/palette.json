@@ -1,0 +1,82 @@
+[
+  {
+    "name": "Vibrant Teal",
+    "hex": "#14B8A6",
+    "rgb": [
+      20,
+      184,
+      166
+    ],
+    "cmyk_approx": [
+      89,
+      0,
+      10,
+      28
+    ],
+    "use": "Primary — spine/front facets, accents"
+  },
+  {
+    "name": "Mid Teal",
+    "hex": "#119E8F",
+    "rgb": [
+      17,
+      158,
+      143
+    ],
+    "cmyk_approx": [
+      89,
+      0,
+      9,
+      38
+    ],
+    "use": "Roof facets (3-tone mark)"
+  },
+  {
+    "name": "Deep Teal",
+    "hex": "#0F766E",
+    "rgb": [
+      15,
+      118,
+      110
+    ],
+    "cmyk_approx": [
+      87,
+      0,
+      7,
+      54
+    ],
+    "use": "Folded depth facets"
+  },
+  {
+    "name": "Warm Charcoal",
+    "hex": "#161513",
+    "rgb": [
+      22,
+      21,
+      19
+    ],
+    "cmyk_approx": [
+      0,
+      5,
+      14,
+      91
+    ],
+    "use": "Primary dark background / text on light"
+  },
+  {
+    "name": "Warm Cream",
+    "hex": "#F3EFE6",
+    "rgb": [
+      243,
+      239,
+      230
+    ],
+    "cmyk_approx": [
+      0,
+      2,
+      5,
+      5
+    ],
+    "use": "Primary light background / text on dark"
+  }
+]

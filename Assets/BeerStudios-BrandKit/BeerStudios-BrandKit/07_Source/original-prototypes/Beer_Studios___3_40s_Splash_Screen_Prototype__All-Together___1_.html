@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beer Studios — 3.40s Splash Screen Prototype</title>
+
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Load Real Google Font: Space Grotesk (Weights 500 & 700) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            charcoal: '#161513',
+            charcoalSurface: '#1E1C19',
+            charcoalBorder: '#2D2A26',
+            cream: '#F3EFE6',
+            tealVibrant: '#14B8A6',
+            tealDeep: '#0F766E',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #161513;
+      color: #F3EFE6;
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow: hidden;
+    }
+
+    /* Hide UI Mode transitions */
+    .hud-chrome {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    body.ui-hidden .hud-chrome {
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.ui-hidden .bottom-hud {
+      transform: translateY(16px);
+    }
+    body.ui-hidden .top-hud {
+      transform: translateY(-10px);
+    }
+
+    /* Subtle corner hint to restore UI when hidden */
+    #restore-hint {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    body.ui-hidden #restore-hint {
+      opacity: 0.35;
+      pointer-events: auto;
+    }
+    body.ui-hidden #restore-hint:hover {
+      opacity: 0.95;
+    }
+
+    /* Custom Timeline Scrubber */
+    .scrubber-input {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    .scrubber-input:focus {
+      outline: none;
+    }
+    .scrubber-input::-webkit-slider-runnable-track {
+      height: 6px;
+      background: transparent;
+      border-radius: 9999px;
+    }
+    .scrubber-input::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      margin-top: -4px;
+      border-radius: 9999px;
+      background: #F3EFE6;
+      border: 2.5px solid #14B8A6;
+      box-shadow: 0 0 10px rgba(20, 184, 166, 0.55);
+      transition: transform 0.12s ease;
+    }
+    .scrubber-input::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+    .scrubber-input::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #F3EFE6;
+      border: 2.5px solid #14B8A6;
+      box-shadow: 0 0 10px rgba(20, 184, 166, 0.55);
+      transition: transform 0.12s ease;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen bg-charcoal select-none">
+
+  <!-- ===================================================================== -->
+  <!-- FULL-VIEWPORT SPLASH STAGE (CENTERED 1280x720 SVG CANVAS)             -->
+  <!-- ===================================================================== -->
+  <main class="relative w-full h-full flex items-center justify-center">
+    <div id="stage-host" class="w-full h-full flex items-center justify-center"></div>
+
+    <!-- Transparent click-to-replay overlay across the stage -->
+    <button
+      id="stage-click-surface"
+      type="button"
+      aria-label="Replay Splash Animation"
+      class="absolute inset-0 w-full h-full bg-transparent cursor-pointer focus:outline-none"
+    ></button>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MINIMAL TOP STATUS PILL                                               -->
+  <!-- ===================================================================== -->
+  <header class="top-hud hud-chrome fixed top-4 inset-x-4 sm:inset-x-6 z-20 flex items-center justify-between pointer-events-none">
+    <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-charcoalSurface/80 backdrop-blur-md border border-charcoalBorder/80">
+      <span class="w-2 h-2 rounded-full bg-tealVibrant"></span>
+      <span class="text-xs font-bold tracking-tight text-cream">Beer Studios</span>
+      <span class="text-xs text-cream/35">·</span>
+      <span class="hidden sm:inline text-xs text-cream/60">3.40s Splash Prototype</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span id="phase-badge" class="px-3 py-1.5 rounded-xl text-[11px] font-medium tracking-wide bg-charcoalSurface/80 backdrop-blur-md border border-charcoalBorder/80 text-tealVibrant">
+        01 · BREATH
+      </span>
+      <span id="muted-hint" class="hidden px-2.5 py-1.5 rounded-xl text-[11px] text-cream/55 bg-charcoalSurface/80 backdrop-blur-md border border-charcoalBorder/80">
+        Click Play / Space for Sound
+      </span>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MINIMAL FLOATING BOTTOM HUD BAR                                       -->
+  <!-- ===================================================================== -->
+  <footer class="bottom-hud hud-chrome fixed bottom-4 inset-x-3 sm:inset-x-6 z-20 flex justify-center pointer-events-none">
+    <div class="pointer-events-auto w-full max-w-4xl rounded-2xl bg-charcoalSurface/90 backdrop-blur-md border border-charcoalBorder px-4 py-3 shadow-2xl space-y-2.5">
+
+      <!-- Interactive 6-Phase Timeline Scrubber -->
+      <div class="space-y-1">
+        <div class="relative flex items-center h-5">
+          <!-- Track with 6 Phase Segments -->
+          <div class="absolute inset-x-0 h-1.5 rounded-full bg-charcoal border border-charcoalBorder/90 overflow-hidden">
+            <!-- Phase 2: Extended Assembly 0.200s - 1.2375s (5.88% to 36.40%) -->
+            <div class="absolute top-0 bottom-0 bg-tealDeep/55" style="left:5.88%; width:30.52%;"></div>
+            <!-- Phase 4: Slide & Wipe 1.6875s - 2.3375s (49.63% to 68.75%) -->
+            <div class="absolute top-0 bottom-0 bg-tealVibrant/30" style="left:49.63%; width:19.12%;"></div>
+            <!-- Live Playhead Fill -->
+            <div id="scrubber-fill" class="absolute top-0 bottom-0 left-0 bg-tealVibrant rounded-full" style="width:0%;"></div>
+          </div>
+
+          <!-- Exact Phase Boundary Ticks -->
+          <div class="pointer-events-none absolute inset-x-0 h-3">
+            <span class="absolute top-0 bottom-0 w-px bg-cream/25" style="left:5.88%;" title="0.20s Assembly Start"></span>
+            <span class="absolute top-0 bottom-0 w-0.5 bg-tealVibrant" style="left:36.40%;" title="1.2375s Magnetic Lock"></span>
+            <span class="absolute top-0 bottom-0 w-px bg-cream/40" style="left:49.63%;" title="1.6875s Slide & Wipe"></span>
+            <span class="absolute top-0 bottom-0 w-px bg-cream/30" style="left:68.75%;" title="2.3375s Hero Hold"></span>
+            <span class="absolute top-0 bottom-0 w-px bg-cream/25" style="left:85.29%;" title="2.90s Exit Fade"></span>
+          </div>
+
+          <input
+            id="timeline-scrubber"
+            type="range"
+            min="0"
+            max="3.400"
+            step="0.002"
+            value="0"
+            aria-label="Splash Screen Timeline Scrubber"
+            class="scrubber-input relative z-10 w-full"
+          />
+        </div>
+
+        <!-- Subtle Phase Legend (Desktop) -->
+        <div class="relative hidden sm:block h-3.5 text-[10px] font-mono text-cream/45">
+          <span class="absolute left-0">0.00s</span>
+          <span class="absolute -translate-x-1/2 text-tealVibrant/80" style="left:21.14%;">Assembly (1.04s)</span>
+          <span class="absolute -translate-x-1/2 text-tealVibrant font-bold" style="left:36.40%;">1.24s Lock</span>
+          <span class="absolute -translate-x-1/2 text-cream/70" style="left:59.19%;">Slide &amp; Wipe</span>
+          <span class="absolute -translate-x-1/2" style="left:77.02%;">Hero</span>
+          <span class="absolute right-0">3.40s</span>
+        </div>
+      </div>
+
+      <!-- Controls Row -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+
+        <!-- Play / Replay & Exact Time Readout -->
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-play"
+            type="button"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-tealVibrant hover:bg-tealDeep hover:text-cream active:scale-[0.98] text-charcoal transition-all cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span>Play / Replay</span>
+            <kbd class="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-charcoal/20 text-current">Space</kbd>
+          </button>
+
+          <div class="font-mono text-xs tabular-nums bg-charcoal px-2.5 py-2 rounded-xl border border-charcoalBorder">
+            <span id="time-readout" class="text-tealVibrant font-bold">0.00s</span>
+            <span class="text-cream/40"> / 3.40s</span>
+          </div>
+        </div>
+
+        <!-- Secondary Toggles -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            id="btn-speed"
+            type="button"
+            class="px-2.5 py-2 rounded-xl text-xs font-mono font-medium bg-charcoal text-cream/80 border border-charcoalBorder hover:border-cream/35 transition-colors cursor-pointer"
+            title="Toggle 1.0x / 0.5x Speed"
+          >
+            1.0x
+          </button>
+
+          <button
+            id="btn-grid"
+            type="button"
+            class="px-2.5 py-2 rounded-xl text-xs font-medium bg-charcoal text-cream/80 border border-charcoalBorder hover:border-cream/35 transition-colors cursor-pointer"
+            title="Toggle 30°/60° Isometric Grid & Travel Vectors (G)"
+          >
+            30° Grid
+          </button>
+
+          <button
+            id="btn-hold"
+            type="button"
+            class="px-2.5 py-2 rounded-xl text-xs font-medium bg-charcoal text-cream/80 border border-charcoalBorder hover:border-cream/35 transition-colors cursor-pointer"
+            title="Pause cleanly on resolved horizontal lockup at 2.60s"
+          >
+            Hold End
+          </button>
+
+          <button
+            id="btn-audio"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-tealVibrant/10 text-tealVibrant border border-tealVibrant transition-colors cursor-pointer"
+            title="Toggle Option A Tactile Lock Sound (M)"
+          >
+            <svg id="icon-sound-on" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="icon-sound-off" class="hidden w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+            <span id="label-audio">Sound: ON</span>
+          </button>
+
+          <button
+            id="btn-hide-ui"
+            type="button"
+            class="px-2.5 py-2 rounded-xl text-xs font-medium bg-charcoal text-cream/80 border border-charcoalBorder hover:border-cream/35 transition-colors cursor-pointer"
+            title="Hide UI (H)"
+          >
+            Hide UI
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </footer>
+
+  <!-- Subtle Corner Hint to Restore UI (visible only when UI is hidden) -->
+  <button
+    id="restore-hint"
+    type="button"
+    class="fixed bottom-4 right-4 z-30 px-3 py-1.5 rounded-xl text-[11px] font-medium bg-charcoalSurface/90 text-cream border border-charcoalBorder backdrop-blur-md cursor-pointer"
+  >
+    Press H to Restore UI · Space to Replay
+  </button>
+
+  <!-- Hidden SVG for exact Space Grotesk glyph bounding-box measurements -->
+  <svg id="measure-svg" width="600" height="200" style="position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none;" aria-hidden="true">
+    <text id="m-beer" x="0" y="120" font-family="'Space Grotesk', sans-serif" font-weight="700" font-size="112">Beer</text>
+    <text id="m-studios" x="0" y="170" font-family="'Space Grotesk', sans-serif" font-weight="500" font-size="35">STUDIOS</text>
+  </svg>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT: 3.40s TIMELINE, 2-TONE ISOMETRIC PENROSE B & WEB AUDIO    -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. STRICT BRAND TOKENS & EXACT 3.400s TIMELINE CONSTANTS
+    // -----------------------------------------------------------------------
+    const BRAND = {
+      charcoal: '#161513',
+      cream: '#F3EFE6',
+      tealVibrant: '#14B8A6', // Front-facing planes
+      tealDeep: '#0F766E'     // Folded inner / depth planes
+    };
+
+    const TIMELINE = {
+      breathEnd: 0.200,
+      snapStart: 0.200,
+      snapEnd: 1.2375,       // Duration: 1.0375s (extended by 1/4 of original 0.75s Hero Hold)
+      snapDur: 1.0375,
+      holdCenterEnd: 1.6875, // Duration: 0.45s
+      slideStart: 1.6875,
+      slideEnd: 2.3375,      // Duration: 0.65s
+      slideDur: 0.65,
+      holdEndPause: 2.600,   // Clean Hold End pause timestamp inside Hero Hold
+      heroEnd: 2.900,        // Duration: 0.5625s
+      exitEnd: 3.400,        // Duration: 0.50s
+      exitDur: 0.50
+    };
+
+    const STAGE_CX = 640;
+    const STAGE_CY = 360;
+    const MARK_SCALE = 0.98;
+
+    // -----------------------------------------------------------------------
+    // 2. MATHEMATICAL 30°/60° ISOMETRIC PENROSE 'B' (STRICTLY FLAT 2-TONE)
+    // -----------------------------------------------------------------------
+    // Canonical local space: 200x220 (center at 100, 110)
+    // Isometric basis:
+    //   c = Down-Right (+30°): x += dx, y += dy
+    //   r = Vertical Down (90°): y += step
+    //   (+1, -1) = Up-Right (-30° / 330°): x += dx, y -= dy
+    const ISO_STEP = 38;
+    const ISO_DX = ISO_STEP * Math.cos(Math.PI / 6); // 32.908965
+    const ISO_DY = ISO_STEP * 0.5;                   // 19.0
+    const ISO_OX = 50.64;
+    const ISO_OY = -4.0;
+
+    function isoPt(c, r) {
+      return {
+        x: Number((ISO_OX + c * ISO_DX).toFixed(2)),
+        y: Number((ISO_OY + r * ISO_STEP + c * ISO_DY).toFixed(2))
+      };
+    }
+
+    function isoDelta(dc, dr) {
+      return {
+        dx: dc * ISO_DX,
+        dy: dr * ISO_STEP + dc * ISO_DY
+      };
+    }
+
+    /**
+     * Builds an SVG path for a polygon with subtle quadratic rounding ONLY on
+     * specified outer silhouette corners, keeping internal mating seams razor-straight
+     * so all 5 facets lock together seamlessly with zero gaps and zero pop.
+     */
+    function buildFacetPath(coords, roundedVertexIndices = [], radius = 6.5) {
+      const pts = coords.map(([c, r]) => isoPt(c, r));
+      const n = pts.length;
+      const roundSet = new Set(roundedVertexIndices);
+      let d = '';
+
+      for (let i = 0; i < n; i++) {
+        const curr = pts[i];
+        if (!roundSet.has(i)) {
+          d += (i === 0 ? `M ${curr.x} ${curr.y} ` : `L ${curr.x} ${curr.y} `);
+          continue;
+        }
+        const prev = pts[(i - 1 + n) % n];
+        const next = pts[(i + 1) % n];
+
+        const v1x = prev.x - curr.x;
+        const v1y = prev.y - curr.y;
+        const len1 = Math.hypot(v1x, v1y) || 1;
+
+        const v2x = next.x - curr.x;
+        const v2y = next.y - curr.y;
+        const len2 = Math.hypot(v2x, v2y) || 1;
+
+        const r = Math.min(radius, len1 * 0.35, len2 * 0.35);
+        const sx = curr.x + (v1x / len1) * r;
+        const sy = curr.y + (v1y / len1) * r;
+        const ex = curr.x + (v2x / len2) * r;
+        const ey = curr.y + (v2y / len2) * r;
+
+        d += (i === 0 ? `M ${sx.toFixed(2)} ${sy.toFixed(2)} ` : `L ${sx.toFixed(2)} ${sy.toFixed(2)} `);
+        d += `Q ${curr.x.toFixed(2)} ${curr.y.toFixed(2)} ${ex.toFixed(2)} ${ey.toFixed(2)} `;
+      }
+      return d + 'Z';
+    }
+
+    // 5 Flat 2-Tone Facets with Far-Outward 30°/60° Isometric Travel Vectors (~225px - 265px):
+    //   - Front-facing planes: Vibrant Teal (#14B8A6)
+    //   - Folded inner/depth planes: Deep Teal (#0F766E)
+    const FACETS = [
+      {
+        key: 'botBar',
+        fill: BRAND.tealDeep,
+        coords: [[1, 4], [3, 2], [3, 3], [1, 5]],
+        roundIdx: [2, 3], // Outer lower-right & bottom-point silhouette corners
+        // Starts Down-Left (150° axis), ~246px away -> travels Up-Right (330°)
+        offset: isoDelta(-6.6, 6.6)
+      },
+      {
+        key: 'midBar',
+        fill: BRAND.tealDeep,
+        coords: [[1, 2], [3, 0], [3, 1], [1, 3]],
+        roundIdx: [1, 2], // Outer upper-right silhouette corners
+        // Starts Down-Right (30° axis), ~268px away -> travels Up-Left (210°)
+        offset: isoDelta(7.2, 0)
+      },
+      {
+        key: 'topRoof',
+        fill: BRAND.tealVibrant,
+        coords: [[0, 1], [1, 0], [3, 0], [2, 1]],
+        roundIdx: [0, 1, 2], // Outer top-left, apex & upper-right silhouette corners
+        // Starts Up-Right (330° axis), ~238px away -> travels Down-Left (150°)
+        offset: isoDelta(6.4, -6.4)
+      },
+      {
+        key: 'lowRoof',
+        fill: BRAND.tealVibrant,
+        coords: [[2, 2], [3, 2], [2, 3], [1, 3]],
+        roundIdx: [1], // Outer mid-right silhouette corner
+        // Starts Up-Left (210° axis), ~231px away -> travels Down-Right (30°)
+        offset: isoDelta(-6.2, 0)
+      },
+      {
+        key: 'spine',
+        fill: BRAND.tealVibrant,
+        coords: [[0, 1], [1, 1], [1, 5], [0, 5]],
+        roundIdx: [0, 2, 3], // Outer top-left, bottom-point & bottom-left silhouette corners
+        // Starts Straight Down (90° axis), ~253px away -> travels Straight Up (270°)
+        offset: isoDelta(0, 6.8)
+      }
+    ];
+
+    /**
+     * Builds the full-stage 30°/60° isometric grid + 5 highlighted travel vector guides.
+     */
+    function buildIsoGridMarkup() {
+      const step = ISO_STEP * MARK_SCALE;
+      const dx = ISO_DX * MARK_SCALE;
+      const dy = ISO_DY * MARK_SCALE;
+      const ox = STAGE_CX + (ISO_OX - 100) * MARK_SCALE;
+      const oy = STAGE_CY + (ISO_OY - 110) * MARK_SCALE;
+
+      const lines = [];
+      // 90° vertical grid lines
+      for (let c = -20; c <= 22; c++) {
+        const x = ox + c * dx;
+        lines.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="720" />`);
+      }
+      // +30° / 210° isometric lines
+      for (let r = -22; r <= 26; r++) {
+        const x1 = ox - 24 * dx;
+        const y1 = oy + r * step - 24 * dy;
+        const x2 = ox + 26 * dx;
+        const y2 = oy + r * step + 26 * dy;
+        lines.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" />`);
+      }
+      // -30° / 150° isometric lines
+      for (let k = -20; k <= 28; k++) {
+        const x1 = ox - 24 * dx;
+        const y1 = oy + k * step + 24 * dy;
+        const x2 = ox + 26 * dx;
+        const y2 = oy + k * step - 26 * dy;
+        lines.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" />`);
+      }
+
+      // Highlighted 5 facet arrival vector guide lines radiating from each facet's center
+      const vectorLines = FACETS.map(f => {
+        const pts = f.coords.map(([c, r]) => isoPt(c, r));
+        const cxLocal = pts.reduce((sum, p) => sum + p.x, 0) / pts.length;
+        const cyLocal = pts.reduce((sum, p) => sum + p.y, 0) / pts.length;
+
+        const endX = STAGE_CX + (cxLocal - 100) * MARK_SCALE;
+        const endY = STAGE_CY + (cyLocal - 110) * MARK_SCALE;
+        const startX = endX + f.offset.dx * MARK_SCALE;
+        const startY = endY + f.offset.dy * MARK_SCALE;
+
+        return `
+          <line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${endX.toFixed(1)}" y2="${endY.toFixed(1)}" />
+          <circle cx="${startX.toFixed(1)}" cy="${startY.toFixed(1)}" r="3.5" fill="${BRAND.tealVibrant}" />
+        `;
+      }).join('');
+
+      return `
+        <g stroke="${BRAND.cream}" stroke-width="0.85" opacity="0.10">
+          ${lines.join('')}
+        </g>
+        <g stroke="${BRAND.tealVibrant}" stroke-width="1.25" stroke-dasharray="5 4" opacity="0.45">
+          ${vectorLines}
+        </g>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. MOUNT STAGE SVG & MEASURE REAL SPACE GROTESK METRICS
+    // -----------------------------------------------------------------------
+    const dom = {};
+    const layout = {
+      markSoloX: STAGE_CX,
+      markResolvedX: 486,
+      wordmarkResolvedX: 576,
+      wordmarkBaselineY: 380,
+      curtainX: 566
+    };
+
+    function mountStage() {
+      const host = document.getElementById('stage-host');
+      const facetsMarkup = FACETS.map(f => `
+        <g id="facet-${f.key}" opacity="0">
+          <path
+            d="${buildFacetPath(f.coords, f.roundIdx, 6.5)}"
+            fill="${f.fill}"
+            stroke="${f.fill}"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+          />
+        </g>
+      `).join('');
+
+      host.innerHTML = `
+        <svg id="splash-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" class="w-full h-full max-w-[100vw] max-h-[100vh] block" role="img" aria-label="Beer Studios Splash Screen">
+          <defs>
+            <!-- Invisible vertical curtain mask right next to the Penrose B -->
+            <clipPath id="curtain-clip">
+              <rect id="curtain-rect" x="566" y="200" width="620" height="320" />
+            </clipPath>
+
+            <!-- Exact 30° isometric slice mask for the top-right terminal of lowercase 'r' -->
+            <mask id="rcut-mask">
+              <rect x="-40" y="-140" width="520" height="260" fill="white" />
+              <polygon id="rcut-poly" points="232,-70 280,-70 280,-42" fill="black" />
+            </mask>
+          </defs>
+
+          <!-- Background: Warm Charcoal (#161513) -->
+          <rect x="0" y="0" width="1280" height="720" fill="${BRAND.charcoal}" />
+
+          <!-- Optional 30°/60° Isometric Grid & 5 Facet Travel Vectors -->
+          <g id="grid-layer" opacity="0" pointer-events="none">
+            ${buildIsoGridMarkup()}
+          </g>
+
+          <!-- Master Opacity Group for 2.900s - 3.400s Exit Fade -->
+          <g id="master-group" opacity="1">
+            <!-- Wordmark Behind Vertical Curtain Mask -->
+            <g clip-path="url(#curtain-clip)">
+              <g id="wm-mover" transform="translate(576, 380)" opacity="0">
+                <text
+                  x="0"
+                  y="0"
+                  font-family="'Space Grotesk', system-ui, sans-serif"
+                  font-weight="700"
+                  font-size="112"
+                  fill="${BRAND.cream}"
+                  mask="url(#rcut-mask)"
+                >Beer</text>
+                <text
+                  id="wm-studios"
+                  x="1"
+                  y="46"
+                  font-family="'Space Grotesk', system-ui, sans-serif"
+                  font-weight="500"
+                  font-size="35"
+                  letter-spacing="15"
+                  fill="${BRAND.cream}"
+                  opacity="0.94"
+                >STUDIOS</text>
+              </g>
+            </g>
+
+            <!-- 5-Facet Flat 2-Tone Penrose B -->
+            <g id="mark-mover" transform="translate(${STAGE_CX}, ${STAGE_CY}) scale(${MARK_SCALE}) translate(-100, -110)">
+              ${facetsMarkup}
+            </g>
+          </g>
+        </svg>
+      `;
+
+      dom.gridLayer = document.getElementById('grid-layer');
+      dom.masterGroup = document.getElementById('master-group');
+      dom.markMover = document.getElementById('mark-mover');
+      dom.wmMover = document.getElementById('wm-mover');
+      dom.wmStudios = document.getElementById('wm-studios');
+      dom.curtainRect = document.getElementById('curtain-rect');
+      dom.rcutPoly = document.getElementById('rcut-poly');
+      dom.facets = FACETS.map(f => ({
+        spec: f,
+        el: document.getElementById(`facet-${f.key}`)
+      }));
+    }
+
+    function updateTypographyMetrics() {
+      try {
+        const beerEl = document.getElementById('m-beer');
+        const studiosEl = document.getElementById('m-studios');
+        if (!beerEl || !studiosEl) return;
+
+        const beerBox = beerEl.getBBox();
+        const studiosBox = studiosEl.getBBox();
+        if (!beerBox || beerBox.width <= 0 || !studiosBox || studiosBox.width <= 0) return;
+
+        // Measure lowercase 'r' (index 3)
+        let rX = beerBox.x + beerBox.width * 0.81;
+        let rWidth = Math.max(22, beerBox.width * 0.19);
+        try {
+          const rStart = beerEl.getStartPositionOfChar(3);
+          const rEnd = beerEl.getEndPositionOfChar(3);
+          if (rStart && rEnd && Number.isFinite(rStart.x) && Number.isFinite(rEnd.x)) {
+            rX = rStart.x;
+            rWidth = Math.max(22, rEnd.x - rStart.x);
+          }
+        } catch (_) {}
+
+        // Exact tracking so 'STUDIOS' aligns flush from left stem of 'B' to outer edge of 'r'
+        const spacing = Math.max(0, (beerBox.width - studiosBox.width) / 6);
+
+        // Precise 30° isometric slice on the top-right terminal of lowercase 'r'
+        const rTopY = -61.0;
+        const cutStartX = rX + rWidth * 0.54;
+        const cutRightX = rX + rWidth + 18;
+        const cutTopY = rTopY - 12;
+        const tan30 = Math.tan(Math.PI / 6);
+        const cutBottomY = rTopY + (cutRightX - cutStartX) * tan30;
+        const polyPts = `${cutStartX.toFixed(1)},${cutTopY.toFixed(1)} ${cutRightX.toFixed(1)},${cutTopY.toFixed(1)} ${cutRightX.toFixed(1)},${cutBottomY.toFixed(1)}`;
+
+        // Center the resolved horizontal lockup cleanly on the 1280x720 stage
+        const markVisualW = (3 * ISO_DX) * MARK_SCALE;
+        const gap = 38;
+        const totalW = markVisualW + gap + beerBox.width;
+        const leftEdge = STAGE_CX - totalW / 2;
+
+        layout.markResolvedX = Number((leftEdge + markVisualW / 2).toFixed(2));
+        layout.wordmarkResolvedX = Number((leftEdge + markVisualW + gap - beerBox.x).toFixed(2));
+        layout.curtainX = Number((leftEdge + markVisualW + gap - 6).toFixed(2));
+
+        dom.wmStudios.setAttribute('x', (beerBox.x + 1).toFixed(1));
+        dom.wmStudios.setAttribute('letter-spacing', spacing.toFixed(2));
+        dom.rcutPoly.setAttribute('points', polyPts);
+        dom.curtainRect.setAttribute('x', layout.curtainX);
+        dom.curtainRect.setAttribute('width', Math.ceil(beerBox.width + 120));
+      } catch (err) {
+        console.warn('Typography metrics fallback:', err);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. WEB AUDIO API — OPTION A: PURE TACTILE LOCK (NO MELODIES)
+    // -----------------------------------------------------------------------
+    let audioCtx = null;
+    let activeSwellNodes = [];
+
+    function ensureAudioContext() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function stopSwellNodes() {
+      activeSwellNodes.forEach(node => {
+        try {
+          if (node.stop) node.stop();
+          if (node.disconnect) node.disconnect();
+        } catch (_) {}
+      });
+      activeSwellNodes = [];
+    }
+
+    function createPinkNoiseBuffer(ctx, durationSec) {
+      const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const out = buffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.085;
+        b6 = white * 0.115926;
+      }
+      return buffer;
+    }
+
+    /**
+     * 0.200s - 1.2375s: Whisper-soft, warm low-pass filtered air/glide swell
+     * that builds subtly as facets travel inward and cuts cleanly on impact.
+     */
+    function playGlideAirSwell() {
+      if (!state.audioEnabled || !state.playbackHasAudio) return;
+      const ctx = ensureAudioContext();
+      if (!ctx || ctx.state !== 'running') return;
+
+      stopSwellNodes();
+      const now = ctx.currentTime;
+      const dur = TIMELINE.snapDur / state.speed;
+
+      const src = ctx.createBufferSource();
+      src.buffer = createPinkNoiseBuffer(ctx, dur + 0.06);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(220, now);
+      lp.frequency.exponentialRampToValueAtTime(640, now + dur * 0.94);
+      lp.Q.setValueAtTime(0.9, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.085, now + dur * 0.92);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      src.connect(lp);
+      lp.connect(gain);
+      gain.connect(ctx.destination);
+
+      src.start(now);
+      src.stop(now + dur + 0.02);
+      activeSwellNodes.push(src, lp, gain);
+    }
+
+    /**
+     * 1.2375s exact: Deep, weighty precision magnetic stone/block 'thock':
+     *   1) Warm low-end sub body (pitch-dropping sine 110Hz -> 52Hz over 180ms)
+     *   2) Tight bandpass-filtered tactile woody/stone transient click (450-900Hz, 25ms)
+     *   3) Soft, grounded low-pass resonance tail (~350ms)
+     */
+    function playMagneticLockThock() {
+      stopSwellNodes(); // Cut air swell cleanly on impact
+      if (!state.audioEnabled || !state.playbackHasAudio) return;
+      const ctx = ensureAudioContext();
+      if (!ctx || ctx.state !== 'running') return;
+
+      const now = ctx.currentTime;
+
+      // Layer 1: Warm low-end sub body (110Hz -> 52Hz over 180ms)
+      const subOsc = ctx.createOscillator();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(110, now);
+      subOsc.frequency.exponentialRampToValueAtTime(52, now + 0.180);
+
+      const subGain = ctx.createGain();
+      subGain.gain.setValueAtTime(0.001, now);
+      subGain.gain.linearRampToValueAtTime(0.46, now + 0.004);
+      subGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.210);
+
+      subOsc.connect(subGain);
+      subGain.connect(ctx.destination);
+      subOsc.start(now);
+      subOsc.stop(now + 0.23);
+
+      // Layer 2: Tight bandpass-filtered tactile woody/stone transient click (~450-900Hz, 25ms)
+      const clickDur = 0.025;
+      const clickLen = Math.floor(ctx.sampleRate * clickDur);
+      const clickBuf = ctx.createBuffer(1, clickLen, ctx.sampleRate);
+      const cData = clickBuf.getChannelData(0);
+      for (let i = 0; i < clickLen; i++) {
+        const env = Math.pow(1 - i / clickLen, 2.4);
+        cData[i] = (Math.random() * 2 - 1) * env;
+      }
+
+      const clickSrc = ctx.createBufferSource();
+      clickSrc.buffer = clickBuf;
+
+      const clickBp = ctx.createBiquadFilter();
+      clickBp.type = 'bandpass';
+      clickBp.frequency.setValueAtTime(680, now);
+      clickBp.Q.setValueAtTime(1.6, now); // Covers ~450-900Hz cleanly
+
+      const clickGain = ctx.createGain();
+      clickGain.gain.setValueAtTime(0.55, now);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, now + clickDur);
+
+      clickSrc.connect(clickBp);
+      clickBp.connect(clickGain);
+      clickGain.connect(ctx.destination);
+      clickSrc.start(now);
+
+      // Layer 3: Soft, grounded low-pass resonance tail (~350ms)
+      const tailDur = 0.350;
+      const tailSrc = ctx.createBufferSource();
+      tailSrc.buffer = createPinkNoiseBuffer(ctx, tailDur);
+
+      const tailLp = ctx.createBiquadFilter();
+      tailLp.type = 'lowpass';
+      tailLp.frequency.setValueAtTime(360, now);
+      tailLp.frequency.exponentialRampToValueAtTime(120, now + tailDur);
+
+      const tailGain = ctx.createGain();
+      tailGain.gain.setValueAtTime(0.001, now);
+      tailGain.gain.linearRampToValueAtTime(0.11, now + 0.012);
+      tailGain.gain.exponentialRampToValueAtTime(0.0005, now + tailDur);
+
+      tailSrc.connect(tailLp);
+      tailLp.connect(tailGain);
+      tailGain.connect(ctx.destination);
+      tailSrc.start(now);
+      tailSrc.stop(now + tailDur + 0.02);
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. EASING CURVES & 60FPS RENDERING ENGINE
+    // -----------------------------------------------------------------------
+    function clamp01(v) {
+      return v < 0 ? 0 : (v > 1 ? 1 : v);
+    }
+
+    // Quartic ease-out for magnetic zero-bounce assembly
+    function easeOutQuart(t) {
+      const c = clamp01(t);
+      return 1 - Math.pow(1 - c, 4);
+    }
+
+    // Smooth cubic ease-in-out for center-to-horizontal slide & curtain wipe
+    function easeInOutCubic(t) {
+      const c = clamp01(t);
+      return c < 0.5
+        ? 4 * c * c * c
+        : 1 - Math.pow(-2 * c + 2, 3) / 2;
+    }
+
+    function getPhaseLabel(t) {
+      if (t < TIMELINE.breathEnd) return '01 · BREATH';
+      if (t < TIMELINE.snapEnd) return '02 · PERSPECTIVE SNAP';
+      if (t < TIMELINE.holdCenterEnd) return '03 · CENTER MICRO-HOLD';
+      if (t < TIMELINE.slideEnd) return '04 · SLIDE & CURTAIN WIPE';
+      if (t < TIMELINE.heroEnd) return state.holdEnd ? '05 · HERO HOLD (PAUSED)' : '05 · HERO HOLD';
+      return '06 · EXIT FADE';
+    }
+
+    const hud = {};
+
+    function renderFrame(t) {
+      const time = Math.max(0, Math.min(TIMELINE.exitEnd, t));
+
+      // 1. EXTENDED ALL-TOGETHER ASSEMBLY (0.200s - 1.2375s, dur 1.0375s)
+      const rawSnap = clamp01((time - TIMELINE.snapStart) / TIMELINE.snapDur);
+      const snapEase = time < TIMELINE.snapStart ? 0 : easeOutQuart(rawSnap);
+      // Fade opacity 0 -> 1 over the first 28% of the assembly phase
+      const facetOpacity = time < TIMELINE.snapStart ? 0 : clamp01(rawSnap / 0.28);
+      const invSnap = 1 - snapEase;
+
+      for (let i = 0; i < dom.facets.length; i++) {
+        const { spec, el } = dom.facets[i];
+        const tx = spec.offset.dx * invSnap;
+        const ty = spec.offset.dy * invSnap;
+        el.setAttribute('transform', `translate(${tx.toFixed(2)}, ${ty.toFixed(2)})`);
+        el.setAttribute('opacity', facetOpacity.toFixed(3));
+      }
+
+      // 2. SLIDE & CURTAIN WIPE (1.6875s - 2.3375s, dur 0.65s)
+      let slideEase = 0;
+      if (time >= TIMELINE.slideStart) {
+        slideEase = easeInOutCubic(clamp01((time - TIMELINE.slideStart) / TIMELINE.slideDur));
+      }
+
+      const markX = layout.markSoloX + (layout.markResolvedX - layout.markSoloX) * slideEase;
+      dom.markMover.setAttribute(
+        'transform',
+        `translate(${markX.toFixed(2)}, ${STAGE_CY}) scale(${MARK_SCALE}) translate(-100, -110)`
+      );
+
+      const wmOffset = -88 * (1 - slideEase);
+      const wmX = layout.wordmarkResolvedX + wmOffset;
+      const wmOpacity = time < TIMELINE.slideStart ? 0 : clamp01((time - TIMELINE.slideStart) / 0.16);
+      dom.wmMover.setAttribute('transform', `translate(${wmX.toFixed(2)}, ${layout.wordmarkBaselineY})`);
+      dom.wmMover.setAttribute('opacity', wmOpacity.toFixed(3));
+
+      // 3. EXIT FADE (2.900s - 3.400s, dur 0.50s)
+      let masterOpacity = 1;
+      if (!state.holdEnd && time > TIMELINE.heroEnd) {
+        masterOpacity = 1 - clamp01((time - TIMELINE.heroEnd) / TIMELINE.exitDur);
+      }
+      dom.masterGroup.setAttribute('opacity', masterOpacity.toFixed(3));
+
+      // Update HUD
+      if (hud.scrubber && !state.isScrubbing) {
+        hud.scrubber.value = time.toFixed(3);
+      }
+      if (hud.scrubberFill) {
+        hud.scrubberFill.style.width = `${((time / TIMELINE.exitEnd) * 100).toFixed(2)}%`;
+      }
+      if (hud.timeReadout) {
+        hud.timeReadout.textContent = `${time.toFixed(2)}s`;
+      }
+      if (hud.phaseBadge) {
+        hud.phaseBadge.textContent = getPhaseLabel(time);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. PLAYBACK CONTROLLER & 60FPS LOOP
+    // -----------------------------------------------------------------------
+    const state = {
+      isPlaying: false,
+      isScrubbing: false,
+      currentTime: 0,
+      lastFrameTs: 0,
+      speed: 1.0,
+      audioEnabled: true,     // Sound toggle defaults to ON
+      playbackHasAudio: false,// Muted on initial auto-play, enabled on user Play/Space
+      holdEnd: false,
+      showGrid: false,
+      uiHidden: false,
+      firedSwell: false,
+      firedLock: false
+    };
+
+    function resetAudioTriggers(t) {
+      state.firedSwell = t >= TIMELINE.snapStart;
+      state.firedLock = t >= TIMELINE.snapEnd;
+    }
+
+    function startPlayback(fromStart = true, userInitiated = true) {
+      stopSwellNodes();
+      state.playbackHasAudio = Boolean(userInitiated && state.audioEnabled);
+
+      if (userInitiated) {
+        if (hud.mutedHint) hud.mutedHint.classList.add('hidden');
+        if (state.audioEnabled) ensureAudioContext();
+      }
+
+      const endLimit = state.holdEnd ? TIMELINE.holdEndPause : TIMELINE.exitEnd;
+      if (fromStart || state.currentTime >= endLimit - 0.01) {
+        state.currentTime = 0;
+      }
+
+      resetAudioTriggers(state.currentTime);
+      state.isPlaying = true;
+      state.lastFrameTs = performance.now();
+      renderFrame(state.currentTime);
+      requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      if (!state.isPlaying) return;
+
+      const dt = Math.min(0.05, (now - state.lastFrameTs) / 1000) * state.speed;
+      state.lastFrameTs = now;
+
+      const prevTime = state.currentTime;
+      const stopTarget = state.holdEnd ? TIMELINE.holdEndPause : TIMELINE.exitEnd;
+      state.currentTime = Math.min(stopTarget, state.currentTime + dt);
+
+      // Trigger Web Audio cues at exact timeline timestamps
+      if (!state.firedSwell && prevTime < TIMELINE.snapStart && state.currentTime >= TIMELINE.snapStart) {
+        state.firedSwell = true;
+        playGlideAirSwell();
+      }
+      if (!state.firedLock && prevTime < TIMELINE.snapEnd && state.currentTime >= TIMELINE.snapEnd) {
+        state.firedLock = true;
+        playMagneticLockThock();
+      }
+
+      renderFrame(state.currentTime);
+
+      if (state.currentTime >= stopTarget) {
+        state.isPlaying = false;
+        return;
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. CONTROLS & KEYBOARD SHORTCUTS
+    // -----------------------------------------------------------------------
+    function setToggleStyle(btn, active) {
+      if (!btn) return;
+      if (active) {
+        btn.classList.remove('border-charcoalBorder', 'text-cream/80', 'bg-charcoal');
+        btn.classList.add('border-tealVibrant', 'text-tealVibrant', 'bg-tealVibrant/10');
+      } else {
+        btn.classList.remove('border-tealVibrant', 'text-tealVibrant', 'bg-tealVibrant/10');
+        btn.classList.add('border-charcoalBorder', 'text-cream/80', 'bg-charcoal');
+      }
+    }
+
+    function toggleSpeed() {
+      state.speed = state.speed === 1.0 ? 0.5 : 1.0;
+      const btn = document.getElementById('btn-speed');
+      btn.textContent = state.speed === 0.5 ? '0.5x' : '1.0x';
+      setToggleStyle(btn, state.speed === 0.5);
+    }
+
+    function toggleGrid() {
+      state.showGrid = !state.showGrid;
+      setToggleStyle(document.getElementById('btn-grid'), state.showGrid);
+      dom.gridLayer.setAttribute('opacity', state.showGrid ? '1' : '0');
+    }
+
+    function toggleHoldEnd() {
+      state.holdEnd = !state.holdEnd;
+      setToggleStyle(document.getElementById('btn-hold'), state.holdEnd);
+      if (state.holdEnd && state.currentTime >= TIMELINE.holdEndPause) {
+        state.isPlaying = false;
+        state.currentTime = TIMELINE.holdEndPause;
+      }
+      renderFrame(state.currentTime);
+    }
+
+    function toggleAudio() {
+      state.audioEnabled = !state.audioEnabled;
+      const btn = document.getElementById('btn-audio');
+      const iconOn = document.getElementById('icon-sound-on');
+      const iconOff = document.getElementById('icon-sound-off');
+      const label = document.getElementById('label-audio');
+
+      if (state.audioEnabled) {
+        ensureAudioContext();
+        iconOn.classList.remove('hidden');
+        iconOff.classList.add('hidden');
+        label.textContent = 'Sound: ON';
+        setToggleStyle(btn, true);
+      } else {
+        stopSwellNodes();
+        iconOn.classList.add('hidden');
+        iconOff.classList.remove('hidden');
+        label.textContent = 'Sound: OFF';
+        setToggleStyle(btn, false);
+      }
+    }
+
+    function toggleHideUI() {
+      state.uiHidden = !state.uiHidden;
+      document.body.classList.toggle('ui-hidden', state.uiHidden);
+    }
+
+    function bindEvents() {
+      document.getElementById('btn-play').addEventListener('click', () => startPlayback(true, true));
+      document.getElementById('stage-click-surface').addEventListener('click', () => startPlayback(true, true));
+
+      const scrubber = document.getElementById('timeline-scrubber');
+      scrubber.addEventListener('pointerdown', () => {
+        state.isScrubbing = true;
+        state.isPlaying = false;
+        stopSwellNodes();
+      });
+      scrubber.addEventListener('input', (e) => {
+        state.isPlaying = false;
+        state.currentTime = parseFloat(e.target.value);
+        resetAudioTriggers(state.currentTime);
+        renderFrame(state.currentTime);
+      });
+      const finishScrub = () => { state.isScrubbing = false; };
+      scrubber.addEventListener('pointerup', finishScrub);
+      scrubber.addEventListener('change', finishScrub);
+
+      document.getElementById('btn-speed').addEventListener('click', toggleSpeed);
+      document.getElementById('btn-grid').addEventListener('click', toggleGrid);
+      document.getElementById('btn-hold').addEventListener('click', toggleHoldEnd);
+      document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+      document.getElementById('btn-hide-ui').addEventListener('click', toggleHideUI);
+      document.getElementById('restore-hint').addEventListener('click', toggleHideUI);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          startPlayback(true, true);
+        } else if (e.key === 'h' || e.key === 'H') {
+          toggleHideUI();
+        } else if (e.key === 'm' || e.key === 'M') {
+          toggleAudio();
+        } else if (e.key === 'g' || e.key === 'G') {
+          toggleGrid();
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. INITIALIZATION
+    // -----------------------------------------------------------------------
+    function init() {
+      hud.scrubber = document.getElementById('timeline-scrubber');
+      hud.scrubberFill = document.getElementById('scrubber-fill');
+      hud.timeReadout = document.getElementById('time-readout');
+      hud.phaseBadge = document.getElementById('phase-badge');
+      hud.mutedHint = document.getElementById('muted-hint');
+
+      mountStage();
+      updateTypographyMetrics();
+      bindEvents();
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          updateTypographyMetrics();
+          renderFrame(state.currentTime);
+        });
+      }
+
+      // Auto-play muted once on load; Sound is ON for all user Play / Spacebar replays
+      if (hud.mutedHint) hud.mutedHint.classList.remove('hidden');
+      startPlayback(true, false);
+    }
+
+    window.addEventListener('load', init);
+  </script>
+</body>
+</html>

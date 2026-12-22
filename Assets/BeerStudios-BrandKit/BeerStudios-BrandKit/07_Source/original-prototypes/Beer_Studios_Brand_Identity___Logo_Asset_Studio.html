@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beer Studios — Brand Identity &amp; Logo Asset Studio</title>
+
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Load Real Google Font: Space Grotesk (Weights 400, 500, 700) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            charcoal: '#161513',
+            charcoalSurface: '#1E1D1A',
+            charcoalBorder: '#2D2B27',
+            cream: '#F3EFE6',
+            tealVibrant: '#14B8A6',
+            tealMid: '#119E8F',
+            tealDeep: '#0F766E',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Base typography & smooth rendering */
+    body {
+      background-color: #161513;
+      color: #F3EFE6;
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Transparent checkerboard surface for previewing alpha transparency */
+    .bg-checkerboard {
+      background-color: #242320;
+      background-image:
+        linear-gradient(45deg, #2E2C28 25%, transparent 25%),
+        linear-gradient(-45deg, #2E2C28 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2E2C28 75%),
+        linear-gradient(-45deg, transparent 75%, #2E2C28 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    /* Custom range slider styling for the Cut Gap Width control */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #2D2B27;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #14B8A6;
+      cursor: pointer;
+      border: 2px solid #161513;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Toast slide animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-tealVibrant/30 selection:text-cream">
+
+  <!-- ===================================================================== -->
+  <!-- HEADER & STICKY STUDIO CONTROL BAR                                    -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-charcoal/95 backdrop-blur-md border-b border-charcoalBorder">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+
+        <!-- Studio Title -->
+        <div class="flex items-center gap-3">
+          <div id="header-mini-mark" class="w-9 h-9 shrink-0"></div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-cream leading-tight">
+              Beer Studios <span class="text-tealVibrant font-medium text-sm ml-1.5 px-2 py-0.5 rounded-full bg-tealVibrant/10 border border-tealVibrant/25">Brand Asset Studio</span>
+            </h1>
+            <p class="text-xs text-cream/60">Mathematically constructed 30°/60° Penrose B · Real Space Grotesk typography</p>
+          </div>
+        </div>
+
+        <!-- Global Controls -->
+        <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+
+          <!-- Background Theme Toggle -->
+          <div class="flex items-center gap-1.5 bg-charcoalSurface p-1 rounded-xl border border-charcoalBorder">
+            <span class="text-[11px] uppercase tracking-wider text-cream/50 px-2 hidden sm:inline">Surface</span>
+            <button data-bg="dark" class="bg-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors bg-tealVibrant text-charcoal cursor-pointer">Dark</button>
+            <button data-bg="light" class="bg-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-cream/70 hover:text-cream cursor-pointer">Light</button>
+            <button data-bg="transparent" class="bg-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-cream/70 hover:text-cream cursor-pointer">Alpha</button>
+          </div>
+
+          <!-- Mark Style Toggle -->
+          <div class="flex items-center gap-1.5 bg-charcoalSurface p-1 rounded-xl border border-charcoalBorder">
+            <button data-style="color" class="style-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors bg-tealVibrant text-charcoal cursor-pointer">2-Tone Color</button>
+            <button data-style="mono" class="style-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-cream/70 hover:text-cream cursor-pointer">1-Color Master</button>
+          </div>
+
+          <!-- 30° 'r' Cut Toggle -->
+          <label class="flex items-center gap-2 bg-charcoalSurface px-3 py-1.5 rounded-xl border border-charcoalBorder cursor-pointer select-none">
+            <input id="toggle-rcut" type="checkbox" checked class="accent-tealVibrant w-4 h-4 rounded cursor-pointer" />
+            <span class="text-xs font-medium text-cream/90">30° <code class="text-tealVibrant font-bold">r</code> Cut</span>
+          </label>
+
+          <!-- 1-Color Cut Gap Slider -->
+          <div class="flex items-center gap-2.5 bg-charcoalSurface px-3 py-1.5 rounded-xl border border-charcoalBorder">
+            <span class="text-xs text-cream/70 whitespace-nowrap">Mono Gap</span>
+            <input id="slider-gap" type="range" min="20" max="50" value="35" step="1" class="w-20 sm:w-24" />
+            <span id="gap-value-label" class="text-xs font-mono text-tealVibrant w-8 text-right">35%</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE                                                        -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- Palette Reference Bar (Click to Copy) -->
+    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <button onclick="copyHex('#14B8A6')" class="group flex items-center gap-3 p-3 rounded-xl bg-charcoalSurface border border-charcoalBorder hover:border-tealVibrant/60 transition-all text-left cursor-pointer">
+        <span class="w-8 h-8 rounded-lg shrink-0 shadow-inner" style="background-color:#14B8A6"></span>
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-cream truncate">Vibrant Teal</div>
+          <div class="text-[11px] font-mono text-cream/60 group-hover:text-tealVibrant">#14B8A6</div>
+        </div>
+      </button>
+      <button onclick="copyHex('#0F766E')" class="group flex items-center gap-3 p-3 rounded-xl bg-charcoalSurface border border-charcoalBorder hover:border-tealVibrant/60 transition-all text-left cursor-pointer">
+        <span class="w-8 h-8 rounded-lg shrink-0 shadow-inner" style="background-color:#0F766E"></span>
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-cream truncate">Deep Teal</div>
+          <div class="text-[11px] font-mono text-cream/60 group-hover:text-tealVibrant">#0F766E</div>
+        </div>
+      </button>
+      <button onclick="copyHex('#119E8F')" class="group flex items-center gap-3 p-3 rounded-xl bg-charcoalSurface border border-charcoalBorder hover:border-tealVibrant/60 transition-all text-left cursor-pointer">
+        <span class="w-8 h-8 rounded-lg shrink-0 shadow-inner" style="background-color:#119E8F"></span>
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-cream truncate">Mid Teal</div>
+          <div class="text-[11px] font-mono text-cream/60 group-hover:text-tealVibrant">#119E8F</div>
+        </div>
+      </button>
+      <button onclick="copyHex('#161513')" class="group flex items-center gap-3 p-3 rounded-xl bg-charcoalSurface border border-charcoalBorder hover:border-tealVibrant/60 transition-all text-left cursor-pointer">
+        <span class="w-8 h-8 rounded-lg shrink-0 border border-cream/20" style="background-color:#161513"></span>
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-cream truncate">Warm Charcoal</div>
+          <div class="text-[11px] font-mono text-cream/60 group-hover:text-tealVibrant">#161513</div>
+        </div>
+      </button>
+      <button onclick="copyHex('#F3EFE6')" class="group flex items-center gap-3 p-3 rounded-xl bg-charcoalSurface border border-charcoalBorder hover:border-tealVibrant/60 transition-all text-left col-span-2 sm:col-span-1 cursor-pointer">
+        <span class="w-8 h-8 rounded-lg shrink-0 border border-charcoal/20" style="background-color:#F3EFE6"></span>
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-cream truncate">Warm Cream</div>
+          <div class="text-[11px] font-mono text-cream/60 group-hover:text-tealVibrant">#F3EFE6</div>
+        </div>
+      </button>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 4-LOCKUP LIVE PREVIEW GRID                                          -->
+    <!-- =================================================================== -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <!-- CARD 1: HORIZONTAL LOCKUP -->
+      <article class="flex flex-col rounded-2xl bg-charcoalSurface border border-charcoalBorder overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-charcoalBorder">
+          <div>
+            <h2 class="text-sm font-bold text-cream">1. Horizontal Lockup</h2>
+            <p class="text-xs text-cream/55">Web headers, GitHub org banner, Steam &amp; itch.io developer profiles</p>
+          </div>
+          <span class="text-[11px] font-mono text-cream/40">PRIMARY</span>
+        </div>
+        <div id="stage-horizontal" class="preview-stage flex-1 min-h-[240px] flex items-center justify-center p-6 sm:p-10 transition-colors">
+          <!-- Dynamically populated SVG -->
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 bg-charcoal/60 border-t border-charcoalBorder">
+          <button onclick="exportAsset('horizontal', 'svg')" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-charcoalSurface hover:bg-charcoalBorder text-cream border border-charcoalBorder transition-colors cursor-pointer">
+            Download SVG
+          </button>
+          <button onclick="exportAsset('horizontal', 'png')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-tealVibrant hover:bg-tealMid text-charcoal transition-colors cursor-pointer">
+            Download PNG (2048px)
+          </button>
+        </div>
+      </article>
+
+      <!-- CARD 2: STACKED LOCKUP -->
+      <article class="flex flex-col rounded-2xl bg-charcoalSurface border border-charcoalBorder overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-charcoalBorder">
+          <div>
+            <h2 class="text-sm font-bold text-cream">2. Stacked Lockup</h2>
+            <p class="text-xs text-cream/55">Game splash screens, posters, square promo cards &amp; merch</p>
+          </div>
+          <span class="text-[11px] font-mono text-cream/40">SPLASH / PRINT</span>
+        </div>
+        <div id="stage-stacked" class="preview-stage flex-1 min-h-[240px] flex items-center justify-center p-6 sm:p-8 transition-colors">
+          <!-- Dynamically populated SVG -->
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 bg-charcoal/60 border-t border-charcoalBorder">
+          <button onclick="exportAsset('stacked', 'svg')" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-charcoalSurface hover:bg-charcoalBorder text-cream border border-charcoalBorder transition-colors cursor-pointer">
+            Download SVG
+          </button>
+          <button onclick="exportAsset('stacked', 'png')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-tealVibrant hover:bg-tealMid text-charcoal transition-colors cursor-pointer">
+            Download PNG (2048px)
+          </button>
+        </div>
+      </article>
+
+      <!-- CARD 3: STANDALONE MARK (COLOR + 1-COLOR MASTER + ISO GRID) -->
+      <article class="flex flex-col rounded-2xl bg-charcoalSurface border border-charcoalBorder overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-charcoalBorder">
+          <div>
+            <h2 class="text-sm font-bold text-cream">3. Standalone Mark — 30°/60° Penrose B</h2>
+            <p class="text-xs text-cream/55">Flat 2-Tone Color vs. 1-Color Flat Master with overlap cuts</p>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-cream/80 cursor-pointer select-none bg-charcoal px-2.5 py-1 rounded-lg border border-charcoalBorder">
+            <input id="toggle-grid" type="checkbox" checked class="accent-tealVibrant w-3.5 h-3.5 cursor-pointer" />
+            <span>30°/60° Grid</span>
+          </label>
+        </div>
+        <div id="stage-standalone" class="preview-stage flex-1 min-h-[260px] grid grid-cols-2 divide-x divide-cream/10 transition-colors">
+          <div class="flex flex-col items-center justify-center p-6 gap-3">
+            <div id="standalone-color-slot" class="w-40 h-40 sm:w-44 sm:h-44 flex items-center justify-center"></div>
+            <span class="standalone-label text-[11px] font-mono uppercase tracking-wider opacity-60">2-Tone Faceted</span>
+          </div>
+          <div class="flex flex-col items-center justify-center p-6 gap-3">
+            <div id="standalone-mono-slot" class="w-40 h-40 sm:w-44 sm:h-44 flex items-center justify-center"></div>
+            <span class="standalone-label text-[11px] font-mono uppercase tracking-wider opacity-60">1-Color Master</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 bg-charcoal/60 border-t border-charcoalBorder">
+          <button onclick="exportAsset('mark-color', 'svg')" class="px-3 py-2 rounded-xl text-xs font-medium bg-charcoalSurface hover:bg-charcoalBorder text-cream border border-charcoalBorder transition-colors cursor-pointer">
+            SVG (Color)
+          </button>
+          <button onclick="exportAsset('mark-mono', 'svg')" class="px-3 py-2 rounded-xl text-xs font-medium bg-charcoalSurface hover:bg-charcoalBorder text-cream border border-charcoalBorder transition-colors cursor-pointer">
+            SVG (1-Color)
+          </button>
+          <button onclick="exportAsset('mark-current', 'png')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-tealVibrant hover:bg-tealMid text-charcoal transition-colors cursor-pointer">
+            PNG (2048px)
+          </button>
+        </div>
+      </article>
+
+      <!-- CARD 4: SCALE & FAVICON STRESS TEST -->
+      <article class="flex flex-col rounded-2xl bg-charcoalSurface border border-charcoalBorder overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-3.5 border-b border-charcoalBorder">
+          <div>
+            <h2 class="text-sm font-bold text-cream">4. Scale &amp; Favicon Stress Test</h2>
+            <p class="text-xs text-cream/55">Actual pixel sizes — verify overlap legibility down to 16px</p>
+          </div>
+          <span class="text-[11px] font-mono text-cream/40">180px → 16px</span>
+        </div>
+        <div id="stage-stress" class="preview-stage flex-1 min-h-[260px] flex flex-col items-center justify-center p-6 gap-6 transition-colors">
+          <div class="flex flex-wrap items-end justify-center gap-6 sm:gap-8">
+            <!-- 180px App Icon -->
+            <div class="flex flex-col items-center gap-2">
+              <div id="icon-180-tile" class="w-[104px] h-[104px] sm:w-[128px] sm:h-[128px] rounded-[24px] flex items-center justify-center shadow-xl border border-white/10" style="background-color:#161513">
+                <div id="stress-180" class="w-[74%] h-[74%]"></div>
+              </div>
+              <span class="standalone-label text-[11px] font-mono opacity-65">180px App Icon</span>
+            </div>
+            <!-- 64px -->
+            <div class="flex flex-col items-center gap-2">
+              <div id="stress-64" style="width:64px;height:64px"></div>
+              <span class="standalone-label text-[11px] font-mono opacity-65">64px</span>
+            </div>
+            <!-- 32px -->
+            <div class="flex flex-col items-center gap-2">
+              <div id="stress-32" style="width:32px;height:32px"></div>
+              <span class="standalone-label text-[11px] font-mono opacity-65">32px</span>
+            </div>
+            <!-- 24px -->
+            <div class="flex flex-col items-center gap-2">
+              <div id="stress-24" style="width:24px;height:24px"></div>
+              <span class="standalone-label text-[11px] font-mono opacity-65">24px</span>
+            </div>
+            <!-- 16px -->
+            <div class="flex flex-col items-center gap-2">
+              <div id="stress-16" style="width:16px;height:16px"></div>
+              <span class="standalone-label text-[11px] font-mono opacity-65">16px</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-charcoal/60 border-t border-charcoalBorder">
+          <span class="text-[11px] text-cream/55">Exports PNGs at 32px, 180px &amp; 512px</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportSingleIcon(32)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-charcoalSurface hover:bg-charcoalBorder text-cream border border-charcoalBorder transition-colors cursor-pointer">32px</button>
+            <button onclick="exportSingleIcon(180)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-charcoalSurface hover:bg-charcoalBorder text-cream border border-charcoalBorder transition-colors cursor-pointer">180px</button>
+            <button onclick="exportSingleIcon(512)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-charcoalSurface hover:bg-charcoalBorder text-cream border border-charcoalBorder transition-colors cursor-pointer">512px</button>
+            <button onclick="exportFaviconPack()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-tealVibrant hover:bg-tealMid text-charcoal transition-colors cursor-pointer">
+              Download Favicon Pack
+            </button>
+          </div>
+        </div>
+      </article>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- ZOOMED TYPOGRAPHY INSPECTOR CARD                                    -->
+    <!-- =================================================================== -->
+    <section class="rounded-2xl bg-charcoalSurface border border-charcoalBorder overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-charcoalBorder">
+        <div>
+          <h2 class="text-sm font-bold text-cream">Typography Inspector — Real Space Grotesk &amp; 30° Isometric <code class="text-tealVibrant">r</code> Cut</h2>
+          <p class="text-xs text-cream/55">Live font metrics verify exact flush alignment of STUDIOS (32% cap-height) and the 30° angled terminal</p>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-cream/80 cursor-pointer select-none bg-charcoal px-2.5 py-1 rounded-lg border border-charcoalBorder">
+          <input id="toggle-guides" type="checkbox" checked class="accent-tealVibrant w-3.5 h-3.5 cursor-pointer" />
+          <span>Alignment Guides</span>
+        </label>
+      </div>
+
+      <div id="stage-typo" class="preview-stage grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-cream/10 transition-colors">
+        <!-- Main Wordmark with Guides -->
+        <div class="lg:col-span-2 flex items-center justify-center p-6 sm:p-10 min-h-[220px]">
+          <div id="typo-main-slot" class="w-full max-w-[540px]"></div>
+        </div>
+
+        <!-- Close-up Callout of the 30° Sliced 'r' -->
+        <div class="flex flex-col items-center justify-center p-6 sm:p-8 gap-3">
+          <span class="standalone-label text-[11px] font-mono uppercase tracking-wider opacity-60">Zoomed Terminal Detail (30°)</span>
+          <div id="typo-r-zoom-slot" class="w-44 h-44 rounded-2xl border border-tealVibrant/30 flex items-center justify-center overflow-hidden bg-charcoal/40"></div>
+          <p class="standalone-label text-xs text-center opacity-70 max-w-[240px]">
+            Top-right terminal of <strong class="font-bold">r</strong> sliced at 30° via transparent SVG mask to mirror the Penrose grid.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-charcoal/60 border-t border-charcoalBorder">
+        <div class="text-xs text-cream/60">
+          Primary: <span class="text-cream font-bold">Space Grotesk Bold (700)</span> · Secondary: <span class="text-cream font-medium">Space Grotesk Medium (500)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="exportAsset('wordmark', 'svg')" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-charcoalSurface hover:bg-charcoalBorder text-cream border border-charcoalBorder transition-colors cursor-pointer">
+            Download Wordmark SVG
+          </button>
+          <button onclick="exportAsset('wordmark', 'png')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-tealVibrant hover:bg-tealMid text-charcoal transition-colors cursor-pointer">
+            Download Wordmark PNG
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification Container (replaces alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Hidden measurement SVG used for exact Space Grotesk glyph bounding boxes -->
+  <svg id="measure-svg" width="500" height="200" style="position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none;" aria-hidden="true">
+    <text id="measure-beer" x="0" y="100" font-family="'Space Grotesk', sans-serif" font-weight="700" font-size="100">Beer</text>
+    <text id="measure-studios" x="0" y="150" font-family="'Space Grotesk', sans-serif" font-weight="500" font-size="31">STUDIOS</text>
+  </svg>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT: ISOMETRIC MATH, SVG ENGINE, LIVE METRICS & EXPORTS        -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. BRAND TOKENS & APPLICATION STATE
+    // -----------------------------------------------------------------------
+    const BRAND = {
+      tealVibrant: '#14B8A6',
+      tealMid: '#119E8F',
+      tealDeep: '#0F766E',
+      charcoal: '#161513',
+      cream: '#F3EFE6'
+    };
+
+    const state = {
+      bg: 'dark',          // 'dark' | 'light' | 'transparent'
+      style: 'color',      // 'color' | 'mono'
+      rCut: true,          // 30-degree isometric slice on lowercase 'r'
+      gapPct: 35,          // 1-color negative-space gap percentage (20% - 50%)
+      showGrid: true,      // 30°/60° construction grid overlay in Card 3
+      showGuides: true     // Alignment guides in Typography Inspector
+    };
+
+    // Cached exact font metrics for Space Grotesk (updated once font loads)
+    let fontMetrics = {
+      beerX: 0,
+      beerWidth: 230,
+      beerHeight: 74,
+      beerTopY: -74,
+      rX: 192,
+      rWidth: 38,
+      rTopY: -54.5,
+      studiosRawWidth: 146,
+      studiosLetterSpacing: 14.0
+    };
+
+    // -----------------------------------------------------------------------
+    // 2. MATHEMATICAL 30°/60° ISOMETRIC PENROSE 'B' GENERATOR
+    // -----------------------------------------------------------------------
+    // Isometric basis:
+    //   c = column along Down-Right (+30°): x += dx, y += dy
+    //   r = row along Vertical Down (90°):  y += s  (where s = 2 * dy)
+    //   Moving (+1, -1) goes Up-Right (-30°): x += dx, y -= dy
+    const ISO_STEP = 38;
+    const ISO_DX = ISO_STEP * Math.cos(Math.PI / 6); // 32.908965
+    const ISO_DY = ISO_STEP * 0.5;                   // 19.0
+    const ISO_OX = 50.6;                             // Centered horizontally in 200x220 viewBox
+    const ISO_OY = -4;                               // Centered vertically in 200x220 viewBox
+
+    function isoPt(c, r) {
+      return {
+        x: Number((ISO_OX + c * ISO_DX).toFixed(2)),
+        y: Number((ISO_OY + r * ISO_STEP + c * ISO_DY).toFixed(2))
+      };
+    }
+
+    function ptsAttr(coords) {
+      return coords.map(([c, r]) => {
+        const p = isoPt(c, r);
+        return `${p.x},${p.y}`;
+      }).join(' ');
+    }
+
+    /**
+     * Converts a closed polygon of [c, r] grid vertices into a clean SVG path
+     * with optional rounded outer corners via quadratic Bezier curves.
+     */
+    function roundedIsoPath(coords, cornerRadius = 7) {
+      const pts = coords.map(([c, r]) => isoPt(c, r));
+      const n = pts.length;
+      let d = '';
+
+      for (let i = 0; i < n; i++) {
+        const prev = pts[(i - 1 + n) % n];
+        const curr = pts[i];
+        const next = pts[(i + 1) % n];
+
+        const v1x = prev.x - curr.x;
+        const v1y = prev.y - curr.y;
+        const len1 = Math.hypot(v1x, v1y) || 1;
+
+        const v2x = next.x - curr.x;
+        const v2y = next.y - curr.y;
+        const len2 = Math.hypot(v2x, v2y) || 1;
+
+        const r = Math.min(cornerRadius, len1 * 0.35, len2 * 0.35);
+        const startX = curr.x + (v1x / len1) * r;
+        const startY = curr.y + (v1y / len1) * r;
+        const endX = curr.x + (v2x / len2) * r;
+        const endY = curr.y + (v2y / len2) * r;
+
+        if (i === 0) {
+          d += `M ${startX.toFixed(2)} ${startY.toFixed(2)} `;
+        } else {
+          d += `L ${startX.toFixed(2)} ${startY.toFixed(2)} `;
+        }
+        d += `Q ${curr.x.toFixed(2)} ${curr.y.toFixed(2)} ${endX.toFixed(2)} ${endY.toFixed(2)} `;
+      }
+      return d + 'Z';
+    }
+
+    /**
+     * Builds the optional 30°/60° isometric construction grid overlay.
+     */
+    function buildIsoGridMarkup(strokeColor) {
+      const lines = [];
+      // Vertical lines (c = -0.5 to 3.5)
+      for (let c = 0; c <= 3; c++) {
+        const a = isoPt(c, -0.5);
+        const b = isoPt(c, 5.5);
+        lines.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" />`);
+      }
+      // Down-Right 30° lines (constant r)
+      for (let r = 0; r <= 5; r++) {
+        const a = isoPt(-0.6, r);
+        const b = isoPt(3.6, r);
+        lines.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" />`);
+      }
+      // Up-Right 30° lines (constant c + r)
+      for (let k = 1; k <= 6; k++) {
+        const a = isoPt(-0.6, k + 0.6);
+        const b = isoPt(3.6, k - 3.6);
+        lines.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" />`);
+      }
+      return `
+        <g stroke="${strokeColor}" stroke-width="0.85" opacity="0.18" pointer-events="none">
+          ${lines.join('')}
+        </g>
+      `;
+    }
+
+    /**
+     * Generates the inner SVG markup for the faceted 30°/60° Penrose 'B'
+     * inside a canonical 200 x 220 coordinate space.
+     */
+    function buildPenroseBMarkup({ mode = 'color', theme = 'dark', gapPct = 35, showGrid = false, uid = 'b' }) {
+      // Exact outer silhouette of the chunky faceted B (clipped with subtle rounded corners)
+      const outerContour = [
+        [0, 1], [1, 0], [3, 0], [3, 1], [2, 2], [3, 2], [3, 3], [1, 5], [0, 5]
+      ];
+      const clipId = `penrose-outer-${uid}`;
+      const maskId = `penrose-mono-mask-${uid}`;
+
+      // 5 Exact Isometric Facets of the Penrose 'B':
+      // 1. Left Vertical Spine (Vibrant Teal)
+      const faceSpine = [[0, 1], [1, 1], [1, 5], [0, 5]];
+      // 2. Top Roof / Upper Arm (Mid Teal)
+      const faceTopRoof = [[0, 1], [1, 0], [3, 0], [2, 1]];
+      // 3. Middle Diagonal Return Bar (Deep Teal)
+      const faceMidBar = [[1, 2], [3, 0], [3, 1], [1, 3]];
+      // 4. Lower-Right Roof / Arm (Mid Teal)
+      const faceLowRoof = [[2, 2], [3, 2], [2, 3], [1, 3]];
+      // 5. Bottom Diagonal Return Bar (Deep Teal)
+      const faceBotBar = [[1, 4], [3, 2], [3, 3], [1, 5]];
+
+      // Two exact equilateral isometric triangular inner counters
+      const topHole = [[1, 1], [2, 1], [1, 2]];
+      const botHole = [[1, 3], [2, 3], [1, 4]];
+
+      const gridColor = theme === 'light' ? BRAND.charcoal : BRAND.cream;
+      const gridMarkup = showGrid ? buildIsoGridMarkup(gridColor) : '';
+
+      // 2-TONE FACETED COLOR VERSION (Flat, zero soft gradients)
+      if (mode === 'color') {
+        return `
+          ${gridMarkup}
+          <defs>
+            <clipPath id="${clipId}">
+              <path d="${roundedIsoPath(outerContour, 8.5)}" />
+            </clipPath>
+          </defs>
+          <g clip-path="url(#${clipId})">
+            <!-- Deep Teal Folded Inner Bars -->
+            <polygon points="${ptsAttr(faceMidBar)}" fill="${BRAND.tealDeep}" />
+            <polygon points="${ptsAttr(faceBotBar)}" fill="${BRAND.tealDeep}" />
+            <!-- Mid Teal Angled Roof Planes -->
+            <polygon points="${ptsAttr(faceTopRoof)}" fill="${BRAND.tealMid}" />
+            <polygon points="${ptsAttr(faceLowRoof)}" fill="${BRAND.tealMid}" />
+            <!-- Vibrant Teal Anchoring Spine -->
+            <polygon points="${ptsAttr(faceSpine)}" fill="${BRAND.tealVibrant}" />
+            <!-- Subtle crisp facet seam highlights (1px hairline precision) -->
+            <line x1="${isoPt(0,1).x}" y1="${isoPt(0,1).y}" x2="${isoPt(1,1).x}" y2="${isoPt(1,1).y}" stroke="${BRAND.tealVibrant}" stroke-width="0.6" />
+          </g>
+        `;
+      }
+
+      // 1-COLOR FLAT MASTER (Pure monochrome with adjustable wide negative-space cuts)
+      const monoFill = theme === 'light' ? BRAND.charcoal : BRAND.cream;
+      // Cut stroke width scaled as % of isometric ribbon thickness (ISO_DX ~ 32.9)
+      const cutWidth = Number(((gapPct / 100) * ISO_DX * 0.78).toFixed(2));
+
+      // Overlap cut segments that carve the Penrose over/under fold cleanly in 1-color:
+      // 1) Middle bar tucking behind left spine: (1, 1.95) -> (1, 3.05)
+      const cutSpineMidA = isoPt(1, 1.92);
+      const cutSpineMidB = isoPt(1, 3.08);
+      // 2) Lower arm emerging from behind middle bar: (2.06, 1.94) -> (0.95, 3.05)
+      const cutWaistA = isoPt(2.08, 1.92);
+      const cutWaistB = isoPt(0.96, 3.04);
+      // 3) Bottom bar joining the base of the left spine: (1, 3.92) -> (1, 5.12)
+      const cutSpineBotA = isoPt(1, 3.92);
+      const cutSpineBotB = isoPt(1, 5.12);
+
+      return `
+        ${gridMarkup}
+        <defs>
+          <clipPath id="${clipId}">
+            <path d="${roundedIsoPath(outerContour, 8.5)}" />
+          </clipPath>
+          <mask id="${maskId}">
+            <rect x="-20" y="-20" width="240" height="260" fill="white" />
+            <!-- Carve the two triangular inner counters -->
+            <polygon points="${ptsAttr(topHole)}" fill="black" />
+            <polygon points="${ptsAttr(botHole)}" fill="black" />
+            <!-- Carve wide negative-space overlap cuts -->
+            <g stroke="black" stroke-width="${cutWidth}" stroke-linecap="butt">
+              <line x1="${cutSpineMidA.x}" y1="${cutSpineMidA.y}" x2="${cutSpineMidB.x}" y2="${cutSpineMidB.y}" />
+              <line x1="${cutWaistA.x}" y1="${cutWaistA.y}" x2="${cutWaistB.x}" y2="${cutWaistB.y}" />
+              <line x1="${cutSpineBotA.x}" y1="${cutSpineBotA.y}" x2="${cutSpineBotB.x}" y2="${cutSpineBotB.y}" />
+            </g>
+          </mask>
+        </defs>
+        <g clip-path="url(#${clipId})" mask="url(#${maskId})">
+          <path d="${roundedIsoPath(outerContour, 8.5)}" fill="${monoFill}" />
+        </g>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. EXACT SPACE GROTESK MEASUREMENT & 30° 'r' CUT MASK GENERATOR
+    // -----------------------------------------------------------------------
+    function measureSpaceGroteskMetrics() {
+      try {
+        const beerEl = document.getElementById('measure-beer');
+        const studiosEl = document.getElementById('measure-studios');
+        if (!beerEl || !studiosEl) return;
+
+        const beerBox = beerEl.getBBox();
+        const studiosBox = studiosEl.getBBox();
+
+        // Guard against unlaid-out zero boxes
+        if (!beerBox || beerBox.width <= 0 || !studiosBox || studiosBox.width <= 0) return;
+
+        // Measure exact horizontal bounds of the 4th character ('r', index 3)
+        let rX = beerBox.x + beerBox.width * 0.82;
+        let rWidth = Math.max(20, beerBox.width * 0.18);
+        try {
+          const rStart = beerEl.getStartPositionOfChar(3);
+          const rEnd = beerEl.getEndPositionOfChar(3);
+          if (rStart && rEnd && Number.isFinite(rStart.x) && Number.isFinite(rEnd.x)) {
+            rX = rStart.x;
+            rWidth = Math.max(20, rEnd.x - rStart.x);
+          }
+        } catch (charErr) {
+          // Keep proportional fallback if browser restricts getStartPositionOfChar
+        }
+
+        // Exact tracking needed so 'STUDIOS' (7 chars -> 6 gaps) spans beerBox.width
+        const targetWidth = beerBox.width;
+        const neededSpacing = Math.max(0, (targetWidth - studiosBox.width) / 6);
+
+        fontMetrics = {
+          beerX: Number.isFinite(beerBox.x) ? beerBox.x : 0,
+          beerWidth: beerBox.width,
+          beerHeight: beerBox.height,
+          beerTopY: Number.isFinite(beerBox.y) ? beerBox.y - 100 : -74,
+          rX: rX,
+          rWidth: rWidth,
+          // Lowercase x-height in Space Grotesk Bold 100px is ~54.5px above baseline
+          rTopY: -54.5,
+          studiosRawWidth: studiosBox.width,
+          studiosLetterSpacing: Number(neededSpacing.toFixed(2))
+        };
+      } catch (err) {
+        console.warn('Font metric fallback active:', err);
+      }
+    }
+
+    /**
+     * Builds the SVG wordmark group ("Beer" + "STUDIOS") anchored at baseline (x=0, y=0 for Beer).
+     * Applies a genuine transparent SVG <mask> for the 30° angled cut on the top-right of 'r'.
+     */
+    function buildWordmarkMarkup({ textColor, rCut = true, uid = 'wm', showGuides = false }) {
+      const m = fontMetrics;
+      const beerX = Number.isFinite(m.beerX) ? m.beerX : 0;
+      const beerWidth = Number.isFinite(m.beerWidth) ? m.beerWidth : 230;
+      const maskId = `rcut-mask-${uid}`;
+
+      // Calculate exact 30° triangular mask polygon positioned over the top-right terminal of 'r'
+      const cutRightX = m.rX + m.rWidth + 14;
+      const cutStartX = m.rX + m.rWidth * 0.54;
+      const cutTopY = m.rTopY - 10;
+      const tan30 = Math.tan(Math.PI / 6); // 0.57735
+      const cutBottomY = m.rTopY + (cutRightX - cutStartX) * tan30;
+
+      const maskDefs = rCut ? `
+        <defs>
+          <mask id="${maskId}">
+            <rect x="-40" y="-120" width="${(beerWidth + 120).toFixed(1)}" height="220" fill="white" />
+            <!-- 30° isometric slice cutting the top-right corner of the lowercase 'r' -->
+            <polygon points="${cutStartX.toFixed(1)},${cutTopY.toFixed(1)} ${cutRightX.toFixed(1)},${cutTopY.toFixed(1)} ${cutRightX.toFixed(1)},${cutBottomY.toFixed(1)}" fill="black" />
+          </mask>
+        </defs>
+      ` : '';
+
+      // Optional alignment guides for Typography Inspector
+      let guidesMarkup = '';
+      if (showGuides) {
+        const leftX = beerX;
+        const rightX = beerX + beerWidth;
+        guidesMarkup = `
+          <g stroke="${BRAND.tealVibrant}" stroke-width="1" stroke-dasharray="4 3" opacity="0.75">
+            <!-- Left & Right flush alignment guides -->
+            <line x1="${leftX.toFixed(1)}" y1="-88" x2="${leftX.toFixed(1)}" y2="56" />
+            <line x1="${rightX.toFixed(1)}" y1="-88" x2="${rightX.toFixed(1)}" y2="56" />
+            <!-- Baseline guide -->
+            <line x1="${(leftX - 16).toFixed(1)}" y1="0" x2="${(rightX + 16).toFixed(1)}" y2="0" opacity="0.35" />
+            <!-- 30° Cut Angle Reference Line -->
+            ${rCut ? `<line x1="${(cutStartX - 10).toFixed(1)}" y1="${(cutTopY - 10 * tan30).toFixed(1)}" x2="${(cutRightX + 6).toFixed(1)}" y2="${(cutBottomY + 6 * tan30).toFixed(1)}" stroke="${BRAND.tealVibrant}" stroke-width="1.4" stroke-dasharray="none" opacity="0.95" />` : ''}
+          </g>
+        `;
+      }
+
+      return `
+        ${maskDefs}
+        <g>
+          ${guidesMarkup}
+          <text
+            x="0"
+            y="0"
+            font-family="'Space Grotesk', system-ui, sans-serif"
+            font-weight="700"
+            font-size="100"
+            fill="${textColor}"
+            ${rCut ? `mask="url(#${maskId})"` : ''}
+          >Beer</text>
+          <text
+            x="${(beerX + 1).toFixed(1)}"
+            y="41"
+            font-family="'Space Grotesk', system-ui, sans-serif"
+            font-weight="500"
+            font-size="31"
+            letter-spacing="${m.studiosLetterSpacing}"
+            fill="${textColor}"
+            opacity="0.92"
+          >STUDIOS</text>
+        </g>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. COMPLETE STANDALONE SVG BUILDERS FOR PREVIEW & EXPORT
+    // -----------------------------------------------------------------------
+    function getSurfaceColors(bgMode) {
+      if (bgMode === 'light') {
+        return { bgFill: BRAND.cream, textColor: BRAND.charcoal, theme: 'light' };
+      }
+      if (bgMode === 'transparent') {
+        return { bgFill: 'none', textColor: BRAND.cream, theme: 'dark' };
+      }
+      return { bgFill: BRAND.charcoal, textColor: BRAND.cream, theme: 'dark' };
+    }
+
+    function buildAssetSVG(assetType, opts = {}) {
+      const bgMode = opts.bg ?? state.bg;
+      const markMode = opts.style ?? state.style;
+      const rCut = opts.rCut ?? state.rCut;
+      const gapPct = opts.gapPct ?? state.gapPct;
+      const showGrid = opts.showGrid ?? false;
+      const showGuides = opts.showGuides ?? false;
+      const uid = opts.uid ?? `${assetType}-${Math.floor(Math.random() * 100000)}`;
+
+      const { bgFill, textColor, theme } = getSurfaceColors(bgMode);
+      const bgRect = (opts.includeBg && bgFill !== 'none')
+        ? `<rect width="100%" height="100%" fill="${bgFill}" />`
+        : '';
+
+      const m = fontMetrics;
+      const wmWidth = Number.isFinite(m.beerWidth) ? m.beerWidth : 230;
+
+      // 1. HORIZONTAL LOCKUP
+      if (assetType === 'horizontal') {
+        const vbW = 540;
+        const vbH = 220;
+        const markInner = buildPenroseBMarkup({ mode: markMode, theme, gapPct, showGrid: false, uid: `h-m-${uid}` });
+        const wmInner = buildWordmarkMarkup({ textColor, rCut, uid: `h-w-${uid}`, showGuides: false });
+
+        return `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="100%" height="100%" role="img" aria-label="Beer Studios Horizontal Lockup">
+            ${bgRect}
+            <g transform="translate(30, 14) scale(0.87)">
+              ${markInner}
+            </g>
+            <g transform="translate(226, 124)">
+              ${wmInner}
+            </g>
+          </svg>
+        `.trim();
+      }
+
+      // 2. STACKED LOCKUP
+      if (assetType === 'stacked') {
+        const vbW = 360;
+        const vbH = 380;
+        const markInner = buildPenroseBMarkup({ mode: markMode, theme, gapPct, showGrid: false, uid: `s-m-${uid}` });
+        const wmInner = buildWordmarkMarkup({ textColor, rCut, uid: `s-w-${uid}`, showGuides: false });
+        const wmScale = 0.88;
+        const wmX = (vbW - wmWidth * wmScale) / 2;
+
+        return `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="100%" height="100%" role="img" aria-label="Beer Studios Stacked Lockup">
+            ${bgRect}
+            <g transform="translate(88, 20) scale(0.92)">
+              ${markInner}
+            </g>
+            <g transform="translate(${wmX.toFixed(1)}, 306) scale(${wmScale})">
+              ${wmInner}
+            </g>
+          </svg>
+        `.trim();
+      }
+
+      // 3. STANDALONE MARK (Color / Mono / Current)
+      if (assetType === 'mark-color' || assetType === 'mark-mono' || assetType === 'mark-current') {
+        const resolvedMode = assetType === 'mark-color'
+          ? 'color'
+          : assetType === 'mark-mono'
+            ? 'mono'
+            : markMode;
+        const markInner = buildPenroseBMarkup({ mode: resolvedMode, theme, gapPct, showGrid, uid: `m-${uid}` });
+
+        return `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 220" width="100%" height="100%" role="img" aria-label="Beer Studios Penrose B Mark">
+            ${bgRect}
+            ${markInner}
+          </svg>
+        `.trim();
+      }
+
+      // 4. WORDMARK ONLY
+      if (assetType === 'wordmark') {
+        const vbW = Math.ceil(wmWidth + 80);
+        const vbH = 176;
+        const wmInner = buildWordmarkMarkup({ textColor, rCut, uid: `w-${uid}`, showGuides });
+
+        return `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="100%" height="100%" role="img" aria-label="Beer Studios Wordmark">
+            ${bgRect}
+            <g transform="translate(40, 108)">
+              ${wmInner}
+            </g>
+          </svg>
+        `.trim();
+      }
+
+      // 5. ZOOMED 'r' TERMINAL INSPECTOR
+      if (assetType === 'r-zoom') {
+        const wmInner = buildWordmarkMarkup({ textColor, rCut, uid: `rz-${uid}`, showGuides: true });
+        const vx = (m.rX - 10).toFixed(1);
+        const vy = (m.rTopY - 22).toFixed(1);
+        const vw = (m.rWidth + 24).toFixed(1);
+        const vh = (m.rWidth + 24).toFixed(1);
+
+        return `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="100%" height="100%" role="img" aria-label="Zoomed 30 degree cut on r">
+            ${wmInner}
+          </svg>
+        `.trim();
+      }
+
+      return '';
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. LIVE RENDERING ENGINE
+    // -----------------------------------------------------------------------
+    function applyStageSurfaces() {
+      const stages = document.querySelectorAll('.preview-stage');
+      const labels = document.querySelectorAll('.standalone-label');
+
+      stages.forEach(el => {
+        el.classList.remove('bg-checkerboard');
+        if (state.bg === 'light') {
+          el.style.backgroundColor = BRAND.cream;
+          el.style.color = BRAND.charcoal;
+        } else if (state.bg === 'transparent') {
+          el.style.backgroundColor = '';
+          el.classList.add('bg-checkerboard');
+          el.style.color = BRAND.cream;
+        } else {
+          el.style.backgroundColor = BRAND.charcoal;
+          el.style.color = BRAND.cream;
+        }
+      });
+
+      labels.forEach(el => {
+        el.style.color = state.bg === 'light' ? BRAND.charcoal : BRAND.cream;
+      });
+
+      // Update App Icon tile background in Stress Test
+      const tile = document.getElementById('icon-180-tile');
+      if (tile) {
+        tile.style.backgroundColor = state.bg === 'light' ? BRAND.cream : BRAND.charcoal;
+        tile.style.borderColor = state.bg === 'light' ? 'rgba(22,21,19,0.14)' : 'rgba(243,239,230,0.12)';
+      }
+    }
+
+    function renderAll() {
+      try {
+        applyStageSurfaces();
+
+        // Header mini mark
+        const headerMark = document.getElementById('header-mini-mark');
+        if (headerMark) {
+          headerMark.innerHTML = buildAssetSVG('mark-color', { bg: 'dark', uid: 'hdr' });
+        }
+
+        // Card 1: Horizontal Lockup
+        document.getElementById('stage-horizontal').innerHTML =
+          `<div class="w-full max-w-[460px]">${buildAssetSVG('horizontal', { uid: 'c1' })}</div>`;
+
+        // Card 2: Stacked Lockup
+        document.getElementById('stage-stacked').innerHTML =
+          `<div class="w-full max-w-[230px]">${buildAssetSVG('stacked', { uid: 'c2' })}</div>`;
+
+        // Card 3: Standalone Mark (Color vs 1-Color Master)
+        document.getElementById('standalone-color-slot').innerHTML =
+          buildAssetSVG('mark-color', { showGrid: state.showGrid, uid: 'c3-col' });
+        document.getElementById('standalone-mono-slot').innerHTML =
+          buildAssetSVG('mark-mono', { showGrid: state.showGrid, uid: 'c3-mon' });
+
+        // Card 4: Scale & Favicon Stress Test (180px -> 16px)
+        const stressSizes = ['180', '64', '32', '24', '16'];
+        stressSizes.forEach(sz => {
+          const slot = document.getElementById(`stress-${sz}`);
+          if (slot) {
+            slot.innerHTML = buildAssetSVG('mark-current', { showGrid: false, uid: `st-${sz}` });
+          }
+        });
+
+        // Typography Inspector
+        document.getElementById('typo-main-slot').innerHTML =
+          buildAssetSVG('wordmark', { showGuides: state.showGuides, uid: 'ty-main' });
+        document.getElementById('typo-r-zoom-slot').innerHTML =
+          buildAssetSVG('r-zoom', { uid: 'ty-zoom' });
+      } catch (err) {
+        console.error('Render error:', err);
+        showToast('Preview render error: ' + err.message, true);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. CLIENT-SIDE SVG & HIGH-RES PNG EXPORT ENGINE
+    // -----------------------------------------------------------------------
+    function triggerDownload(url, filename) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function exportAsset(assetType, format) {
+      try {
+        const suffix = `${state.style}-${state.bg}`;
+        const filenameBase = `beer-studios-${assetType}-${suffix}`;
+        const svgStr = buildAssetSVG(assetType, {
+          includeBg: state.bg !== 'transparent',
+          showGrid: false,
+          showGuides: false,
+          uid: `exp-${Date.now()}`
+        });
+
+        if (format === 'svg') {
+          const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          triggerDownload(url, `${filenameBase}.svg`);
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast(`Exported ${filenameBase}.svg`);
+          return;
+        }
+
+        // High-resolution 2048px PNG export via off-screen Canvas
+        renderSvgToPng(svgStr, 2048, `${filenameBase}.png`);
+      } catch (err) {
+        console.error('Export failed:', err);
+        showToast('Export failed. Please try again.', true);
+      }
+    }
+
+    function renderSvgToPng(svgStr, targetWidth, filename, squareSize = null) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(svgStr, 'image/svg+xml');
+      const svgEl = doc.documentElement;
+      const vb = (svgEl.getAttribute('viewBox') || '0 0 200 220').split(/\s+/).map(Number);
+      const vbW = vb[2] || 200;
+      const vbH = vb[3] || 220;
+
+      const outW = squareSize || targetWidth;
+      const outH = squareSize || Math.round((vbH / vbW) * targetWidth);
+
+      svgEl.setAttribute('width', outW);
+      svgEl.setAttribute('height', outH);
+
+      const serialized = new XMLSerializer().serializeToString(svgEl);
+      const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = outW;
+          canvas.height = outH;
+          const ctx = canvas.getContext('2d');
+
+          if (squareSize && state.bg !== 'transparent') {
+            ctx.fillStyle = state.bg === 'light' ? BRAND.cream : BRAND.charcoal;
+            ctx.fillRect(0, 0, outW, outH);
+          }
+
+          if (squareSize) {
+            // Center mark inside square icon with clean 14% padding
+            const pad = outW * 0.14;
+            const avail = outW - pad * 2;
+            const scale = Math.min(avail / vbW, avail / vbH);
+            const drawW = vbW * scale;
+            const drawH = vbH * scale;
+            ctx.drawImage(img, (outW - drawW) / 2, (outH - drawH) / 2, drawW, drawH);
+          } else {
+            ctx.drawImage(img, 0, 0, outW, outH);
+          }
+
+          URL.revokeObjectURL(url);
+          const pngUrl = canvas.toDataURL('image/png');
+          triggerDownload(pngUrl, filename);
+          showToast(`Exported ${filename}`);
+        } catch (canvasErr) {
+          console.error('Canvas PNG export error:', canvasErr);
+          showToast('PNG export blocked by browser security.', true);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        showToast('Could not rasterize SVG to PNG.', true);
+      };
+      img.src = url;
+    }
+
+    function exportSingleIcon(size) {
+      const svgStr = buildAssetSVG('mark-current', {
+        includeBg: false,
+        showGrid: false,
+        uid: `ico-${size}-${Date.now()}`
+      });
+      renderSvgToPng(svgStr, size, `beer-studios-icon-${size}x${size}.png`, size);
+    }
+
+    function exportFaviconPack() {
+      const sizes = [32, 180, 512];
+      sizes.forEach((sz, idx) => {
+        setTimeout(() => exportSingleIcon(sz), idx * 250);
+      });
+      showToast('Downloading 32px, 180px & 512px icon pack...');
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. CLIPBOARD & TOAST UTILITIES (Iframe-safe, no alert/confirm)
+    // -----------------------------------------------------------------------
+    function copyHex(hex) {
+      try {
+        const tempInput = document.createElement('input');
+        tempInput.value = hex;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        showToast(`Copied ${hex} to clipboard`);
+      } catch (err) {
+        showToast(`Color code: ${hex}`);
+      }
+    }
+
+    function showToast(message, isError = false) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-medium shadow-2xl border ${
+        isError
+          ? 'bg-red-950/95 text-red-100 border-red-500/40'
+          : 'bg-charcoalSurface/95 text-cream border-tealVibrant/40'
+      }`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2600);
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. EVENT LISTENERS & INITIALIZATION
+    // -----------------------------------------------------------------------
+    function bindControls() {
+      // Background theme buttons
+      document.querySelectorAll('.bg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.bg = btn.dataset.bg;
+          document.querySelectorAll('.bg-btn').forEach(b => {
+            const active = b.dataset.bg === state.bg;
+            b.className = `bg-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              active ? 'bg-tealVibrant text-charcoal' : 'text-cream/70 hover:text-cream'
+            }`;
+          });
+          renderAll();
+        });
+      });
+
+      // Mark style buttons
+      document.querySelectorAll('.style-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.style = btn.dataset.style;
+          document.querySelectorAll('.style-btn').forEach(b => {
+            const active = b.dataset.style === state.style;
+            b.className = `style-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              active ? 'bg-tealVibrant text-charcoal' : 'text-cream/70 hover:text-cream'
+            }`;
+          });
+          renderAll();
+        });
+      });
+
+      // 30° 'r' Cut toggle
+      const rCutToggle = document.getElementById('toggle-rcut');
+      if (rCutToggle) {
+        rCutToggle.addEventListener('change', (e) => {
+          state.rCut = e.target.checked;
+          renderAll();
+        });
+      }
+
+      // Mono gap slider
+      const gapSlider = document.getElementById('slider-gap');
+      const gapLabel = document.getElementById('gap-value-label');
+      if (gapSlider) {
+        gapSlider.addEventListener('input', (e) => {
+          state.gapPct = Number(e.target.value);
+          if (gapLabel) gapLabel.textContent = `${state.gapPct}%`;
+          renderAll();
+        });
+      }
+
+      // Isometric grid toggle
+      const gridToggle = document.getElementById('toggle-grid');
+      if (gridToggle) {
+        gridToggle.addEventListener('change', (e) => {
+          state.showGrid = e.target.checked;
+          renderAll();
+        });
+      }
+
+      // Typography alignment guides toggle
+      const guidesToggle = document.getElementById('toggle-guides');
+      if (guidesToggle) {
+        guidesToggle.addEventListener('change', (e) => {
+          state.showGuides = e.target.checked;
+          renderAll();
+        });
+      }
+    }
+
+    function initStudio() {
+      bindControls();
+      measureSpaceGroteskMetrics();
+      renderAll();
+
+      // Re-measure and re-render as soon as Google Font Space Grotesk finishes loading
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          measureSpaceGroteskMetrics();
+          renderAll();
+        });
+      }
+    }
+
+    window.addEventListener('load', initStudio);
+  </script>
+</body>
+</html>

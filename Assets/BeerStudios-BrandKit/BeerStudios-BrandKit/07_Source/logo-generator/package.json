@@ -1,0 +1,2 @@
+{ "name": "beer-studios-brand-kit", "type": "module", "private": true,
+  "dependencies": { "@fontsource/space-grotesk": "^5", "opentype.js": "^2", "paper-jsdom": "^0.17", "png-to-ico": "^3", "svgo": "^4" } }
