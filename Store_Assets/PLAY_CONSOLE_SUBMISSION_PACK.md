@@ -59,13 +59,13 @@ Launch Release (v1.0.0):
 
 | Asset | File Path | Spec Check |
 |---|---|---|
-| App Icon (`512x512`) | `Store_Assets/app_icon_512x512.png` | 512x512 32-bit PNG (< 1 MB) |
-| Feature Graphic (`1024x500`) | `Store_Assets/feature_graphic_1024x500.png` | 1024x500 PNG |
-| Screenshot 1 — Main Menu | `Store_Assets/Screenshots/01_MainMenu.png` | 1920x1080 16:9 PNG |
-| Screenshot 2 — Armory Shop | `Store_Assets/Screenshots/02_ArmoryShop.png` | 1920x1080 16:9 PNG |
-| Screenshot 3 — Battle Combat | `Store_Assets/Screenshots/03_BattleCombat.png` | 1920x1080 16:9 PNG |
-| Screenshot 4 — Boss Wave 10 | `Store_Assets/Screenshots/04_BossBattle.png` | 1920x1080 16:9 PNG |
-| Screenshot 5 — Victory Screen | `Store_Assets/Screenshots/05_VictoryScreen.png` | 1920x1080 16:9 PNG |
+| App Icon (`512x512`) | `Store_Assets/app_icon_512x512.png` | 512x512 32-bit RGBA PNG (317.0 KB, dedicated Siege Front emblem — no studio logo) |
+| Feature Graphic (`1024x500`) | `Store_Assets/feature_graphic_1024x500.png` | 1024x500 24-bit RGB PNG (no alpha, center clear for Play button) |
+| Screenshot 1 — Lane Battles | `Store_Assets/Screenshots/01_epic_lane_battles.png` | 1920x1080 24-bit RGB PNG (0.38 MB) |
+| Screenshot 2 — Boss Encounters | `Store_Assets/Screenshots/02_boss_encounters.png` | 1920x1080 24-bit RGB PNG (0.39 MB) |
+| Screenshot 3 — Upgrade Shop | `Store_Assets/Screenshots/03_upgrade_your_army.png` | 1920x1080 24-bit RGB PNG (0.33 MB) |
+| Screenshot 4 — 40-Wave Campaign | `Store_Assets/Screenshots/04_command_40_waves.png` | 1920x1080 24-bit RGB PNG (0.28 MB, shows updated Beer Studios badge) |
+| Screenshot 5 — Victory Summary | `Store_Assets/Screenshots/05_claim_victory.png` | 1920x1080 24-bit RGB PNG (0.25 MB) |
 
 ---
 
