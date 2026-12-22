@@ -5,32 +5,112 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Field Manual panel: explains the battle loop, the damage-vs-armor matrix and star ratings.
-/// Auto-opens on first launch (see <see cref="MainMenuUI"/>) and can be reopened from the main menu.
+/// Interactive visual How To Play carousel designed for mobile screens.
+/// Auto-opens on first launch (see <see cref="MainMenuUI"/>) and can be reopened from the '?' icon button.
 /// </summary>
 public class HowToPlayUI : MonoBehaviour {
     [SerializeField] private GameObject panel;
     [SerializeField] private PlayerProfileManager profileManager;
-    [SerializeField] private TextMeshProUGUI bodyText;
-    [SerializeField] private TextMeshProUGUI matrixText;
     [SerializeField] private Button closeButton;
 
+    [Header("Interactive Carousel Controls")]
+    [SerializeField] private GameObject[] slides = new GameObject[0];
+    [SerializeField] private Image[] stepDots = new Image[0];
+    [SerializeField] private Button[] stepDotButtons = new Button[0];
+    [SerializeField] private Button prevButton;
+    [SerializeField] private Button nextButton;
+    [SerializeField] private TextMeshProUGUI nextButtonText;
+    [SerializeField] private TextMeshProUGUI headerTitleText;
+    [SerializeField] private TextMeshProUGUI stepCounterText;
+
+    private static readonly string[] SlideTitles = {
+        "DEPLOY TROOPS",
+        "COUNTER ARMOR",
+        "CRUSH BOSSES",
+        "EARN & UPGRADE"
+    };
+
+    private static readonly Color ActiveDotColor = new Color(0.99f, 0.85f, 0.35f, 1f);
+    private static readonly Color InactiveDotColor = new Color(0.30f, 0.36f, 0.48f, 0.9f);
+
+    private int currentSlide;
+
     public bool IsOpen => panel != null && panel.activeInHierarchy;
+    public int CurrentSlide => currentSlide;
+    public int SlideCount => slides != null ? slides.Length : 0;
     public event Action Closed;
 
     private void Awake() {
         if (panel != null) panel.SetActive(false);
         if (closeButton != null) closeButton.onClick.AddListener(Close);
-        if (bodyText != null) bodyText.text = BuildBodyText();
-        if (matrixText != null) matrixText.text = BuildMatrixText();
+        if (prevButton != null) prevButton.onClick.AddListener(PreviousSlide);
+        if (nextButton != null) nextButton.onClick.AddListener(NextOrFinish);
+
+        if (stepDotButtons != null) {
+            for (int i = 0; i < stepDotButtons.Length; i++) {
+                int idx = i;
+                if (stepDotButtons[i] != null) {
+                    stepDotButtons[i].onClick.AddListener(() => {
+                        EventBus.Publish(new UIClickEvent());
+                        ShowSlide(idx);
+                    });
+                }
+            }
+        }
     }
 
     public void Open() {
         if (panel == null) return;
-        if (bodyText != null) bodyText.text = BuildBodyText();
-        if (matrixText != null) matrixText.text = BuildMatrixText();
+        ShowSlide(0);
         panel.SetActive(true);
         panel.transform.SetAsLastSibling();
+    }
+
+    public void ShowSlide(int index) {
+        if (slides == null || slides.Length == 0) return;
+        currentSlide = Mathf.Clamp(index, 0, slides.Length - 1);
+
+        for (int i = 0; i < slides.Length; i++) {
+            if (slides[i] != null) slides[i].SetActive(i == currentSlide);
+        }
+
+        if (stepDots != null) {
+            for (int i = 0; i < stepDots.Length; i++) {
+                if (stepDots[i] != null) {
+                    stepDots[i].color = i == currentSlide ? ActiveDotColor : InactiveDotColor;
+                    stepDots[i].rectTransform.localScale = i == currentSlide ? Vector3.one * 1.25f : Vector3.one;
+                }
+            }
+        }
+
+        if (headerTitleText != null) {
+            headerTitleText.text = currentSlide < SlideTitles.Length ? SlideTitles[currentSlide] : "HOW TO PLAY";
+        }
+        if (stepCounterText != null) {
+            stepCounterText.text = $"{currentSlide + 1} / {slides.Length}";
+        }
+        if (prevButton != null) {
+            prevButton.interactable = currentSlide > 0;
+        }
+        if (nextButtonText != null) {
+            bool isLast = currentSlide >= slides.Length - 1;
+            nextButtonText.text = isLast ? "PLAY!" : "NEXT >";
+        }
+    }
+
+    public void PreviousSlide() {
+        if (currentSlide <= 0) return;
+        EventBus.Publish(new UIClickEvent());
+        ShowSlide(currentSlide - 1);
+    }
+
+    public void NextOrFinish() {
+        if (slides == null || slides.Length == 0 || currentSlide >= slides.Length - 1) {
+            Close();
+            return;
+        }
+        EventBus.Publish(new UIClickEvent());
+        ShowSlide(currentSlide + 1);
     }
 
     public void Close() {
@@ -39,7 +119,7 @@ public class HowToPlayUI : MonoBehaviour {
         CloseSilently();
     }
 
-    /// <summary>Dismisses the manual without a click sound (used when another menu action supersedes it).</summary>
+    /// <summary>Dismisses the guide without a click sound (used when another menu action supersedes it).</summary>
     public void CloseSilently() {
         if (panel == null || !panel.activeSelf) return;
         panel.SetActive(false);

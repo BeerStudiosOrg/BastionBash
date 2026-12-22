@@ -41,6 +41,9 @@ public class MainMenuUI : MonoBehaviour {
     [SerializeField] private Button nextWaveButton;
     [SerializeField] private Button shopButton;
     [SerializeField] private Button soundButton;
+    [SerializeField] private Image soundButtonIcon;
+    [SerializeField] private Sprite soundOnSprite;
+    [SerializeField] private Sprite soundOffSprite;
     [SerializeField] private TextMeshProUGUI soundButtonText;
     [SerializeField] private Button removeAdsButton;
     [SerializeField] private TextMeshProUGUI removeAdsButtonText;
@@ -82,8 +85,16 @@ public class MainMenuUI : MonoBehaviour {
     private void HandleStoreStateUpdated() => RefreshUI(false);
 
     private void HandleAudioMuteChanged(bool _) {
-        if (soundButtonText != null && audioController != null) {
-            soundButtonText.text = audioController.IsMuted ? "SOUND: OFF" : "SOUND: ON";
+        RefreshSoundVisual();
+    }
+
+    private void RefreshSoundVisual() {
+        bool muted = audioController != null && audioController.IsMuted;
+        if (soundButtonText != null) {
+            soundButtonText.text = muted ? "SOUND: OFF" : "SOUND: ON";
+        }
+        if (soundButtonIcon != null && soundOnSprite != null && soundOffSprite != null) {
+            soundButtonIcon.sprite = muted ? soundOffSprite : soundOnSprite;
         }
     }
 
@@ -217,9 +228,7 @@ public class MainMenuUI : MonoBehaviour {
         if (battleButtonText != null) {
             battleButtonText.text = isBossWave ? $"CHALLENGE BOSS — WAVE {selectedWave}" : $"BATTLE WAVE {selectedWave}";
         }
-        if (soundButtonText != null && audioController != null) {
-            soundButtonText.text = audioController.IsMuted ? "SOUND: OFF" : "SOUND: ON";
-        }
+        RefreshSoundVisual();
         RefreshStarsAndScouting(isBossWave);
         if (gameManager == null || gameManager.CurrentState == GameState.MainMenu) {
             EventBus.Publish(new ChapterThemeChangedEvent { chapterIndex = chapter });
