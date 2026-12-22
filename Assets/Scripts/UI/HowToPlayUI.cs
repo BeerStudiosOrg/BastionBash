@@ -30,8 +30,8 @@ public class HowToPlayUI : MonoBehaviour {
         "EARN & UPGRADE"
     };
 
-    private static readonly Color ActiveDotColor = new Color(0.99f, 0.85f, 0.35f, 1f);
-    private static readonly Color InactiveDotColor = new Color(0.30f, 0.36f, 0.48f, 0.9f);
+    private static readonly Color ActiveDotColor = new Color(0.88f, 0.56f, 0.12f, 1f);
+    private static readonly Color InactiveDotColor = new Color(0.72f, 0.63f, 0.49f, 0.95f);
 
     private int currentSlide;
 

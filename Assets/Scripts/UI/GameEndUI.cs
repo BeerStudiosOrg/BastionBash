@@ -33,8 +33,8 @@ public class GameEndUI : MonoBehaviour {
     [SerializeField] private Button defeatMenuButton;
     [SerializeField] private TextMeshProUGUI defeatStatsText;
 
-    private static readonly Color StarEarnedColor = new Color(1f, 0.83f, 0.25f, 1f);
-    private static readonly Color StarEmptyColor = new Color(0.20f, 0.24f, 0.33f, 0.95f);
+    private static readonly Color StarEarnedColor = new Color(0.96f, 0.74f, 0.16f, 1f);
+    private static readonly Color StarEmptyColor = new Color(0.76f, 0.68f, 0.54f, 0.95f);
 
     private WaveRewardResult latestReward;
     private int doubledBonusGold;
@@ -94,22 +94,22 @@ public class GameEndUI : MonoBehaviour {
         if (victorySummaryText == null) return;
 
         int totalGold = latestReward.goldEarned + doubledBonusGold;
-        string bonusTag = latestReward.isFirstClear ? "  <size=80%><color=#8CFFB0>(FIRST CLEAR +50%)</color></size>" : string.Empty;
-        string doubledTag = doubledBonusGold > 0 ? "  <size=80%><color=#FFB066>(2x BONUS!)</color></size>" : string.Empty;
+        string bonusTag = latestReward.isFirstClear ? "  <size=80%><color=#217534>(FIRST CLEAR +50%)</color></size>" : string.Empty;
+        string doubledTag = doubledBonusGold > 0 ? "  <size=80%><color=#A8550A>(2x BONUS!)</color></size>" : string.Empty;
         string starLine = latestReward.starBonusGold > 0
-            ? $"\n<size=85%><color=#FFE066>NEW BEST: {latestReward.stars} STARS  +{latestReward.starBonusGold} BONUS GOLD</color></size>"
+            ? $"\n<size=85%><color=#9C6006>NEW BEST: {latestReward.stars} STARS  +{latestReward.starBonusGold} BONUS GOLD</color></size>"
             : (latestReward.stars < CampaignBalance.MaxStars && latestReward.stars > 0
-                ? "\n<size=80%><color=#9FB3D1>Protect your citadel better to earn more stars!</color></size>"
+                ? "\n<size=80%><color=#6B5038>Protect your citadel better to earn more stars!</color></size>"
                 : string.Empty);
         string unlockLine = string.IsNullOrEmpty(latestReward.newlyUnlockedTroopName)
             ? string.Empty
-            : $"\n<size=85%><color=#78D4FF>NEW TROOP UNLOCKED: {TroopDisplay.FormatName(latestReward.newlyUnlockedTroopName).ToUpperInvariant()}!</color></size>";
+            : $"\n<size=85%><color=#1D608C>NEW TROOP UNLOCKED: {TroopDisplay.FormatName(latestReward.newlyUnlockedTroopName).ToUpperInvariant()}!</color></size>";
         string campaignNote = latestReward.waveNumber >= PlayerProfileManager.TotalCampaignWaves
-            ? "\n<size=85%><color=#FFE066>ALL 40 CAMPAIGN WAVES CONQUERED!</color></size>"
+            ? "\n<size=85%><color=#9C6006>ALL 40 CAMPAIGN WAVES CONQUERED!</color></size>"
             : string.Empty;
 
         victorySummaryText.text =
-            $"WAVE {latestReward.waveNumber} CLEARED!\n<size=125%><color=#FFD54F>+{totalGold} GOLD</color></size>{bonusTag}{doubledTag}{starLine}{unlockLine}{campaignNote}";
+            $"<color=#2E1F14>WAVE {latestReward.waveNumber} CLEARED!</color>\n<size=125%><color=#9C6006>+{totalGold} GOLD</color></size>{bonusTag}{doubledTag}{starLine}{unlockLine}{campaignNote}";
     }
 
     private void PopulateDefeat() {
@@ -119,13 +119,13 @@ public class GameEndUI : MonoBehaviour {
             string tip;
             if (waveData != null) {
                 CampaignBalance.ScoutSummary scout = CampaignBalance.Scout(waveData);
-                tip = $"TIP: This wave is weak to <color={CampaignBalance.DamageTypeHexColor(scout.recommendedDamage)}>" +
+                tip = $"TIP: This wave is weak to <color={CampaignBalance.DamageTypeHexColorOnLight(scout.recommendedDamage)}>" +
                       $"{CampaignBalance.DamageTypeLabel(scout.recommendedDamage).ToUpperInvariant()}</color> damage. Upgrade in the Armory!";
             } else {
                 tip = "Upgrade warriors in the Armory or counter enemy armor types!";
             }
             defeatSummaryText.text =
-                $"WAVE {latestReward.waveNumber} FAILED\n<size=120%><color=#FFD54F>+{latestReward.goldEarned} CONSOLATION GOLD</color></size>\n<size=85%><color=#B8C6DE>{tip}</color></size>";
+                $"<color=#8C231C>WAVE {latestReward.waveNumber} FAILED</color>\n<size=120%><color=#9C6006>+{latestReward.goldEarned} CONSOLATION GOLD</color></size>\n<size=85%><color=#4A3525>{tip}</color></size>";
         }
         if (defeatStatsText != null) defeatStatsText.text = BuildStatsLine();
     }
@@ -133,8 +133,8 @@ public class GameEndUI : MonoBehaviour {
     private string BuildStatsLine() {
         if (statsTracker == null) return string.Empty;
         BattleStats stats = statsTracker.Current;
-        return $"<color=#9FB3D1>SLAIN</color> {stats.enemiesSlain}    <color=#9FB3D1>DEPLOYED</color> {stats.troopsDeployed}    " +
-               $"<color=#9FB3D1>LOST</color> {stats.troopsLost}    <color=#9FB3D1>TIME</color> {stats.FormattedTime}";
+        return $"<color=#6B5038>SLAIN</color> <color=#2E1F14>{stats.enemiesSlain}</color>    <color=#6B5038>DEPLOYED</color> <color=#2E1F14>{stats.troopsDeployed}</color>    " +
+               $"<color=#6B5038>LOST</color> <color=#2E1F14>{stats.troopsLost}</color>    <color=#6B5038>TIME</color> <color=#2E1F14>{stats.FormattedTime}</color>";
     }
 
     private void PlayStarReveal(int stars) {

@@ -76,12 +76,12 @@ public class TroopButton : MonoBehaviour {
         if (myButton != null) myButton.interactable = canAfford;
         if (canvasGroup != null) canvasGroup.alpha = canAfford ? 1f : 0.56f;
         if (cardFrameImage != null) {
-            cardFrameImage.color = canAfford ? Color.white : new Color(0.68f, 0.72f, 0.80f, 1f);
+            cardFrameImage.color = canAfford ? Color.white : new Color(0.84f, 0.80f, 0.72f, 1f);
         }
         if (costBadgeImage != null) {
             costBadgeImage.color = canAfford
-                ? new Color(0.14f, 0.72f, 0.96f, 1f)
-                : new Color(0.42f, 0.24f, 0.28f, 1f);
+                ? new Color(0.22f, 0.64f, 0.84f, 1f)
+                : new Color(0.58f, 0.36f, 0.32f, 1f);
         }
 
         if (!suppressPulse && canAfford && !wasAffordable) {

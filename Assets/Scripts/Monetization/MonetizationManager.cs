@@ -164,7 +164,8 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
         if (bannerBarObject == null) return;
         TMP_Text placeholder = bannerBarObject.GetComponentInChildren<TMP_Text>(true);
         if (placeholder != null) {
-            placeholder.gameObject.SetActive(visible);
+            // Never show developer placeholder copy on real player devices.
+            placeholder.gameObject.SetActive(visible && Application.isEditor);
         }
     }
 

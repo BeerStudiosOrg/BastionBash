@@ -27,13 +27,13 @@ public static class TroopDisplay {
     /// <summary>Compact colored tag for deploy cards, e.g. "SLASH · LIGHT".</summary>
     public static string FormatTypeTag(TroopData data) {
         if (data == null) return string.Empty;
-        string dmgColor = CampaignBalance.DamageTypeHexColor(data.DamageType);
+        string dmgColor = CampaignBalance.DamageTypeHexColorOnLight(data.DamageType);
         string armor = data.ArmorType switch {
             ArmorType.Light => "LIGHT",
             ArmorType.Heavy => "HEAVY",
             _ => "CLOTH"
         };
-        return $"<color={dmgColor}>{CampaignBalance.DamageTypeLabel(data.DamageType).ToUpperInvariant()}</color><color=#8EA2C0> · {armor}</color>";
+        return $"<color={dmgColor}>{CampaignBalance.DamageTypeLabel(data.DamageType).ToUpperInvariant()}</color><color=#5B4430> · {armor}</color>";
     }
 
     /// <summary>Which armor class this damage type is strongest against (for tooltips/cards).</summary>

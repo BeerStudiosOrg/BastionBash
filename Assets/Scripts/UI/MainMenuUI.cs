@@ -50,8 +50,8 @@ public class MainMenuUI : MonoBehaviour {
     [SerializeField] private Button quitButton;
     [SerializeField] private Button howToPlayButton;
 
-    private static readonly Color StarEarnedColor = new Color(1f, 0.83f, 0.25f, 1f);
-    private static readonly Color StarEmptyColor = new Color(0.22f, 0.26f, 0.36f, 0.9f);
+    private static readonly Color StarEarnedColor = new Color(0.96f, 0.74f, 0.16f, 1f);
+    private static readonly Color StarEmptyColor = new Color(0.76f, 0.68f, 0.54f, 0.90f);
 
     private int selectedWave = 1;
     private bool hasReceivedStateEvent;

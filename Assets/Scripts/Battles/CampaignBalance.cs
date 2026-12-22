@@ -90,14 +90,15 @@ public static class CampaignBalance {
         if (s.heavy > 0) parts.Add($"{s.heavy} Heavy");
 
         var sb = new StringBuilder(160);
-        sb.Append("<color=#9FB3D1>SCOUTS:</color> ");
-        sb.Append(s.totalEnemies).Append(" foes (").Append(string.Join(", ", parts)).Append(')');
-        if (isBossWave) sb.Append(" <color=#FF7A7A>+ BOSS</color>");
-        sb.Append("\n<color=#9FB3D1>COUNTER:</color> <color=#FFD54F>")
+        sb.Append("<color=#6B5038>SCOUTS:</color> <color=#2E1F14>");
+        sb.Append(s.totalEnemies).Append(" foes (").Append(string.Join(", ", parts)).Append(")</color>");
+        if (isBossWave) sb.Append(" <color=#A42820>+ BOSS</color>");
+        sb.Append("\n<color=#6B5038>COUNTER:</color> <color=")
+          .Append(DamageTypeHexColorOnLight(s.recommendedDamage)).Append(">")
           .Append(DamageTypeLabel(s.recommendedDamage).ToUpperInvariant())
-          .Append("</color> troops (")
+          .Append("</color> <color=#2E1F14>(")
           .Append(RecommendedTroopsFor(s.recommendedDamage))
-          .Append(')');
+          .Append(")</color>");
         return sb.ToString();
     }
 
@@ -117,6 +118,13 @@ public static class CampaignBalance {
         DamageType.Blunt => "#FFB066",
         DamageType.Slashing => "#FF7A7A",
         _ => "#7FD8FF"
+    };
+
+    /// <summary>High-contrast ink colors for warm parchment cards.</summary>
+    public static string DamageTypeHexColorOnLight(DamageType type) => type switch {
+        DamageType.Blunt => "#A8550A",
+        DamageType.Slashing => "#AE2A22",
+        _ => "#1D608C"
     };
 
     private static string RecommendedTroopsFor(DamageType type) => type switch {

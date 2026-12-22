@@ -47,8 +47,14 @@ public class BattleHUDUI : MonoBehaviour {
     [SerializeField] private AnimatedCounterTMP goldCounter;
     [SerializeField] private Button pauseButton;
     [SerializeField] private Button speedButton;
+    [SerializeField] private Image speedButtonBg;
+    [SerializeField] private Sprite speedNormalSprite;
+    [SerializeField] private Sprite speedFastSprite;
     [SerializeField] private TextMeshProUGUI speedButtonLabel;
     [SerializeField] private Button muteButton;
+    [SerializeField] private Image muteButtonIcon;
+    [SerializeField] private Sprite soundOnSprite;
+    [SerializeField] private Sprite soundOffSprite;
     [SerializeField] private TextMeshProUGUI muteButtonLabel;
 
     [Header("Toast Banner")]
@@ -320,11 +326,19 @@ public class BattleHUDUI : MonoBehaviour {
     private void HandleAudioMuteChanged(bool _) => RefreshControlLabels();
 
     private void RefreshControlLabels() {
+        bool isFast = gameManager != null && gameManager.BattleSpeedMultiplier > 1.25f;
         if (speedButtonLabel != null && gameManager != null) {
             speedButtonLabel.text = $"{Mathf.RoundToInt(gameManager.BattleSpeedMultiplier)}x";
         }
+        if (speedButtonBg != null && speedNormalSprite != null && speedFastSprite != null) {
+            speedButtonBg.sprite = isFast ? speedFastSprite : speedNormalSprite;
+        }
+        bool muted = audioController != null && audioController.IsMuted;
         if (muteButtonLabel != null && audioController != null) {
-            muteButtonLabel.text = audioController.IsMuted ? "MUTED" : "SFX ON";
+            muteButtonLabel.text = muted ? "MUTED" : "SFX ON";
+        }
+        if (muteButtonIcon != null && soundOnSprite != null && soundOffSprite != null) {
+            muteButtonIcon.sprite = muted ? soundOffSprite : soundOnSprite;
         }
     }
 
