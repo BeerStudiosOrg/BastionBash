@@ -162,9 +162,13 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
 
     private void SetPlaceholderTextVisible(bool visible) {
         if (bannerBarObject == null) return;
+        Image bg = bannerBarObject.GetComponent<Image>();
+        if (bg != null) {
+            // Only show the stylized preview bar inside the Editor; on mobile AdMob renders its own banner view.
+            bg.enabled = Application.isEditor;
+        }
         TMP_Text placeholder = bannerBarObject.GetComponentInChildren<TMP_Text>(true);
         if (placeholder != null) {
-            // Never show developer placeholder copy on real player devices.
             placeholder.gameObject.SetActive(visible && Application.isEditor);
         }
     }

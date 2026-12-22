@@ -87,7 +87,7 @@ public static class SiegeFrontHearthwoodOverhaul {
 
         UpdateMainMenu(scene, parchmentMat, headingMat, labelMat);
         UpdateHowToPlay(scene, parchmentMat, headingMat, labelMat);
-        UpdateBattleHUD(scene, iconPause, iconSoundOn, iconSoundOff, btnSlate, btnGold, circleBtn, headingMat, labelMat);
+        UpdateBattleHUD(scene, iconPause, iconSoundOn, iconSoundOff, btnSlate, btnGold, circleBtn, parchmentMat, headingMat, labelMat);
         UpdateModals(scene, parchmentMat, headingMat, labelMat);
 
         EditorSceneManager.MarkSceneDirty(scene);
@@ -224,9 +224,34 @@ public static class SiegeFrontHearthwoodOverhaul {
         var menu = FindGO(scene, "MainMenuPanel");
         if (menu == null) return;
 
-        // Top-left Gold pill & Top-right Stars pill -> crisp dark espresso ink on warm parchment
-        StyleTMP(FindGO(scene, "MenuGoldText")?.GetComponent<TextMeshProUGUI>(), InkEspresso, parchmentMat);
-        StyleTMP(FindGO(scene, "TotalStars")?.GetComponent<TextMeshProUGUI>(), InkEspresso, parchmentMat);
+        // Resolve MainMenuUI text fields directly via SerializedObject so zero name mismatches occur!
+        var mm = FindFirst<MainMenuUI>(scene);
+        if (mm != null) {
+            var mmSo = new SerializedObject(mm);
+            TextMeshProUGUI GetRefTmp(string prop) {
+                var obj = mmSo.FindProperty(prop)?.objectReferenceValue;
+                if (obj is TextMeshProUGUI t) return t;
+                if (obj is Component c) return c.GetComponent<TextMeshProUGUI>();
+                return null;
+            }
+            var goldTmp = GetRefTmp("goldText") ?? GetRefTmp("goldCounter");
+            if (goldTmp != null) { goldTmp.enableVertexGradient = false; StyleTMP(goldTmp, InkEspresso, parchmentMat); }
+            var starsTmp = GetRefTmp("totalStarsText");
+            if (starsTmp != null) { starsTmp.enableVertexGradient = false; StyleTMP(starsTmp, InkEspresso, parchmentMat); }
+            var progTmp = GetRefTmp("progressText");
+            if (progTmp != null) { progTmp.enableVertexGradient = false; StyleTMP(progTmp, InkEspresso, parchmentMat); }
+            var chapTmp = GetRefTmp("chapterLabelText");
+            if (chapTmp != null) { chapTmp.enableVertexGradient = false; StyleTMP(chapTmp, InkCobalt, parchmentMat); }
+            var waveTmp = GetRefTmp("selectedWaveText");
+            if (waveTmp != null) { waveTmp.enableVertexGradient = false; StyleTMP(waveTmp, InkEspresso, parchmentMat); }
+            var scoutTmp = GetRefTmp("scoutReportText");
+            if (scoutTmp != null) { scoutTmp.enableVertexGradient = false; StyleTMP(scoutTmp, InkWalnut, parchmentMat); }
+        }
+        // Top-left Gold pill & Top-right Stars pill fallback
+        var mg = FindGO(scene, "MenuGoldText")?.GetComponent<TextMeshProUGUI>();
+        if (mg != null) { mg.enableVertexGradient = false; StyleTMP(mg, InkEspresso, parchmentMat); }
+        var ts = FindGO(scene, "TotalStars")?.GetComponent<TextMeshProUGUI>();
+        if (ts != null) { ts.enableVertexGradient = false; StyleTMP(ts, InkEspresso, parchmentMat); }
 
         // Title Banner (dark oak + brass) -> warm brass-gold title, crisp cream subtitle
         var titleBanner = FindGO(scene, "GameTitleBanner");
@@ -245,7 +270,8 @@ public static class SiegeFrontHearthwoodOverhaul {
             StyleTMP(waveCard.transform.Find("ScoutReport")?.GetComponent<TextMeshProUGUI>(), InkWalnut, parchmentMat);
             var progPill = waveCard.transform.Find("CampaignProgressPill");
             if (progPill != null) {
-                StyleTMP(progPill.Find("ProgressText")?.GetComponent<TextMeshProUGUI>(), InkEspresso, parchmentMat);
+                var pTxt = progPill.Find("ProgressText")?.GetComponent<TextMeshProUGUI>();
+                if (pTxt != null) { pTxt.enableVertexGradient = false; StyleTMP(pTxt, InkEspresso, parchmentMat); }
                 var fill = progPill.Find("CampBarBg/CampBarFill")?.GetComponent<Image>();
                 if (fill != null) {
                     fill.color = new Color(0.28f, 0.68f, 0.34f, 1f);
@@ -298,15 +324,30 @@ public static class SiegeFrontHearthwoodOverhaul {
     }
 
     private static void UpdateBattleHUD(Scene scene, Sprite iconPause, Sprite iconSoundOn, Sprite iconSoundOff,
-        Sprite btnSlate, Sprite btnGold, Sprite circleBtn, Material headingMat, Material labelMat) {
+        Sprite btnSlate, Sprite btnGold, Sprite circleBtn, Material parchmentMat, Material headingMat, Material labelMat) {
 
         var hud = FindFirst<BattleHUDUI>(scene);
         // Softer meadow-green Player Citadel fill & warm terracotta Enemy Stronghold fill
         var pFill = FindGO(scene, "PlayerHpPanel")?.transform.Find("HpBarBg/Fill")?.GetComponent<Image>();
         if (pFill != null) { pFill.color = new Color(0.32f, 0.74f, 0.36f, 1f); EditorUtility.SetDirty(pFill); }
 
-        var eFill = FindGO(scene, "EnemyHpPanel")?.transform.Find("HpBarBg/Fill")?.GetComponent<Image>();
-        if (eFill != null) { eFill.color = new Color(0.86f, 0.34f, 0.28f, 1f); EditorUtility.SetDirty(eFill); }
+        var enemyPanel = FindGO(scene, "EnemyHpPanel");
+        if (enemyPanel != null) {
+            foreach (var t in enemyPanel.GetComponentsInChildren<TextMeshProUGUI>(true)) {
+                t.enableVertexGradient = false;
+                StyleTMP(t, t.gameObject.name.Contains("Hp") ? InkEspresso : InkCrimson, parchmentMat);
+            }
+            var eFill = enemyPanel.transform.Find("HpBarBg/Fill")?.GetComponent<Image>();
+            if (eFill != null) { eFill.color = new Color(0.86f, 0.34f, 0.28f, 1f); EditorUtility.SetDirty(eFill); }
+        }
+        // Also style BattleHUDUI enemyTargetLabel & enemyTargetHpText directly via SerializedObject
+        if (hud != null) {
+            var hSo = new SerializedObject(hud);
+            var etLbl = hSo.FindProperty("enemyTargetLabel")?.objectReferenceValue as TextMeshProUGUI;
+            if (etLbl != null) { etLbl.enableVertexGradient = false; StyleTMP(etLbl, InkCrimson, parchmentMat); }
+            var etHp = hSo.FindProperty("enemyTargetHpText")?.objectReferenceValue as TextMeshProUGUI;
+            if (etHp != null) { etHp.enableVertexGradient = false; StyleTMP(etHp, InkEspresso, parchmentMat); }
+        }
 
         var waveFill = FindGO(scene, "WaveProgressFill")?.GetComponent<Image>();
         if (waveFill != null) { waveFill.color = new Color(0.94f, 0.72f, 0.24f, 1f); EditorUtility.SetDirty(waveFill); }
