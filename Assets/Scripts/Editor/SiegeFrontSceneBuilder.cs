@@ -537,7 +537,7 @@ public static class SiegeFrontSceneBuilder {
         Sprite iconSkull = AssetDatabase.LoadAssetAtPath<Sprite>(SiegeFrontUIArtBuilder.IconSkullBossPath);
         Sprite iconCrown = AssetDatabase.LoadAssetAtPath<Sprite>(SiegeFrontUIArtBuilder.IconCrownVictoryPath);
         Sprite iconShield = AssetDatabase.LoadAssetAtPath<Sprite>(SiegeFrontUIArtBuilder.IconShieldCitadelPath);
-        Sprite studioLogo = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Assets/Logo2.png");
+        Sprite studioLogo = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Assets/UI/BeerStudios_Mark.png");
         if (!SiegeFrontEnvironmentArtBuilder.AllAssetsExist()) SiegeFrontEnvironmentArtBuilder.BuildAll();
         Sprite iconStar = AssetDatabase.LoadAssetAtPath<Sprite>(SiegeFrontEnvironmentArtBuilder.IconStarPath);
 

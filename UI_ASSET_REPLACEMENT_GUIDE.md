@@ -56,7 +56,7 @@ All UI sprites currently live under `Assets/_Assets/Sprites/UI/`.
 | Heading TMP Material | `Assets/_Assets/Sprites/UI/SiegeFront_Heading_Mat.mat` | Bold dark outline (`_OutlineWidth 0.22`) + soft drop shadow (`_UnderlayColor`) for banners, titles, buttons |
 | Label TMP Material | `Assets/_Assets/Sprites/UI/SiegeFront_Label_Mat.mat` | Crisp thinner outline (`_OutlineWidth 0.14`) for HUD readouts and stat subtitles |
 | Troop Portraits (7) | `Assets/_Assets/UI_Portraits/Man_*.png` | `256x256` tightly cropped Single Sprites referenced by `TroopData.TroopIcon` in `Assets/ScriptableObjects/PlayerTroops/` |
-| Studio Badge Logo | [`Assets/_Assets/Logo2.png`](file:///c:/Users/beer1/Desktop/Code/CSharp/Siegefront/Assets/_Assets/Logo2.png) | Framed inside `MainMenuPanel/StudioBadge` and Unity Splash Image |
+| Studio Badge Logo | [`Assets/_Assets/UI/BeerStudios_Mark.png`](file:///c:/Users/beer1/Desktop/Code/CSharp/Siegefront/Assets/_Assets/UI/BeerStudios_Mark.png) | Framed inside `MainMenuPanel/StudioBadge`; `BeerStudios_Horizontal_Dark.png` is used for the Unity Splash Image |
 
 ---
 

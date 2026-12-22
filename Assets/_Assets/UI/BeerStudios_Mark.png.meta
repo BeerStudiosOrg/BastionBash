@@ -1,16 +1,10 @@
 fileFormatVersion: 2
-guid: 884e1914d2cc2be4daa7e29498ab6709
+guid: 3f97b7c6c30990e4e9308017cfbd81eb
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 5989905459889153336
-    second: Logo2_0
-  - first:
-      213: -71904478674663681
-    second: Logo2_1
-  - first:
-      213: 5973500606746397771
-    second: Logo2_2
+      213: -7625197875554773524
+    second: BeerStudios_Mark_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -78,10 +72,10 @@ TextureImporter:
   platformSettings:
   - serializedVersion: 4
     buildTarget: DefaultTexturePlatform
-    maxTextureSize: 2048
+    maxTextureSize: 512
     resizeAlgorithm: 0
     textureFormat: -1
-    textureCompression: 1
+    textureCompression: 0
     compressionQuality: 50
     crunchedCompression: 0
     allowsAlphaSplitting: 0
@@ -128,17 +122,30 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Logo2_0
+      name: BeerStudios_Mark_0
       rect:
         serializedVersion: 2
-        x: 51
-        y: 105
-        width: 921
-        height: 435
+        x: 135
+        y: 32
+        width: 242
+        height: 448
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -147,52 +154,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 835add6a74b602350800000000000000
-      internalID: 5989905459889153336
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Logo2_1
-      rect:
-        serializedVersion: 2
-        x: 61
-        y: 386
-        width: 446
-        height: 482
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: ff646d2f14b800ff0800000000000000
-      internalID: -71904478674663681
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: Logo2_2
-      rect:
-        serializedVersion: 2
-        x: 516
-        y: 386
-        width: 447
-        height: 483
-      alignment: 0
-      pivot: {x: 0, y: 0}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: b4c03b2272326e250800000000000000
-      internalID: 5973500606746397771
+      spriteID: ce59e75aeeadd2690800000000000000
+      internalID: -7625197875554773524
       vertices: []
       indices: 
       edges: []
@@ -211,9 +174,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Logo2_0: 5989905459889153336
-      Logo2_1: -71904478674663681
-      Logo2_2: 5973500606746397771
+      BeerStudios_Mark_0: -7625197875554773524
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

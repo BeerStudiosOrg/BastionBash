@@ -108,7 +108,7 @@ Follow the phases in order so later steps do not fail due to missing identifiers
 
 ### Task 0.4 — Configure App Icons & Splash Screen
 - **What is incomplete & why:** Android Adaptive/Round/Legacy icon slots in `ProjectSettings/ProjectSettings.asset` are empty, and the Unity Splash Screen still has `Default Company` branding / optional Unity logo configuration.
-- **Existing project asset you can start from:** `Assets/_Assets/Logo2.png` is already in the project and configured as the Splash logo.
+- **Existing project asset:** `Assets/_Assets/UI/BeerStudios_Horizontal_Dark.png` (Splash Screen) and `Assets/_Assets/UI/BeerStudios_Mark.png` (`MainMenuPanel/StudioBadge`). Legacy `Logo2.png` has been removed.
 - **Step-by-step instructions:**
   1. Prepare a clean square `1024x1024` `.png` icon for Siege Front (and optionally separate background + foreground transparent PNG layers for Android Adaptive Icons, keeping main artwork inside the center 66% safe zone).
   2. Copy it into `Assets/_Assets/UI/AppIcon.png`, select it in the **Project** window, and in the **Inspector** set:
@@ -117,7 +117,7 @@ Follow the phases in order so later steps do not fail due to missing identifiers
      - Enable **`Override for Android`**.
      - Expand **`Adaptive Icons`** -> assign Background & Foreground (e.g., solid/textured slate square background + Siege Front emblem/helmet foreground), OR assign `AppIcon` to **Round** & **Legacy** icon slots.
   4. Expand **`Splash Image`**:
-     - Review **`m_ShowUnitySplashScreen`** (Unity Personal/Pro dependent; preview with **`Preview`** button in Inspector) and ensure `Assets/_Assets/Logo2.png` displays cleanly on dark background `#231F20`.
+     - Review **`m_ShowUnitySplashScreen`** (Unity Personal/Pro dependent; preview with **`Preview`** button in Inspector) and ensure `Assets/_Assets/UI/BeerStudios_Horizontal_Dark.png` displays cleanly on Beer Studios warm charcoal background `#161513`.
 - **How to verify:** All red/empty warnings disappear in the **`Icon`** foldout, and installing a test build on Android displays the Siege Front icon on the home screen.
 
 ---
