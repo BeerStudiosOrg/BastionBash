@@ -18,4 +18,6 @@ public class PlayerData {
     public List<TroopUpgradeEntry> troopLevels = new List<TroopUpgradeEntry>();
     // Best star rating (0-3) per wave; index = waveNumber - 1.
     public List<int> waveStars = new List<int>();
+    // Waves the player has lost at least once (unlocks counter hints on Wave Select).
+    public List<int> lostWaves = new List<int>();
 }

@@ -44,7 +44,8 @@ public static class SaveManager {
             troopLevels = new List<TroopUpgradeEntry> {
                 new TroopUpgradeEntry { troopName = "Man_Sword", level = 1 }
             },
-            waveStars = new List<int>()
+            waveStars = new List<int>(),
+            lostWaves = new List<int>()
         };
     }
 
@@ -118,6 +119,9 @@ public static class SaveManager {
         }
         if (data.waveStars == null) {
             data.waveStars = new List<int>();
+        }
+        if (data.lostWaves == null) {
+            data.lostWaves = new List<int>();
         }
         for (int i = 0; i < data.waveStars.Count; i++) {
             data.waveStars[i] = Mathf.Clamp(data.waveStars[i], 0, 3);

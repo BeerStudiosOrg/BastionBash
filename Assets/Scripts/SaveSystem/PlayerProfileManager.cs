@@ -58,6 +58,18 @@ public class PlayerProfileManager : MonoBehaviour {
     }
     public int MaxPossibleStars => TotalCampaignWaves * CampaignBalance.MaxStars;
 
+    public bool IsCounterUnlockedForWave(int waveNumber) {
+        EnsureInitialized();
+        if (waveNumber < 1) return false;
+        if (waveNumber <= savedData.wavesCleared) return true;
+        return savedData.lostWaves != null && savedData.lostWaves.Contains(waveNumber);
+    }
+
+    public bool HasLostWave(int waveNumber) {
+        EnsureInitialized();
+        return savedData.lostWaves != null && savedData.lostWaves.Contains(waveNumber);
+    }
+
     public int GetWaveStars(int waveNumber) {
         EnsureInitialized();
         int index = waveNumber - 1;
@@ -231,6 +243,12 @@ public class PlayerProfileManager : MonoBehaviour {
 
     public WaveRewardResult RecordWaveDefeat(int waveNumber) {
         EnsureInitialized();
+        if (waveNumber >= 1) {
+            if (savedData.lostWaves == null) savedData.lostWaves = new List<int>();
+            if (!savedData.lostWaves.Contains(waveNumber)) {
+                savedData.lostWaves.Add(waveNumber);
+            }
+        }
         int consolationGold = 15 + waveNumber * 2;
         savedData.gold += consolationGold;
         SaveAndBroadcast(string.Empty);

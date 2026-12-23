@@ -162,14 +162,15 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
 
     private void SetPlaceholderTextVisible(bool visible) {
         if (bannerBarObject == null) return;
+        // Keep AdBannerBar as an invisible safe-area dock so Google AdMob's native banner
+        // never collides with or sits on top of a redundant "SPONSORED" frame box.
         Image bg = bannerBarObject.GetComponent<Image>();
         if (bg != null) {
-            // Only show the stylized preview bar inside the Editor; on mobile AdMob renders its own banner view.
-            bg.enabled = Application.isEditor;
+            bg.enabled = false;
         }
         TMP_Text placeholder = bannerBarObject.GetComponentInChildren<TMP_Text>(true);
         if (placeholder != null) {
-            placeholder.gameObject.SetActive(visible && Application.isEditor);
+            placeholder.gameObject.SetActive(false);
         }
     }
 

@@ -84,6 +84,7 @@ public static class SiegeFrontBlueprintOverhaul {
         RebuildHowToPlay(scene, sp, lilita, nunitoExtra, headingMat, labelMat, parchmentMat);
         RebuildPauseAndQuit(scene, sp, lilita, nunitoExtra, headingMat, labelMat, parchmentMat);
         RebuildSimulatedAdCard(scene, sp, lilita, nunitoExtra, headingMat, parchmentMat);
+        RebuildSplashIntroOverlay(scene);
         ApplyBattlefieldPolish(scene, sp);
         ApplyUnitDropShadows(sp.dropShadow);
 
@@ -479,6 +480,21 @@ public static class SiegeFrontBlueprintOverhaul {
         var img = scrim.GetComponent<Image>();
         img.color = new Color(0.047f, 0.071f, 0.098f, 0.60f);
 
+        // Keep ModalScrim inside SafeArea right AFTER MainMenuPanel & BattleHUD (before all modal dialogs)
+        // so opening HowToPlayPanel, Armory, Victory, Defeat, or Pause dims MainMenu crest and HUD cleanly!
+        var menu = FindGO(scene, "MainMenuPanel");
+        var safeArea = menu != null ? menu.transform.parent : null;
+        if (safeArea != null) {
+            scrim.transform.SetParent(safeArea, false);
+            Stretch(scrim.GetComponent<RectTransform>(), -500f, -200f, -500f, -200f);
+            int minModalIdx = safeArea.childCount;
+            foreach (string modalName in new[] { "UpgradeShopPanel", "HowToPlayPanel", "VictoryPanel", "DefeatPanel", "PausePanel", "RemoveAdsPopup" }) {
+                var mGo = safeArea.Find(modalName);
+                if (mGo != null) minModalIdx = Mathf.Min(minModalIdx, mGo.GetSiblingIndex());
+            }
+            scrim.transform.SetSiblingIndex(Mathf.Max(0, minModalIdx));
+        }
+
         var watched = new List<GameObject>();
         foreach (string n in new[] { "UpgradeShopPanel", "HowToPlayPanel", "VictoryPanel", "DefeatPanel", "PausePanel", "QuitConfirmOverlay", "RemoveAdsPopup" }) {
             var go = FindGO(scene, n);
@@ -527,12 +543,9 @@ public static class SiegeFrontBlueprintOverhaul {
         var starsTmp = MakeTMP("TotalStars", starsPill.transform, "0 / 120", 28f, lilita, parchmentMat, InkEspresso, TextAlignmentOptions.Center);
         SetAnchorPos(starsTmp.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(20f, 0f), new Vector2(138f, 46f));
 
-        // --- TOP-RIGHT: Evenly sized tactile square icon buttons (?, Audio, Remove Ads) ---
+        // --- TOP-RIGHT: Evenly sized tactile square icon buttons (?, Audio, Remove Ads — no $0.99 price pill underneath!) ---
         var noAdsBtn = MakeIconSquareBtn("RemoveAdsBtn", menu.transform, sp.btnSquareGold, sp.iconNoAds, new Vector2(-64f, -56f), 78f);
-        var noAdsBadge = MakeImage("PricePill", noAdsBtn.transform, sp.pillParchment, Color.white, false, true);
-        SetAnchorPos(noAdsBadge.rectTransform, 0.5f, 0f, 0.5f, 0.5f, new Vector2(0f, -14f), new Vector2(82f, 28f));
-        var noAdsLbl = MakeTMP("RemoveAdsPrice", noAdsBadge.transform, "$0.99", 16f, lilita, goldBtnMat, InkGoldDark, TextAlignmentOptions.Center);
-        Stretch(noAdsLbl.rectTransform, 4f, 0f, 4f, 0f);
+        var noAdsIcon = noAdsBtn.transform.Find("Icon").GetComponent<Image>();
 
         var soundBtn = MakeIconSquareBtn("MenuSoundBtn", menu.transform, sp.btnSquareSlate, sp.iconSoundOn, new Vector2(-156f, -56f), 78f);
         var soundIcon = soundBtn.transform.Find("Icon").GetComponent<Image>();
@@ -546,7 +559,7 @@ public static class SiegeFrontBlueprintOverhaul {
 
         // --- CENTER VISUAL WAVE CARD ---
         var card = MakeImage("WaveSelectorCard", menu.transform, sp.panelParchment, Color.white, false, true);
-        SetAnchorPos(card.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(0f, 8f), new Vector2(720f, 358f));
+        SetAnchorPos(card.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(0f, 8f), new Vector2(720f, 366f));
 
         // Floating Chapter Ribbon overlapping the top border of the Wave Card!
         var chapterRibbon = MakeImage("ChapterRibbon", card.transform, sp.headerGold, Color.white, false, true);
@@ -554,34 +567,57 @@ public static class SiegeFrontBlueprintOverhaul {
         var chapterTmp = MakeTMP("ChapterLabel", chapterRibbon.transform, "CHAPTER I • SLIME MIRE", 24f, lilita, headingMat, HeaderGold, TextAlignmentOptions.Center);
         Stretch(chapterTmp.rectTransform, 32f, 0f, 32f, 2f);
 
-        // Boss badge chip when Wave % 10 == 0
-        var bossBadge = MakeImage("BossWaveBadge", card.transform, sp.headerCrimson, Color.white, false, true);
-        SetAnchorPos(bossBadge.rectTransform, 1f, 1f, 1f, 1f, new Vector2(-78f, -44f), new Vector2(126f, 40f));
-        var bossBadgeTxt = MakeTMP("BossBadgeTxt", bossBadge.transform, "BOSS", 20f, lilita, headingMat, HeaderGold, TextAlignmentOptions.Center);
-        Stretch(bossBadgeTxt.rectTransform, 8f, 0f, 8f, 0f);
-        bossBadge.gameObject.SetActive(false);
-
         // 10-node Chapter Trail showing progress to Chapter Boss!
         var nodeImages = new Image[10];
         var nodeLabels = new TextMeshProUGUI[10];
         var trailBg = MakeImage("NodeTrailLine", card.transform, AssetDatabase.LoadAssetAtPath<Sprite>(UI + "ui_bar_frame.png"),
             new Color(0.45f, 0.34f, 0.24f, 0.45f), false, true);
-        SetAnchorPos(trailBg.rectTransform, 0.5f, 1f, 0.5f, 1f, new Vector2(0f, -58f), new Vector2(540f, 10f));
+        SetAnchorPos(trailBg.rectTransform, 0.5f, 1f, 0.5f, 1f, new Vector2(0f, -56f), new Vector2(540f, 10f));
         for (int i = 0; i < 10; i++) {
             float x = -270f + i * 60f;
             var nd = MakeImage($"WaveNode_{i}", card.transform, sp.pillParchment, new Color32(0xC9, 0xB4, 0x90, 0xFF), false, true);
-            SetAnchorPos(nd.rectTransform, 0.5f, 1f, 0.5f, 1f, new Vector2(x, -58f), i == 9 ? new Vector2(44f, 44f) : new Vector2(36f, 36f));
+            SetAnchorPos(nd.rectTransform, 0.5f, 1f, 0.5f, 1f, new Vector2(x, -56f), i == 9 ? new Vector2(44f, 44f) : new Vector2(36f, 36f));
             var nLbl = MakeTMP("Num", nd.transform, (i + 1).ToString(), i == 9 ? 17f : 16f, lilita, headingMat, CreamWhite, TextAlignmentOptions.Center);
             Stretch(nLbl.rectTransform, 0f, 0f, 0f, 0f);
             nodeImages[i] = nd;
             nodeLabels[i] = nLbl;
         }
 
-        // Big Wave Number + < / > Arrow Buttons (>= 76x76 touch target!)
-        var prevBtn = Make3DButton("PrevWaveBtn", card.transform, sp.btnCobalt, "<", 44f, lilita, headingMat, CreamWhite, new Vector2(-286f, 40f), new Vector2(84f, 84f));
-        var nextBtn = Make3DButton("NextWaveBtn", card.transform, sp.btnCobalt, ">", 44f, lilita, headingMat, CreamWhite, new Vector2(286f, 40f), new Vector2(84f, 84f));
-        var waveTmp = MakeTMP("SelectedWaveText", card.transform, "WAVE 1", 48f, lilita, parchmentMat, InkEspresso, TextAlignmentOptions.Center);
-        SetAnchorPos(waveTmp.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(0f, 62f), new Vector2(420f, 60f));
+        // Big Wave Number + Boss Badge side-by-side in centered HorizontalLayoutGroup (zero overlap ever!)
+        var prevBtn = Make3DButton("PrevWaveBtn", card.transform, sp.btnCobalt, "<", 44f, lilita, headingMat, CreamWhite, new Vector2(-286f, 44f), new Vector2(84f, 84f));
+        var nextBtn = Make3DButton("NextWaveBtn", card.transform, sp.btnCobalt, ">", 44f, lilita, headingMat, CreamWhite, new Vector2(286f, 44f), new Vector2(84f, 84f));
+
+        var titleRowGo = new GameObject("WaveTitleRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+        titleRowGo.layer = 5;
+        titleRowGo.transform.SetParent(card.transform, false);
+        SetAnchorPos(titleRowGo.GetComponent<RectTransform>(), 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(0f, 64f), new Vector2(460f, 60f));
+        var titleHlg = titleRowGo.GetComponent<HorizontalLayoutGroup>();
+        titleHlg.spacing = 14f;
+        titleHlg.childAlignment = TextAnchor.MiddleCenter;
+        titleHlg.childControlWidth = false;
+        titleHlg.childControlHeight = false;
+        titleHlg.childForceExpandWidth = false;
+        titleHlg.childForceExpandHeight = false;
+
+        var waveTmp = MakeTMP("SelectedWaveText", titleRowGo.transform, "WAVE 1", 48f, lilita, parchmentMat, InkEspresso, TextAlignmentOptions.Center);
+        waveTmp.textWrappingMode = TextWrappingModes.NoWrap;
+        waveTmp.rectTransform.sizeDelta = new Vector2(190f, 58f);
+        var waveCsf = waveTmp.gameObject.AddComponent<ContentSizeFitter>();
+        waveCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        waveCsf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+        // Boss badge chip sits cleanly inline next to "WAVE 10" when Wave % 10 == 0
+        var bossBadge = MakeImage("BossWaveBadge", titleRowGo.transform, sp.headerCrimson, Color.white, false, true);
+        bossBadge.rectTransform.sizeDelta = new Vector2(126f, 44f);
+        var bossLe = bossBadge.gameObject.AddComponent<LayoutElement>();
+        bossLe.preferredWidth = 126f;
+        bossLe.preferredHeight = 44f;
+        var bossSkull = MakeImage("BossIcon", bossBadge.transform, sp.iconSkull, Color.white, false, false);
+        SetAnchorPos(bossSkull.rectTransform, 0f, 0.5f, 0.5f, 0.5f, new Vector2(28f, 1f), new Vector2(28f, 28f));
+        bossSkull.preserveAspect = true;
+        var bossBadgeTxt = MakeTMP("BossBadgeTxt", bossBadge.transform, "BOSS", 22f, lilita, headingMat, HeaderGold, TextAlignmentOptions.Center);
+        SetAnchorPos(bossBadgeTxt.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(15f, 1f), new Vector2(74f, 34f));
+        bossBadge.gameObject.SetActive(false);
 
         // 3 Larger Arced Stars
         var waveStars = new Image[3];
@@ -635,10 +671,23 @@ public static class SiegeFrontBlueprintOverhaul {
             ctrTroops[i] = ct;
         }
 
+        // Shown when Counter options are still locked (until the player loses this wave once or clears it)
+        var ctrLocked = MakeImage("CounterLockedBadge", scoutWell.transform, sp.pillParchment, new Color(0.84f, 0.78f, 0.67f, 1f), false, true);
+        SetAnchorPos(ctrLocked.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(198f, 12f), new Vector2(138f, 38f));
+        var ctrLockIcon = MakeImage("LockIcon", ctrLocked.transform, sp.iconLock, new Color(0.45f, 0.36f, 0.28f, 0.9f), false, false);
+        SetAnchorPos(ctrLockIcon.rectTransform, 0f, 0.5f, 0.5f, 0.5f, new Vector2(24f, 0f), new Vector2(24f, 24f));
+        ctrLockIcon.preserveAspect = true;
+        var ctrLockTxt = MakeTMP("LockedTxt", ctrLocked.transform, "???", 20f, lilita, parchmentMat, InkMuted, TextAlignmentOptions.Center);
+        SetAnchorPos(ctrLockTxt.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(12f, 0f), new Vector2(82f, 28f));
+        ctrLocked.gameObject.SetActive(false);
+
         // Compact readable ScoutReport caption along bottom of well (keeps test contract + adds clarity!)
-        var scoutReportTmp = MakeTMP("ScoutReport", scoutWell.transform, "SCOUTS: 5 foes | COUNTER: SLASH", 16f, nunitoExtra, parchmentMat, InkMuted, TextAlignmentOptions.Center);
-        SetAnchorPos(scoutReportTmp.rectTransform, 0.5f, 0f, 0.5f, 0f, new Vector2(0f, 16f), new Vector2(612f, 26f));
+        var scoutReportTmp = MakeTMP("ScoutReport", scoutWell.transform, "SCOUTS: 5 foes  •  COUNTER: SLASH", 14.5f, nunitoExtra, parchmentMat, InkMuted, TextAlignmentOptions.Center);
+        SetAnchorPos(scoutReportTmp.rectTransform, 0.5f, 0f, 0.5f, 0f, new Vector2(0f, 16f), new Vector2(616f, 26f));
         scoutReportTmp.richText = true;
+        scoutReportTmp.enableAutoSizing = true;
+        scoutReportTmp.fontSizeMin = 10.5f;
+        scoutReportTmp.fontSizeMax = 14.5f;
         scoutReportTmp.overflowMode = TextOverflowModes.Ellipsis;
         scoutReportTmp.textWrappingMode = TextWrappingModes.NoWrap;
 
@@ -684,10 +733,6 @@ public static class SiegeFrontBlueprintOverhaul {
         var noticeTmp = MakeTMP("StatusNotice", menu.transform, "", 20f, nunitoExtra, labelMat, HeaderGold, TextAlignmentOptions.Center);
         SetAnchorPos(noticeTmp.rectTransform, 0.5f, 0f, 0.5f, 0f, new Vector2(0f, 92f), new Vector2(640f, 30f));
 
-        // Subtle low-opacity BEER STUDIOS watermark in bottom-left (above banner dock)
-        var wmTmp = MakeTMP("StudioWatermark", menu.transform, "BEER STUDIOS", 18f, lilita, labelMat, new Color(1f, 0.96f, 0.88f, 0.45f), TextAlignmentOptions.Left);
-        SetAnchorPos(wmTmp.rectTransform, 0f, 0f, 0f, 0f, new Vector2(126f, 84f), new Vector2(200f, 28f));
-
         // --- Transparent Remove Ads Info Popup ---
         Transform existingRm = menu.transform.parent.Find("RemoveAdsPopup");
         if (existingRm != null) Object.DestroyImmediate(existingRm.gameObject);
@@ -728,6 +773,7 @@ public static class SiegeFrontBlueprintOverhaul {
         SetObjectArray(so, "foeCountTexts", foeCounts);
         so.FindProperty("counterDamageIcon").objectReferenceValue = ctrDmgIcon;
         SetObjectArray(so, "counterTroopImages", ctrTroops);
+        so.FindProperty("counterLockedBadge").objectReferenceValue = ctrLocked.gameObject;
         so.FindProperty("slashIconSprite").objectReferenceValue = sp.iconSlash;
         so.FindProperty("pierceIconSprite").objectReferenceValue = sp.iconPierce;
         so.FindProperty("bluntIconSprite").objectReferenceValue = sp.iconBlunt;
@@ -737,7 +783,13 @@ public static class SiegeFrontBlueprintOverhaul {
         so.FindProperty("bossBattleSprite").objectReferenceValue = sp.btnCrimson;
         so.FindProperty("battleButtonText").objectReferenceValue = battleTxt;
         so.FindProperty("prevWaveButton").objectReferenceValue = prevBtn;
+        so.FindProperty("prevWaveButtonBg").objectReferenceValue = prevBtn.GetComponent<Image>();
+        so.FindProperty("prevWaveButtonLabel").objectReferenceValue = prevBtn.GetComponentInChildren<TextMeshProUGUI>();
         so.FindProperty("nextWaveButton").objectReferenceValue = nextBtn;
+        so.FindProperty("nextWaveButtonBg").objectReferenceValue = nextBtn.GetComponent<Image>();
+        so.FindProperty("nextWaveButtonLabel").objectReferenceValue = nextBtn.GetComponentInChildren<TextMeshProUGUI>();
+        so.FindProperty("arrowEnabledSprite").objectReferenceValue = sp.btnCobalt;
+        so.FindProperty("arrowDisabledSprite").objectReferenceValue = sp.btnSlate;
         so.FindProperty("shopButton").objectReferenceValue = shopBtn;
         so.FindProperty("armoryUpgradeBadge").objectReferenceValue = shopBadge.gameObject;
         so.FindProperty("soundButton").objectReferenceValue = soundBtn;
@@ -745,7 +797,7 @@ public static class SiegeFrontBlueprintOverhaul {
         so.FindProperty("soundOnSprite").objectReferenceValue = sp.iconSoundOn;
         so.FindProperty("soundOffSprite").objectReferenceValue = sp.iconSoundOff;
         so.FindProperty("removeAdsButton").objectReferenceValue = noAdsBtn;
-        so.FindProperty("removeAdsButtonText").objectReferenceValue = noAdsLbl;
+        so.FindProperty("removeAdsButtonIcon").objectReferenceValue = noAdsIcon;
         so.FindProperty("howToPlayButton").objectReferenceValue = helpBtn;
         so.FindProperty("removeAdsPopup").objectReferenceValue = rmPopup.gameObject;
         so.FindProperty("removeAdsPopupPriceText").objectReferenceValue = rmConfirm.GetComponentInChildren<TextMeshProUGUI>();
@@ -1395,15 +1447,16 @@ public static class SiegeFrontBlueprintOverhaul {
             SetAnchorPos(dStatsCompat.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(0f, -84f), new Vector2(10f, 10f));
 
             var retryBtn = Make3DButton("RetryBtn", dp.transform, sp.btnEmerald, "RETRY WAVE", 32f, lilita, headingMat, CreamWhite, new Vector2(0f, -142f), new Vector2(460f, 80f));
-            var dShop = Make3DButton("DefeatShopBtn", dp.transform, sp.btnCobalt, "ARMORY", 26f, lilita, headingMat, CreamWhite, new Vector2(-128f, -238f), new Vector2(236f, 68f));
-            var dGlow = MakeImage("ArmoryGlow", dShop.transform, sp.cardGlow, new Color(1f, 0.85f, 0.30f, 0.85f), false, true);
-            Stretch(dGlow.rectTransform, -10f, -10f, -10f, -10f);
-            dGlow.transform.SetAsFirstSibling();
+            // Outer pulsing gold halo MUST be a sibling behind DefeatShopBtn (never a child, or uGUI paints it over the blue button!)
+            var dGlow = MakeImage("ArmoryGlow", dp.transform, sp.cardGlow, new Color(1f, 0.85f, 0.30f, 0.90f), false, true);
+            SetAnchorPos(dGlow.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(-128f, -238f), new Vector2(262f, 94f));
             var dgp = dGlow.gameObject.AddComponent<UIBreathingPulse>();
             var dgpSo = new SerializedObject(dgp);
-            dgpSo.FindProperty("amplitude").floatValue = 0.05f;
+            dgpSo.FindProperty("amplitude").floatValue = 0.055f;
             dgpSo.FindProperty("frequency").floatValue = 4.0f;
             dgpSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var dShop = Make3DButton("DefeatShopBtn", dp.transform, sp.btnCobalt, "ARMORY", 26f, lilita, headingMat, CreamWhite, new Vector2(-128f, -238f), new Vector2(236f, 68f));
 
             var dMenu = Make3DButton("DefeatMenuBtn", dp.transform, sp.btnSlate, "MENU", 26f, lilita, headingMat, CreamWhite, new Vector2(128f, -238f), new Vector2(236f, 68f));
 
@@ -1652,11 +1705,85 @@ public static class SiegeFrontBlueprintOverhaul {
                 t.font = nunitoExtra; t.fontSharedMaterial = parchmentMat; t.color = InkEspresso;
             }
         }
-        var bannerTxt = FindGO(scene, "AdBannerBar")?.GetComponentInChildren<TextMeshProUGUI>(true);
-        if (bannerTxt != null) {
-            bannerTxt.text = "SPONSORED";
-            bannerTxt.font = nunitoExtra;
-            bannerTxt.color = new Color(0.95f, 0.92f, 0.85f, 0.72f);
+        // Keep AdBannerBar GameObject inside SafeAreaFitter for layout/tests, but disable visible box & "SPONSORED" text
+        // so AdMob's native Android banner renders cleanly without overlapping a framed box.
+        var bannerGo = FindGO(scene, "AdBannerBar");
+        if (bannerGo != null) {
+            var bImg = bannerGo.GetComponent<Image>();
+            if (bImg != null) { bImg.enabled = false; bImg.raycastTarget = false; }
+            var bannerTxt = bannerGo.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (bannerTxt != null) { bannerTxt.gameObject.SetActive(false); }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // 9b. BeerStudios Full-Screen Animated Splash Intro Overlay
+    // -----------------------------------------------------------------------
+    private static void RebuildSplashIntroOverlay(Scene scene) {
+        var staticCanvas = FindGO(scene, "Static_Canvas");
+        if (staticCanvas == null) return;
+
+        Transform existing = staticCanvas.transform.Find("SplashIntroOverlay");
+        if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+        // Video-only MP4 + separate MP3 avoids Android AAC negative priming sample stalls (-21333 us).
+        const string clipPath = "Assets/BeerStudios-BrandKit/BeerStudios-BrandKit/06_Animation/mp4/beer-studios_splash_1080p60.mp4";
+        const string audioPath = "Assets/BeerStudios-BrandKit/BeerStudios-BrandKit/06_Animation/beer-studios_splash-sound.mp3";
+        var clip = AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>(clipPath);
+        var audioClip = AssetDatabase.LoadAssetAtPath<AudioClip>(audioPath);
+
+        var overlay = new GameObject("SplashIntroOverlay", typeof(RectTransform), typeof(Image), typeof(CanvasGroup),
+            typeof(UnityEngine.Video.VideoPlayer), typeof(AudioSource), typeof(SplashIntroController));
+        overlay.layer = 5;
+        overlay.transform.SetParent(staticCanvas.transform, false);
+        Stretch(overlay.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+        overlay.transform.SetAsLastSibling();
+
+        var bg = overlay.GetComponent<Image>();
+        // Match the exact charcoal background (#171513) of the BeerStudios splash MP4 so 20:9 sidebars are invisible.
+        bg.color = new Color32(0x17, 0x15, 0x13, 0xFF);
+        bg.raycastTarget = true;
+
+        var surfaceGo = new GameObject("SplashVideoSurface", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
+        surfaceGo.layer = 5;
+        surfaceGo.transform.SetParent(overlay.transform, false);
+        Stretch(surfaceGo.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+        var raw = surfaceGo.GetComponent<RawImage>();
+        raw.color = Color.white;
+        raw.raycastTarget = false;
+        raw.enabled = false;
+        var fitter = surfaceGo.GetComponent<AspectRatioFitter>();
+        fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        fitter.aspectRatio = 16f / 9f;
+
+        var vp = overlay.GetComponent<UnityEngine.Video.VideoPlayer>();
+        vp.playOnAwake = false;
+        vp.clip = clip;
+
+        var audio = overlay.GetComponent<AudioSource>();
+        audio.playOnAwake = false;
+        audio.loop = false;
+
+        var ctrl = overlay.GetComponent<SplashIntroController>();
+        var so = new SerializedObject(ctrl);
+        so.FindProperty("overlayRoot").objectReferenceValue = overlay;
+        so.FindProperty("canvasGroup").objectReferenceValue = overlay.GetComponent<CanvasGroup>();
+        so.FindProperty("videoSurface").objectReferenceValue = raw;
+        so.FindProperty("videoAspectFitter").objectReferenceValue = fitter;
+        so.FindProperty("videoPlayer").objectReferenceValue = vp;
+        so.FindProperty("audioSource").objectReferenceValue = audio;
+        so.FindProperty("splashClip").objectReferenceValue = clip;
+        so.FindProperty("splashAudioClip").objectReferenceValue = audioClip;
+        so.FindProperty("monetizationManager").objectReferenceValue = FindFirst<MonetizationManager>(scene);
+        so.FindProperty("gameManager").objectReferenceValue = FindFirst<GameManager>(scene);
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        // Wire QuitUI.splashIntro reference so Back skips the splash intro cleanly
+        var quitUI = FindFirst<QuitUI>(scene);
+        if (quitUI != null) {
+            var qSo = new SerializedObject(quitUI);
+            qSo.FindProperty("splashIntro").objectReferenceValue = ctrl;
+            qSo.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 

@@ -15,6 +15,7 @@ namespace SiegeFront.Tests.PlayMode {
         [SetUp]
         public void SetUp() {
             Time.timeScale = 1f;
+            SplashIntroController.SuppressForTests = true;
             tempSavePath = Path.Combine(Application.temporaryCachePath, $"siegefront_playmode_{Guid.NewGuid():N}.json");
             SaveManager.SetCustomPathForTesting(tempSavePath);
         }
@@ -22,6 +23,7 @@ namespace SiegeFront.Tests.PlayMode {
         [TearDown]
         public void TearDown() {
             Time.timeScale = 1f;
+            SplashIntroController.SuppressForTests = false;
             SaveManager.FlushPendingSaves();
             SaveManager.SetCustomPathForTesting(null);
             if (!string.IsNullOrEmpty(tempSavePath) && File.Exists(tempSavePath)) {

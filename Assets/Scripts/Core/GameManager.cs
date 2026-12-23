@@ -68,7 +68,9 @@ public class GameManager : MonoBehaviour {
         deploymentManager?.ClearActiveTroops();
         waveManager?.AbortWave();
         currentState = GameState.MainMenu;
-        monetizationManager?.ShowBanner();
+        if (!SplashIntroController.IsAnySplashPlaying) {
+            monetizationManager?.ShowBanner();
+        }
         EventBus.Publish(new GameStateChangedEvent { state = currentState });
     }
 

@@ -15,6 +15,7 @@ namespace SiegeFront.Tests.PlayMode {
         [SetUp]
         public void SetUp() {
             Time.timeScale = 1f;
+            SplashIntroController.SuppressForTests = true;
             tempSavePath = Path.Combine(Application.temporaryCachePath, $"siegefront_progression_{Guid.NewGuid():N}.json");
             SaveManager.SetCustomPathForTesting(tempSavePath);
         }
@@ -22,6 +23,7 @@ namespace SiegeFront.Tests.PlayMode {
         [TearDown]
         public void TearDown() {
             Time.timeScale = 1f;
+            SplashIntroController.SuppressForTests = false;
             SaveManager.FlushPendingSaves();
             SaveManager.SetCustomPathForTesting(null);
             if (!string.IsNullOrEmpty(tempSavePath) && File.Exists(tempSavePath)) File.Delete(tempSavePath);
@@ -62,6 +64,28 @@ namespace SiegeFront.Tests.PlayMode {
             var totalStars = FindInScene("TotalStars")?.GetComponent<TMPro.TextMeshProUGUI>();
             Assert.IsNotNull(totalStars);
             StringAssert.Contains("/ 120", totalStars.text);
+
+            // Brand-new save: counter icons must stay hidden until wave is lost once or cleared!
+            Assert.IsFalse(FindInScene("CounterDmgIcon").activeInHierarchy, "Counter icon must be hidden before losing or clearing Wave 1");
+            Assert.IsTrue(FindInScene("CounterLockedBadge").activeInHierarchy, "Locked counter badge must be shown before losing or clearing Wave 1");
+            StringAssert.Contains("???", scout.text);
+
+            // Lose Wave 1 once -> counter unlocks permanently for Wave 1 (but Wave 2 remains locked)
+            var profile = UnityEngine.Object.FindAnyObjectByType<PlayerProfileManager>();
+            profile.RecordWaveDefeat(1);
+            yield return null;
+            Assert.IsTrue(profile.IsCounterUnlockedForWave(1), "Losing Wave 1 once must unlock its counter hint");
+            Assert.IsFalse(profile.IsCounterUnlockedForWave(2), "Wave 2 counter must remain locked");
+            Assert.IsTrue(FindInScene("CounterDmgIcon").activeInHierarchy, "Counter icon must reveal after losing Wave 1 once");
+            Assert.IsFalse(FindInScene("CounterLockedBadge").activeInHierarchy, "Locked badge must hide after losing Wave 1 once");
+            Assert.IsFalse(scout.text.Contains("???"), "Scout report must reveal counter text after losing Wave 1 once");
+
+            // Next wave arrow on MainMenu WaveSelectorCard must be greyed out / disabled on Wave 1 before clearing Wave 1
+            var nextBtn = FindInScene("WaveSelectorCard").transform.Find("NextWaveBtn").GetComponent<Button>();
+            Assert.IsFalse(nextBtn.interactable, "NextWaveBtn must be disabled when next wave is locked");
+            profile.RecordWaveVictory(1, false, 3);
+            yield return null;
+            Assert.IsTrue(nextBtn.interactable, "NextWaveBtn must enable after clearing Wave 1");
         }
 
         [UnityTest]

@@ -16,6 +16,7 @@ public class QuitUI : MonoBehaviour {
     [SerializeField] private MonetizationManager monetizationManager;
     [SerializeField] private HowToPlayUI howToPlayUI;
     [SerializeField] private MainMenuUI mainMenuUI;
+    [SerializeField] private SplashIntroController splashIntro;
 
     [Header("Controls")]
     [SerializeField] private Button confirmQuitButton;
@@ -54,6 +55,11 @@ public class QuitUI : MonoBehaviour {
     }
 
     public void HandleBackNavigation() {
+        if (splashIntro != null && splashIntro.IsPlaying) {
+            splashIntro.Skip();
+            return;
+        }
+
         if (monetizationManager != null && monetizationManager.IsAdOverlayActive) {
             return;
         }

@@ -43,6 +43,7 @@ public class MainMenuUI : MonoBehaviour {
     [SerializeField] private TextMeshProUGUI[] foeCountTexts = new TextMeshProUGUI[0];
     [SerializeField] private Image counterDamageIcon;
     [SerializeField] private Image[] counterTroopImages = new Image[0];
+    [SerializeField] private GameObject counterLockedBadge;
     [SerializeField] private Sprite slashIconSprite;
     [SerializeField] private Sprite pierceIconSprite;
     [SerializeField] private Sprite bluntIconSprite;
@@ -54,7 +55,13 @@ public class MainMenuUI : MonoBehaviour {
     [SerializeField] private Sprite bossBattleSprite;
     [SerializeField] private TextMeshProUGUI battleButtonText;
     [SerializeField] private Button prevWaveButton;
+    [SerializeField] private Image prevWaveButtonBg;
+    [SerializeField] private TextMeshProUGUI prevWaveButtonLabel;
     [SerializeField] private Button nextWaveButton;
+    [SerializeField] private Image nextWaveButtonBg;
+    [SerializeField] private TextMeshProUGUI nextWaveButtonLabel;
+    [SerializeField] private Sprite arrowEnabledSprite;
+    [SerializeField] private Sprite arrowDisabledSprite;
     [SerializeField] private Button shopButton;
     [SerializeField] private GameObject armoryUpgradeBadge;
     [SerializeField] private Button soundButton;
@@ -62,7 +69,7 @@ public class MainMenuUI : MonoBehaviour {
     [SerializeField] private Sprite soundOnSprite;
     [SerializeField] private Sprite soundOffSprite;
     [SerializeField] private Button removeAdsButton;
-    [SerializeField] private TextMeshProUGUI removeAdsButtonText;
+    [SerializeField] private Image removeAdsButtonIcon;
     [SerializeField] private Button howToPlayButton;
 
     [Header("Remove Ads Info Popup")]
@@ -245,8 +252,8 @@ public class MainMenuUI : MonoBehaviour {
             if (campaignProgressFill != null) {
                 campaignProgressFill.fillAmount = Mathf.Clamp01((float)profileManager.WavesCleared / PlayerProfileManager.TotalCampaignWaves);
             }
-            if (prevWaveButton != null) prevWaveButton.interactable = selectedWave > 1;
-            if (nextWaveButton != null) nextWaveButton.interactable = selectedWave < maxReachable;
+            ApplyWaveArrowVisual(prevWaveButton, prevWaveButtonBg, prevWaveButtonLabel, selectedWave > 1);
+            ApplyWaveArrowVisual(nextWaveButton, nextWaveButtonBg, nextWaveButtonLabel, selectedWave < maxReachable);
             if (armoryUpgradeBadge != null) {
                 armoryUpgradeBadge.SetActive(UpgradeShopUI.HasAnyAffordableAction(profileManager));
             }
@@ -262,7 +269,7 @@ public class MainMenuUI : MonoBehaviour {
         };
 
         if (bossWaveBadgeObject != null) bossWaveBadgeObject.SetActive(isBossWave);
-        if (selectedWaveText != null) selectedWaveText.text = isBossWave ? $"WAVE {selectedWave} • BOSS" : $"WAVE {selectedWave}";
+        if (selectedWaveText != null) selectedWaveText.text = $"WAVE {selectedWave}";
         if (chapterLabelText != null) chapterLabelText.text = chapterName;
         if (battleButtonBg != null && normalBattleSprite != null && bossBattleSprite != null) {
             battleButtonBg.sprite = isBossWave ? bossBattleSprite : normalBattleSprite;
@@ -281,9 +288,26 @@ public class MainMenuUI : MonoBehaviour {
         if (removeAdsButton != null && monetizationManager != null) {
             bool purchased = monetizationManager.IsRemoveAdsPurchased;
             removeAdsButton.interactable = !purchased;
-            if (removeAdsButtonText != null) {
-                removeAdsButtonText.text = purchased ? "AD-FREE" : monetizationManager.RemoveAdsPriceLabel;
+            if (removeAdsButtonIcon != null) {
+                removeAdsButtonIcon.color = purchased ? new Color(1f, 1f, 1f, 0.42f) : Color.white;
             }
+            Image rmBg = removeAdsButton.GetComponent<Image>();
+            if (rmBg != null) {
+                rmBg.color = purchased ? new Color(0.75f, 0.75f, 0.75f, 0.55f) : Color.white;
+            }
+        }
+    }
+
+    private void ApplyWaveArrowVisual(Button btn, Image bg, TextMeshProUGUI label, bool enabled) {
+        if (btn != null) btn.interactable = enabled;
+        if (bg != null) {
+            if (arrowEnabledSprite != null && arrowDisabledSprite != null) {
+                bg.sprite = enabled ? arrowEnabledSprite : arrowDisabledSprite;
+            }
+            bg.color = enabled ? Color.white : new Color(0.68f, 0.68f, 0.72f, 0.72f);
+        }
+        if (label != null) {
+            label.color = enabled ? new Color32(0xFF, 0xFB, 0xF2, 0xFF) : new Color(0.82f, 0.82f, 0.86f, 0.50f);
         }
     }
 
@@ -325,15 +349,16 @@ public class MainMenuUI : MonoBehaviour {
             totalStarsText.text = $"{profileManager.TotalStars} / {profileManager.MaxPossibleStars}";
         }
 
+        bool showCounter = profileManager == null || profileManager.IsCounterUnlockedForWave(selectedWave);
         WaveData data = waveManager != null ? waveManager.GetWaveData(selectedWave) : null;
         if (scoutReportText != null) {
-            scoutReportText.text = data != null ? CampaignBalance.BuildScoutReport(data, isBossWave) : string.Empty;
+            scoutReportText.text = data != null ? CampaignBalance.BuildScoutReport(data, isBossWave, showCounter) : string.Empty;
         }
 
-        RefreshVisualScoutRows(data);
+        RefreshVisualScoutRows(data, showCounter);
     }
 
-    private void RefreshVisualScoutRows(WaveData data) {
+    private void RefreshVisualScoutRows(WaveData data, bool showCounter) {
         // 1. Enemy thumbnail counts (top 3 distinct enemies in this wave)
         var counts = new Dictionary<TroopData, int>();
         var order = new List<TroopData>();
@@ -363,10 +388,22 @@ public class MainMenuUI : MonoBehaviour {
             }
         }
 
-        // 2. Counter damage icon + matching player troop thumbnails
-        if (data == null) return;
+        // 2. Counter damage icon + matching player troop thumbnails (unlocked only after losing once or clearing the wave)
+        if (counterLockedBadge != null) counterLockedBadge.SetActive(!showCounter);
+
+        if (!showCounter || data == null) {
+            if (counterDamageIcon != null) counterDamageIcon.gameObject.SetActive(false);
+            if (counterTroopImages != null) {
+                for (int i = 0; i < counterTroopImages.Length; i++) {
+                    if (counterTroopImages[i] != null) counterTroopImages[i].gameObject.SetActive(false);
+                }
+            }
+            return;
+        }
+
         CampaignBalance.ScoutSummary s = CampaignBalance.Scout(data);
         if (counterDamageIcon != null) {
+            counterDamageIcon.gameObject.SetActive(true);
             counterDamageIcon.sprite = s.recommendedDamage switch {
                 DamageType.Blunt => bluntIconSprite,
                 DamageType.Slashing => slashIconSprite,

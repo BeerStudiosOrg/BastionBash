@@ -60,7 +60,8 @@ public static class SiegeFrontVisualQA {
                 string[] all = {
                     "MainMenuPanel", "UpgradeShopPanel", "BattleHUD", "DeploymentMenu", "EnergyPanel",
                     "VictoryPanel", "DefeatPanel", "PausePanel", "HowToPlayPanel", "QuitConfirmOverlay",
-                    "QuitPanel", "RemoveAdsPopup", "AdBannerBar", "BossHpBanner", "EnemyHpPanel", "ModalScrim"
+                    "QuitPanel", "RemoveAdsPopup", "AdBannerBar", "BossHpBanner", "EnemyHpPanel", "ModalScrim",
+                    "SplashIntroOverlay"
                 };
                 foreach (string n in all) {
                     var go = FindGO(scene, n);
@@ -73,10 +74,72 @@ public static class SiegeFrontVisualQA {
                 }
             }
 
-            // 1. Main Menu 1920x1080 & 2400x1080
+            // 1. Main Menu 1920x1080 & 2400x1080 (normal + Wave 10 Boss + locked counter + greyed > arrow)
             ShowOnly("MainMenuPanel", "AdBannerBar");
+            var nextBtn = FindGO(scene, "NextWaveBtn")?.GetComponent<Button>();
+            var nextBg = nextBtn != null ? nextBtn.GetComponent<Image>() : null;
+            var slateSp = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Assets/Sprites/UI/ui_btn_slate.png");
+            if (nextBg != null && slateSp != null) { nextBg.sprite = slateSp; nextBg.color = new Color(0.68f, 0.68f, 0.72f, 0.72f); }
+            var nextLbl = nextBtn != null ? nextBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>() : null;
+            if (nextLbl != null) nextLbl.color = new Color(0.82f, 0.82f, 0.86f, 0.50f);
+            var cDmg = FindGO(scene, "CounterDmgIcon");
+            var ct0 = FindGO(scene, "CounterTroop_0");
+            var ct1 = FindGO(scene, "CounterTroop_1");
+            var cLock = FindGO(scene, "CounterLockedBadge");
+            if (cDmg != null) cDmg.SetActive(false);
+            if (ct0 != null) ct0.SetActive(false);
+            if (ct1 != null) ct1.SetActive(false);
+            if (cLock != null) cLock.SetActive(true);
+            var srTxt = FindGO(scene, "ScoutReport")?.GetComponent<TMPro.TextMeshProUGUI>();
+            if (srTxt != null) srTxt.text = "<color=#5E4533>SCOUTS:</color> <color=#332117>5 foes (5 No Armor)</color>  •  <color=#5E4533>COUNTER:</color> <color=#7A6654>??? (Lose or clear once)</color>";
             Snap("01_main_menu_16x9.png", 1920, 1080);
             Snap("01b_main_menu_20x9.png", 2400, 1080);
+
+            // Wave 10 Boss Select preview (inline BOSS badge next to WAVE 10 + crimson button!)
+            var wTxt = FindGO(scene, "SelectedWaveText")?.GetComponent<TMPro.TextMeshProUGUI>();
+            var bossBadge = FindGO(scene, "BossWaveBadge");
+            var bBg = FindGO(scene, "BattleBtn")?.GetComponent<Image>();
+            var bTxt = bBg != null ? bBg.GetComponentInChildren<TMPro.TextMeshProUGUI>() : null;
+            if (wTxt != null) wTxt.text = "WAVE 10";
+            if (bossBadge != null) bossBadge.SetActive(true);
+            if (bBg != null) bBg.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Assets/Sprites/UI/ui_btn_crimson.png");
+            if (bTxt != null) bTxt.text = "BOSS WAVE 10";
+            if (cDmg != null) cDmg.SetActive(true);
+            if (ct0 != null) ct0.SetActive(true);
+            if (ct1 != null) ct1.SetActive(true);
+            if (cLock != null) cLock.SetActive(false);
+            if (srTxt != null) srTxt.text = "<color=#5E4533>SCOUTS:</color> <color=#332117>8 foes (5 No Armor, 3 Light)</color> <color=#A42820>+ BOSS</color>  •  <color=#5E4533>COUNTER:</color> <color=#AE2A22>SLASH</color> <color=#332117>(Sword, Knife)</color>";
+            LayoutRebuilder.ForceRebuildLayoutImmediate(FindGO(scene, "WaveTitleRow")?.GetComponent<RectTransform>());
+            Snap("01c_wave10_boss_unlocked.png", 1920, 1080);
+
+            // 12. Bespoke right-facing Bosses lineup (facing LEFT at -1 scale, vs player Sword facing RIGHT!)
+            ShowOnly("BattleHUD", "BossHpBanner", "EnergyPanel");
+            var tempLineup = new List<GameObject>();
+            var pPref = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player/Man_Sword.prefab");
+            if (pPref != null) {
+                var knight = Object.Instantiate(pPref, new Vector3(-5.0f, -1.1f, 0f), Quaternion.identity);
+                tempLineup.Add(knight);
+            }
+            string[] bossPrefabs = {
+                "Assets/Prefabs/Enemy/Boss/SlimeQueen.prefab",
+                "Assets/Prefabs/Enemy/Boss/GoblinKing.prefab",
+                "Assets/Prefabs/Enemy/Boss/Necromancer.prefab",
+                "Assets/Prefabs/Enemy/Boss/BoneTitan.prefab"
+            };
+            float[] bossXs = { -2.2f, 0.4f, 3.0f, 5.8f };
+            for (int i = 0; i < bossPrefabs.Length; i++) {
+                var bp = AssetDatabase.LoadAssetAtPath<GameObject>(bossPrefabs[i]);
+                if (bp == null) continue;
+                var b = Object.Instantiate(bp, new Vector3(bossXs[i], -1.1f, 0f), Quaternion.identity);
+                var vr = b.transform.Find("VisualRoot");
+                if (vr != null) {
+                    var ls = vr.localScale;
+                    vr.localScale = new Vector3(-Mathf.Abs(ls.x), ls.y, ls.z); // marching LEFT toward Player!
+                }
+                tempLineup.Add(b);
+            }
+            Snap("12_bosses_lineup.png", 1920, 1080);
+            foreach (var g in tempLineup) Object.DestroyImmediate(g);
 
             // 2. Tutorial Slide 1 & Slide 2 over scrim
             ShowOnly("MainMenuPanel", "ModalScrim", "HowToPlayPanel", "AdBannerBar");

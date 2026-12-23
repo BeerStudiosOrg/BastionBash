@@ -81,6 +81,10 @@ public static class CampaignBalance {
     }
 
     public static string BuildScoutReport(WaveData wave, bool isBossWave) {
+        return BuildScoutReport(wave, isBossWave, true);
+    }
+
+    public static string BuildScoutReport(WaveData wave, bool isBossWave, bool showCounter) {
         ScoutSummary s = Scout(wave);
         if (s.totalEnemies == 0) return "Scouts report: no enemy units sighted.";
 
@@ -93,12 +97,17 @@ public static class CampaignBalance {
         sb.Append("<color=#5E4533>SCOUTS:</color> <color=#332117>");
         sb.Append(s.totalEnemies).Append(" foes (").Append(string.Join(", ", parts)).Append(")</color>");
         if (isBossWave) sb.Append(" <color=#A42820>+ BOSS</color>");
-        sb.Append("\n<color=#5E4533>COUNTER:</color> <color=")
-          .Append(DamageTypeHexColorOnLight(s.recommendedDamage)).Append(">")
-          .Append(DamageTypeLabel(s.recommendedDamage).ToUpperInvariant())
-          .Append("</color> <color=#332117>(")
-          .Append(RecommendedTroopsFor(s.recommendedDamage))
-          .Append(")</color>");
+        sb.Append("  •  <color=#5E4533>COUNTER:</color> ");
+        if (showCounter) {
+            sb.Append("<color=")
+              .Append(DamageTypeHexColorOnLight(s.recommendedDamage)).Append(">")
+              .Append(DamageTypeLabel(s.recommendedDamage).ToUpperInvariant())
+              .Append("</color> <color=#332117>(")
+              .Append(RecommendedTroopsFor(s.recommendedDamage))
+              .Append(")</color>");
+        } else {
+            sb.Append("<color=#7A6654>??? (Lose or clear once)</color>");
+        }
         return sb.ToString();
     }
 
