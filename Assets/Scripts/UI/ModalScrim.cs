@@ -21,6 +21,19 @@ public class ModalScrim : MonoBehaviour {
         ApplyAlpha();
     }
 
+    private void Start() {
+        if (watchedPanels.Length > 0 && transform.parent != null) {
+            int minIdx = transform.parent.childCount;
+            for (int i = 0; i < watchedPanels.Length; i++) {
+                var p = watchedPanels[i];
+                if (p != null && p.transform.parent == transform.parent) {
+                    minIdx = Mathf.Min(minIdx, p.transform.GetSiblingIndex());
+                }
+            }
+            transform.SetSiblingIndex(Mathf.Max(0, minIdx));
+        }
+    }
+
     public bool AnyPanelOpen {
         get {
             for (int i = 0; i < watchedPanels.Length; i++) {
