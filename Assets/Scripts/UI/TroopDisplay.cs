@@ -24,22 +24,33 @@ public static class TroopDisplay {
         return sb.ToString();
     }
 
-    /// <summary>Compact colored tag for deploy cards, e.g. "SLASH · LIGHT".</summary>
+    /// <summary>Compact colored tag for deploy cards, e.g. "SLASH · NO ARMOR".</summary>
     public static string FormatTypeTag(TroopData data) {
         if (data == null) return string.Empty;
         string dmgColor = CampaignBalance.DamageTypeHexColorOnLight(data.DamageType);
         string armor = data.ArmorType switch {
-            ArmorType.Light => "LIGHT",
-            ArmorType.Heavy => "HEAVY",
-            _ => "CLOTH"
+            ArmorType.Light => "LIGHT ARMOR",
+            ArmorType.Heavy => "HEAVY ARMOR",
+            _ => "NO ARMOR"
         };
         return $"<color={dmgColor}>{CampaignBalance.DamageTypeLabel(data.DamageType).ToUpperInvariant()}</color><color=#5B4430> · {armor}</color>";
     }
 
     /// <summary>Which armor class this damage type is strongest against (for tooltips/cards).</summary>
     public static string StrongAgainst(DamageType type) => type switch {
-        DamageType.Blunt => "Heavy",
-        DamageType.Slashing => "Unarmored",
-        _ => "Light"
+        DamageType.Blunt => "Heavy Armor",
+        DamageType.Slashing => "No Armor",
+        _ => "Light Armor"
+    };
+
+    public static ArmorType StrongAgainstArmorType(DamageType type) => type switch {
+        DamageType.Blunt => ArmorType.Heavy,
+        DamageType.Slashing => ArmorType.Unarmored,
+        _ => ArmorType.Light
+    };
+
+    public static string StrongBonusPercent(DamageType type) => type switch {
+        DamageType.Piercing => "+25%",
+        _ => "+50%"
     };
 }

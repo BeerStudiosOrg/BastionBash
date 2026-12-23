@@ -182,10 +182,15 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         );
 
         if (animator != null) animator.SetTrigger(AnimAttack);
+        Vector3 hitPt = primaryTarget != null ? (Vector3)primaryTarget.ClosestPoint(transform.position) : transform.position + Vector3.right * (facing * 1.1f);
         EventBus.Publish(new UnitAttackedEvent {
             attackerFaction = Faction.Enemy,
             damageType = DamageType.Blunt,
-            worldPosition = transform.position
+            worldPosition = transform.position + Vector3.up * 0.6f,
+            targetPosition = hitPt + Vector3.up * 0.4f,
+            isRanged = false,
+            isBoss = true,
+            unitName = bossData != null ? bossData.BossName : "Slime Queen"
         });
     }
 
@@ -220,7 +225,14 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
             }
         }
 
-        // Phase 1: Anticipation (Squish Down)
+        // Phase 1: Anticipation (Squish Down) + telegraph landing warning ring on floor
+        EventBus.Publish(new SpecialAbilityTriggeredEvent {
+            abilityKey = "boss_slam_telegraph",
+            worldPosition = transform.position,
+            radius = jumpAoERadius,
+            shakeCamera = false,
+            duration = jumpDuration + 0.22f
+        });
         float time = 0f;
         while (time < 0.2f) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {

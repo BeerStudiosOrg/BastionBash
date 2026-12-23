@@ -471,20 +471,29 @@ namespace SiegeFront.Tests.PlayMode {
             quitUI.SuppressRuntimeQuitForTests = true;
             Assert.IsFalse(quitUI.IsOpen, "Quit confirmation overlay must be closed at boot");
 
-            var menuQuitBtn = FindInScene("MenuQuitBtn")?.GetComponent<Button>();
             var pauseQuitBtn = FindInScene("PauseQuitBtn")?.GetComponent<Button>();
             var cancelQuitBtn = FindInScene("CancelQuitBtn")?.GetComponent<Button>();
             var confirmQuitBtn = FindInScene("ConfirmQuitBtn")?.GetComponent<Button>();
-            Assert.IsNotNull(menuQuitBtn, "MenuQuitBtn missing in GameScene");
+            Assert.IsNull(FindInScene("MenuQuitBtn"), "Blueprint removes desktop QUIT button from Main Menu (Android Back handles exit)");
             Assert.IsNotNull(pauseQuitBtn, "PauseQuitBtn missing in GameScene");
             Assert.IsNotNull(cancelQuitBtn, "CancelQuitBtn missing in GameScene");
             Assert.IsNotNull(confirmQuitBtn, "ConfirmQuitBtn missing in GameScene");
 
-            // 1. Open and cancel Quit from Main Menu
-            menuQuitBtn.onClick.Invoke();
+            // 1. First launch opens Field Manual: first Back closes it, second Back opens EXIT GAME? modal
+            var howTo = UnityEngine.Object.FindAnyObjectByType<HowToPlayUI>();
+            if (howTo != null && howTo.IsOpen) {
+                quitUI.HandleBackNavigation();
+                yield return null;
+                Assert.IsFalse(howTo.IsOpen, "First Back press must dismiss auto-opened Field Manual");
+                Assert.IsFalse(quitUI.IsOpen, "Dismissing Field Manual must not open Quit dialog immediately");
+            }
+            quitUI.HandleBackNavigation();
             yield return null;
-            Assert.IsTrue(quitUI.IsOpen, "Clicking MenuQuitBtn should open Quit dialog");
+            Assert.IsTrue(quitUI.IsOpen, "Hardware Back at Main Menu should open Quit dialog");
             Assert.IsTrue(FindInScene("QuitPanel").activeInHierarchy);
+            var quitTitle = FindInScene("QuitTitle")?.GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.IsNotNull(quitTitle);
+            Assert.AreEqual("EXIT GAME?", quitTitle.text, "Main Menu quit copy must say EXIT GAME?");
 
             cancelQuitBtn.onClick.Invoke();
             yield return null;
@@ -519,6 +528,7 @@ namespace SiegeFront.Tests.PlayMode {
             pauseQuitBtn.onClick.Invoke();
             yield return null;
             Assert.IsTrue(quitUI.IsOpen, "Clicking PauseQuitBtn should open Quit dialog above Pause menu");
+            Assert.AreEqual("LEAVE BATTLEFIELD?", quitTitle.text, "Mid-wave quit copy must say LEAVE BATTLEFIELD?");
 
             int expectedGold = profile.Gold + 123;
             profile.AddGold(123); // Queues SaveManager.SaveAsync(...)

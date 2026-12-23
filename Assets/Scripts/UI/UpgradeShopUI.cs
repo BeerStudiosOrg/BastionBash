@@ -5,7 +5,13 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// 2-Column Master-Detail Armory & Upgrades modal.
+/// Left column: scrollable 2-column troop roster grid with portrait, energy cost, level/lock & upgrade badge.
+/// Right column: spacious selected-unit inspector with icon-driven stat deltas, armor matchup, and 3D CTA.
+/// </summary>
 public class UpgradeShopUI : MonoBehaviour {
+    [Header("Container & Roster")]
     [SerializeField] private GameObject shopPanel;
     [SerializeField] private PlayerProfileManager profileManager;
     [SerializeField] private Transform cardsContainer;
@@ -14,16 +20,51 @@ public class UpgradeShopUI : MonoBehaviour {
     [SerializeField] private AnimatedCounterTMP goldCounter;
     [SerializeField] private Button closeButton;
 
+    [Header("Selected Unit Inspector")]
+    [SerializeField] private Image inspectorPortrait;
+    [SerializeField] private TextMeshProUGUI inspectorNameText;
+    [SerializeField] private TextMeshProUGUI inspectorLevelBadgeText;
+    [SerializeField] private TextMeshProUGUI inspectorRangeTagText;
+    [SerializeField] private Image inspectorDamageIcon;
+    [SerializeField] private TextMeshProUGUI inspectorDamageLabel;
+    [SerializeField] private Image inspectorArmorIcon;
+    [SerializeField] private TextMeshProUGUI inspectorArmorLabel;
+    [SerializeField] private Image inspectorStrongVsIcon;
+    [SerializeField] private TextMeshProUGUI inspectorStrongVsText;
+    [SerializeField] private TextMeshProUGUI inspectorHpText;
+    [SerializeField] private TextMeshProUGUI inspectorDmgText;
+    [SerializeField] private TextMeshProUGUI inspectorCostText;
+    [SerializeField] private Image inspectorLevelBarFill;
+    [SerializeField] private TextMeshProUGUI inspectorLevelProgressText;
+    [SerializeField] private TextMeshProUGUI inspectorLockNoteText;
+    [SerializeField] private Button actionButton;
+    [SerializeField] private Image actionButtonImage;
+    [SerializeField] private Image actionCoinIcon;
+    [SerializeField] private TextMeshProUGUI actionButtonText;
+    [SerializeField] private UIButtonJuice actionJuice;
+
+    [Header("Button & Semantic Sprites")]
+    [SerializeField] private Sprite upgradeBtnSprite;
+    [SerializeField] private Sprite unlockBtnSprite;
+    [SerializeField] private Sprite disabledBtnSprite;
+    [SerializeField] private Sprite slashIconSprite;
+    [SerializeField] private Sprite pierceIconSprite;
+    [SerializeField] private Sprite bluntIconSprite;
+    [SerializeField] private Sprite armorNoneSprite;
+    [SerializeField] private Sprite armorLightSprite;
+    [SerializeField] private Sprite armorHeavySprite;
+
     private readonly List<UpgradeShopCardUI> cards = new List<UpgradeShopCardUI>(8);
+    private TroopData selectedTroop;
     private Action onClosedCallback;
 
     public bool IsOpen => shopPanel != null && shopPanel.activeInHierarchy;
+    public string SelectedTroopName => selectedTroop != null ? selectedTroop.TroopName : string.Empty;
 
     private void Awake() {
-        if (goldCounter != null) goldCounter.ConfigureFormat("{0} G");
-        if (closeButton != null) {
-            closeButton.onClick.AddListener(CloseShop);
-        }
+        if (goldCounter != null) goldCounter.ConfigureFormat("{0}");
+        if (closeButton != null) closeButton.onClick.AddListener(CloseShop);
+        if (actionButton != null) actionButton.onClick.AddListener(OnInspectorActionClicked);
         if (shopPanel != null) shopPanel.SetActive(false);
     }
 
@@ -50,14 +91,33 @@ public class UpgradeShopUI : MonoBehaviour {
     }
 
     public void OpenShop(Action onClosed = null) {
+        OpenShop(onClosed, null);
+    }
+
+    public void OpenShop(Action onClosed, string preselectTroopName) {
         onClosedCallback = onClosed;
         BuildCardsIfNeeded();
+
+        if (!string.IsNullOrEmpty(preselectTroopName)) {
+            TroopData match = FindTroopByName(preselectTroopName);
+            if (match != null) selectedTroop = match;
+        }
+        if (selectedTroop == null && cards.Count > 0) {
+            selectedTroop = cards[0].Data;
+        }
+
         if (shopPanel != null) shopPanel.SetActive(true);
         RefreshAll(true);
         var es = UnityEngine.EventSystems.EventSystem.current;
         if (es != null && closeButton != null) {
             es.SetSelectedGameObject(closeButton.gameObject);
         }
+    }
+
+    public void SelectTroop(TroopData data) {
+        if (data == null) return;
+        selectedTroop = data;
+        RefreshSelectionAndInspector();
     }
 
     public void CloseShop() {
@@ -88,7 +148,7 @@ public class UpgradeShopUI : MonoBehaviour {
         foreach (TroopData troop in profileManager.AllAvailableTroops) {
             if (troop == null) continue;
             UpgradeShopCardUI card = Instantiate(cardPrefab, cardsContainer);
-            card.Bind(troop, profileManager, () => RefreshAll(false));
+            card.Bind(troop, profileManager, SelectTroop);
             cards.Add(card);
         }
     }
@@ -100,11 +160,199 @@ public class UpgradeShopUI : MonoBehaviour {
             if (goldCounter != null) {
                 goldCounter.SetValue(profileManager.Gold, instant);
             } else if (goldText != null) {
-                goldText.text = $"{profileManager.Gold} G";
+                goldText.text = profileManager.Gold.ToString();
             }
         }
         for (int i = 0; i < cards.Count; i++) {
             cards[i].Refresh();
         }
+        if (selectedTroop == null && cards.Count > 0) {
+            selectedTroop = cards[0].Data;
+        }
+        RefreshSelectionAndInspector();
+    }
+
+    private void RefreshSelectionAndInspector() {
+        for (int i = 0; i < cards.Count; i++) {
+            cards[i].SetSelected(selectedTroop != null && cards[i].Data == selectedTroop);
+        }
+        if (selectedTroop == null || profileManager == null) return;
+
+        bool unlocked = profileManager.IsTroopUnlocked(selectedTroop.TroopName);
+        int level = profileManager.GetTroopLevel(selectedTroop.TroopName);
+        float mult = TroopBrain.GetUpgradeMultiplier(level);
+        int curHp = Mathf.RoundToInt(selectedTroop.MaxHealth * mult);
+        int curDmg = Mathf.RoundToInt(selectedTroop.AttackDamage * mult);
+
+        bool canPreviewNext = unlocked && level < PlayerProfileManager.MaxUpgradeLevel;
+        float nextMult = TroopBrain.GetUpgradeMultiplier(level + 1);
+        int nextHp = Mathf.RoundToInt(selectedTroop.MaxHealth * nextMult);
+        int nextDmg = Mathf.RoundToInt(selectedTroop.AttackDamage * nextMult);
+
+        if (inspectorPortrait != null && selectedTroop.TroopIcon != null) {
+            inspectorPortrait.sprite = selectedTroop.TroopIcon;
+            inspectorPortrait.preserveAspect = true;
+            inspectorPortrait.color = unlocked ? Color.white : new Color(0.62f, 0.58f, 0.52f, 0.92f);
+        }
+        if (inspectorNameText != null) inspectorNameText.text = TroopDisplay.FormatName(selectedTroop.TroopName).ToUpperInvariant();
+        if (inspectorLevelBadgeText != null) inspectorLevelBadgeText.text = unlocked ? $"LV {level}" : "LOCKED";
+        if (inspectorRangeTagText != null) inspectorRangeTagText.text = selectedTroop.AttackRange >= TroopCombat.RangedAttackThreshold ? "RANGED" : "MELEE";
+
+        if (inspectorDamageIcon != null) inspectorDamageIcon.sprite = GetDamageSprite(selectedTroop.DamageType);
+        if (inspectorDamageLabel != null) {
+            inspectorDamageLabel.text = CampaignBalance.DamageTypeLabel(selectedTroop.DamageType).ToUpperInvariant();
+            inspectorDamageLabel.color = UIStyleTokens.DamageColor(selectedTroop.DamageType);
+        }
+        if (inspectorArmorIcon != null) inspectorArmorIcon.sprite = GetArmorSprite(selectedTroop.ArmorType);
+        if (inspectorArmorLabel != null) inspectorArmorLabel.text = CampaignBalance.ArmorTypeLabel(selectedTroop.ArmorType);
+
+        ArmorType strongArmor = TroopDisplay.StrongAgainstArmorType(selectedTroop.DamageType);
+        if (inspectorStrongVsIcon != null) inspectorStrongVsIcon.sprite = GetArmorSprite(strongArmor);
+        if (inspectorStrongVsText != null) {
+            inspectorStrongVsText.text = $"Strong vs: {CampaignBalance.ArmorTypeLabel(strongArmor)} ({TroopDisplay.StrongBonusPercent(selectedTroop.DamageType)})";
+        }
+
+        if (inspectorHpText != null) {
+            inspectorHpText.text = canPreviewNext
+                ? $"HP:  {curHp}  →  <color=#1E7A28>{nextHp} (+{nextHp - curHp})</color>"
+                : $"HP:  {curHp}";
+        }
+        if (inspectorDmgText != null) {
+            inspectorDmgText.text = canPreviewNext
+                ? $"DMG:  {curDmg}  →  <color=#1E7A28>{nextDmg} (+{nextDmg - curDmg})</color>"
+                : $"DMG:  {curDmg}";
+        }
+        if (inspectorCostText != null) {
+            inspectorCostText.text = $"COST:  {selectedTroop.Cost} Energy";
+        }
+
+        if (inspectorLevelBarFill != null) {
+            inspectorLevelBarFill.fillAmount = unlocked ? Mathf.Clamp01((float)level / PlayerProfileManager.MaxUpgradeLevel) : 0f;
+        }
+        if (inspectorLevelProgressText != null) {
+            inspectorLevelProgressText.text = unlocked
+                ? $"LV {level} / {PlayerProfileManager.MaxUpgradeLevel}"
+                : $"UNLOCK TO START LV 1 / {PlayerProfileManager.MaxUpgradeLevel}";
+        }
+
+        if (!unlocked) {
+            int waveReq = profileManager.GetUnlockWaveRequirement(selectedTroop.TroopName);
+            int unlockCost = profileManager.GetUnlockGoldCost(selectedTroop.TroopName);
+            bool canUnlock = profileManager.Gold >= unlockCost;
+            if (inspectorLockNoteText != null) {
+                inspectorLockNoteText.gameObject.SetActive(true);
+                inspectorLockNoteText.text = $"Free after Wave {waveReq}";
+            }
+            if (actionButton != null) actionButton.interactable = canUnlock;
+            if (actionCoinIcon != null) actionCoinIcon.enabled = true;
+            if (actionButtonText != null) {
+                actionButtonText.text = $"UNLOCK EARLY  {unlockCost}";
+                actionButtonText.color = canUnlock ? UIStyleTokens.CtaGoldText : UIStyleTokens.CtaWhiteText;
+            }
+            if (actionButtonImage != null) {
+                actionButtonImage.sprite = canUnlock && unlockBtnSprite != null ? unlockBtnSprite : (disabledBtnSprite != null ? disabledBtnSprite : actionButtonImage.sprite);
+                actionButtonImage.color = canUnlock ? Color.white : new Color(0.84f, 0.82f, 0.78f, 1f);
+            }
+        } else if (level >= PlayerProfileManager.MaxUpgradeLevel) {
+            if (inspectorLockNoteText != null) {
+                inspectorLockNoteText.gameObject.SetActive(true);
+                inspectorLockNoteText.text = "MASTERED — MAX LEVEL";
+            }
+            if (actionButton != null) actionButton.interactable = false;
+            if (actionCoinIcon != null) actionCoinIcon.enabled = false;
+            if (actionButtonText != null) {
+                actionButtonText.text = "MAXED";
+                actionButtonText.color = UIStyleTokens.CtaWhiteText;
+            }
+            if (actionButtonImage != null) {
+                actionButtonImage.sprite = disabledBtnSprite != null ? disabledBtnSprite : actionButtonImage.sprite;
+                actionButtonImage.color = new Color(0.90f, 0.84f, 0.68f, 1f);
+            }
+        } else {
+            int upgradeCost = profileManager.GetUpgradeCost(selectedTroop.TroopName);
+            bool canUpgrade = profileManager.Gold >= upgradeCost;
+            if (inspectorLockNoteText != null) inspectorLockNoteText.gameObject.SetActive(false);
+            if (actionButton != null) actionButton.interactable = canUpgrade;
+            if (actionCoinIcon != null) actionCoinIcon.enabled = true;
+            if (actionButtonText != null) {
+                actionButtonText.text = $"UPGRADE  {upgradeCost}";
+                actionButtonText.color = UIStyleTokens.CtaWhiteText;
+            }
+            if (actionButtonImage != null) {
+                actionButtonImage.sprite = canUpgrade && upgradeBtnSprite != null ? upgradeBtnSprite : (disabledBtnSprite != null ? disabledBtnSprite : actionButtonImage.sprite);
+                actionButtonImage.color = canUpgrade ? Color.white : new Color(0.84f, 0.82f, 0.78f, 1f);
+            }
+        }
+    }
+
+    private void OnInspectorActionClicked() {
+        if (selectedTroop == null || profileManager == null) return;
+        HapticsHelper.LightImpact();
+        actionJuice?.TriggerPulse();
+        EventBus.Publish(new UIClickEvent());
+
+        bool changed = profileManager.IsTroopUnlocked(selectedTroop.TroopName)
+            ? profileManager.TryUpgradeTroop(selectedTroop.TroopName)
+            : profileManager.TryUnlockTroopWithGold(selectedTroop.TroopName);
+
+        if (changed) RefreshAll(false);
+    }
+
+    private TroopData FindTroopByName(string name) {
+        if (profileManager == null) return null;
+        foreach (TroopData t in profileManager.AllAvailableTroops) {
+            if (t != null && t.TroopName == name) return t;
+        }
+        return null;
+    }
+
+    private Sprite GetDamageSprite(DamageType dt) => dt switch {
+        DamageType.Blunt => bluntIconSprite,
+        DamageType.Slashing => slashIconSprite,
+        _ => pierceIconSprite
+    };
+
+    private Sprite GetArmorSprite(ArmorType at) => at switch {
+        ArmorType.Heavy => armorHeavySprite,
+        ArmorType.Light => armorLightSprite,
+        _ => armorNoneSprite
+    };
+
+    public static bool HasAnyAffordableAction(PlayerProfileManager profile) {
+        if (profile == null) return false;
+        foreach (TroopData t in profile.AllAvailableTroops) {
+            if (t == null) continue;
+            if (profile.IsTroopUnlocked(t.TroopName)) {
+                int lv = profile.GetTroopLevel(t.TroopName);
+                if (lv < PlayerProfileManager.MaxUpgradeLevel && profile.Gold >= profile.GetUpgradeCost(t.TroopName))
+                    return true;
+            } else {
+                if (profile.Gold >= profile.GetUnlockGoldCost(t.TroopName))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    public static string FindBestRecommendedTroopName(PlayerProfileManager profile, DamageType recommendedDamage) {
+        if (profile == null) return null;
+        string fallbackUnlocked = null;
+        string firstAffordableMatch = null;
+        string firstMatch = null;
+        foreach (TroopData t in profile.AllAvailableTroops) {
+            if (t == null) continue;
+            if (t.DamageType != recommendedDamage) continue;
+            firstMatch ??= t.TroopName;
+            bool unlocked = profile.IsTroopUnlocked(t.TroopName);
+            if (unlocked) {
+                fallbackUnlocked ??= t.TroopName;
+                int lv = profile.GetTroopLevel(t.TroopName);
+                if (lv < PlayerProfileManager.MaxUpgradeLevel && profile.Gold >= profile.GetUpgradeCost(t.TroopName))
+                    firstAffordableMatch ??= t.TroopName;
+            } else if (profile.Gold >= profile.GetUnlockGoldCost(t.TroopName)) {
+                firstAffordableMatch ??= t.TroopName;
+            }
+        }
+        return firstAffordableMatch ?? fallbackUnlocked ?? firstMatch;
     }
 }

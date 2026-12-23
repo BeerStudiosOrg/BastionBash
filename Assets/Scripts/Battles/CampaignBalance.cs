@@ -85,18 +85,18 @@ public static class CampaignBalance {
         if (s.totalEnemies == 0) return "Scouts report: no enemy units sighted.";
 
         var parts = new List<string>(3);
-        if (s.unarmored > 0) parts.Add($"{s.unarmored} Unarmored");
-        if (s.light > 0) parts.Add($"{s.light} Light");
-        if (s.heavy > 0) parts.Add($"{s.heavy} Heavy");
+        if (s.unarmored > 0) parts.Add($"{s.unarmored} No Armor");
+        if (s.light > 0) parts.Add($"{s.light} Light Armor");
+        if (s.heavy > 0) parts.Add($"{s.heavy} Heavy Armor");
 
         var sb = new StringBuilder(160);
-        sb.Append("<color=#6B5038>SCOUTS:</color> <color=#2E1F14>");
+        sb.Append("<color=#5E4533>SCOUTS:</color> <color=#332117>");
         sb.Append(s.totalEnemies).Append(" foes (").Append(string.Join(", ", parts)).Append(")</color>");
         if (isBossWave) sb.Append(" <color=#A42820>+ BOSS</color>");
-        sb.Append("\n<color=#6B5038>COUNTER:</color> <color=")
+        sb.Append("\n<color=#5E4533>COUNTER:</color> <color=")
           .Append(DamageTypeHexColorOnLight(s.recommendedDamage)).Append(">")
           .Append(DamageTypeLabel(s.recommendedDamage).ToUpperInvariant())
-          .Append("</color> <color=#2E1F14>(")
+          .Append("</color> <color=#332117>(")
           .Append(RecommendedTroopsFor(s.recommendedDamage))
           .Append(")</color>");
         return sb.ToString();
@@ -109,8 +109,8 @@ public static class CampaignBalance {
     };
 
     public static string ArmorTypeLabel(ArmorType type) => type switch {
-        ArmorType.Light => "Light",
-        ArmorType.Heavy => "Heavy",
+        ArmorType.Light => "Light Armor",
+        ArmorType.Heavy => "Heavy Armor",
         _ => "No Armor"
     };
 

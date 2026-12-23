@@ -14,6 +14,7 @@ public class TroopCombat : MonoBehaviour {
     private bool currentTargetIsCave;
     private DamageType myDamageType;
     private Faction attackerFaction;
+    private string unitName;
 
     private IntStat attackDamage;
     private FloatStat attackRange;
@@ -27,7 +28,7 @@ public class TroopCombat : MonoBehaviour {
         enemyFilter = new ContactFilter2D { useLayerMask = true, useTriggers = false };
     }
 
-    public void Initialize(LayerMask enemyLayer, IntStat damage, FloatStat range, FloatStat cooldown, DamageType dType, Faction faction = Faction.Player) {
+    public void Initialize(LayerMask enemyLayer, IntStat damage, FloatStat range, FloatStat cooldown, DamageType dType, Faction faction = Faction.Player, string ownerUnitName = "") {
         enemyFilter.SetLayerMask(enemyLayer);
         attackDamage = damage;
         attackRange = range;
@@ -38,6 +39,7 @@ public class TroopCombat : MonoBehaviour {
         currentTargetIsCave = false;
         myDamageType = dType;
         attackerFaction = faction;
+        unitName = ownerUnitName;
     }
 
     private static bool IsAliveUnityInterface(object candidate) {
@@ -183,7 +185,9 @@ public class TroopCombat : MonoBehaviour {
                 damageType = myDamageType,
                 worldPosition = transform.position + Vector3.up * 0.5f,
                 targetPosition = hitPos + Vector3.up * 0.35f,
-                isRanged = attackRange.Value >= RangedAttackThreshold
+                isRanged = attackRange.Value >= RangedAttackThreshold,
+                isBoss = false,
+                unitName = unitName
             });
             EventBus.Publish(new UnitDamagedEvent {
                 targetFaction = targetFaction,

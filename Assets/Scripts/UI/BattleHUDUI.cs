@@ -43,19 +43,12 @@ public class BattleHUDUI : MonoBehaviour {
 
     [Header("Wave & Controls")]
     [SerializeField] private TextMeshProUGUI waveTitleText;
-    [SerializeField] private TextMeshProUGUI goldText;
-    [SerializeField] private AnimatedCounterTMP goldCounter;
     [SerializeField] private Button pauseButton;
     [SerializeField] private Button speedButton;
     [SerializeField] private Image speedButtonBg;
     [SerializeField] private Sprite speedNormalSprite;
     [SerializeField] private Sprite speedFastSprite;
     [SerializeField] private TextMeshProUGUI speedButtonLabel;
-    [SerializeField] private Button muteButton;
-    [SerializeField] private Image muteButtonIcon;
-    [SerializeField] private Sprite soundOnSprite;
-    [SerializeField] private Sprite soundOffSprite;
-    [SerializeField] private TextMeshProUGUI muteButtonLabel;
 
     [Header("Toast Banner")]
     [SerializeField] private GameObject alertBannerObject;
@@ -83,19 +76,14 @@ public class BattleHUDUI : MonoBehaviour {
         if (bossIntroBannerObject != null) bossIntroBannerObject.SetActive(false);
         if (hudContainer != null) hudContainer.SetActive(false);
 
-        if (goldCounter != null) goldCounter.ConfigureFormat("{0} G");
-
         if (pauseButton != null) pauseButton.onClick.AddListener(OnPauseClicked);
         if (speedButton != null) speedButton.onClick.AddListener(OnSpeedClicked);
-        if (muteButton != null) muteButton.onClick.AddListener(OnMuteClicked);
     }
 
     private void OnEnable() {
         EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
         EventBus.Subscribe<WaveStartedEvent>(HandleWaveStarted);
         EventBus.Subscribe<BossSpawnedEvent>(HandleBossSpawned);
-        EventBus.Subscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
-        SettingsManager.OnAudioMuteChanged += HandleAudioMuteChanged;
 
         if (playerCave != null && playerCave.HealthComponent != null) {
             playerCave.HealthComponent.OnHealthChanged.AddListener(UpdatePlayerCaveHp);
@@ -109,8 +97,6 @@ public class BattleHUDUI : MonoBehaviour {
         EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
         EventBus.Unsubscribe<WaveStartedEvent>(HandleWaveStarted);
         EventBus.Unsubscribe<BossSpawnedEvent>(HandleBossSpawned);
-        EventBus.Unsubscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
-        SettingsManager.OnAudioMuteChanged -= HandleAudioMuteChanged;
 
         if (playerCave != null && playerCave.HealthComponent != null) {
             playerCave.HealthComponent.OnHealthChanged.RemoveListener(UpdatePlayerCaveHp);
@@ -129,7 +115,6 @@ public class BattleHUDUI : MonoBehaviour {
         }
         SetHudInteractable(gameManager != null && gameManager.CurrentState == GameState.WavePlaying);
         RefreshControlLabels();
-        RefreshGold(true);
     }
 
     private void Update() {
@@ -212,7 +197,7 @@ public class BattleHUDUI : MonoBehaviour {
                 : $"WAVE {evt.waveNumber} / {PlayerProfileManager.TotalCampaignWaves}";
         }
         if (enemyTargetLabel != null) {
-            enemyTargetLabel.text = evt.isBossWave ? "ENEMY STRONGHOLD (BOSS WAVE)" : "ENEMY STRONGHOLD";
+            enemyTargetLabel.text = evt.isBossWave ? "BOSS STRONGHOLD" : "ENEMY STRONGHOLD";
         }
 
         if (playerCave != null && playerCave.HealthComponent != null) {
@@ -237,7 +222,7 @@ public class BattleHUDUI : MonoBehaviour {
         if (waveProgressFill != null) waveProgressFill.fillAmount = 0f;
         progressRefreshTimer = 0f;
 
-        RefreshGold(true);
+        RefreshControlLabels();
         ShowToast(evt.isBossWave ? $"BOSS WAVE {evt.waveNumber} INCOMING!" : evt.waveTitle.ToUpperInvariant(), 2.2f);
     }
 
@@ -312,33 +297,14 @@ public class BattleHUDUI : MonoBehaviour {
         if (enemyTargetHpText != null) enemyTargetHpText.text = $"{current} / {max}";
     }
 
-    private void HandleCampaignUpdated(CampaignUpdatedEvent _) => RefreshGold(false);
-
-    private void RefreshGold(bool instant) {
-        if (profileManager == null) return;
-        if (goldCounter != null) {
-            goldCounter.SetValue(profileManager.Gold, instant);
-        } else if (goldText != null) {
-            goldText.text = $"{profileManager.Gold} G";
-        }
-    }
-
-    private void HandleAudioMuteChanged(bool _) => RefreshControlLabels();
-
     private void RefreshControlLabels() {
         bool isFast = gameManager != null && gameManager.BattleSpeedMultiplier > 1.25f;
         if (speedButtonLabel != null && gameManager != null) {
             speedButtonLabel.text = $"{Mathf.RoundToInt(gameManager.BattleSpeedMultiplier)}x";
+            speedButtonLabel.color = isFast ? UIStyleTokens.CtaGoldText : UIStyleTokens.CtaWhiteText;
         }
         if (speedButtonBg != null && speedNormalSprite != null && speedFastSprite != null) {
             speedButtonBg.sprite = isFast ? speedFastSprite : speedNormalSprite;
-        }
-        bool muted = audioController != null && audioController.IsMuted;
-        if (muteButtonLabel != null && audioController != null) {
-            muteButtonLabel.text = muted ? "MUTED" : "SFX ON";
-        }
-        if (muteButtonIcon != null && soundOnSprite != null && soundOffSprite != null) {
-            muteButtonIcon.sprite = muted ? soundOffSprite : soundOnSprite;
         }
     }
 
@@ -350,12 +316,6 @@ public class BattleHUDUI : MonoBehaviour {
     private void OnSpeedClicked() {
         EventBus.Publish(new UIClickEvent());
         gameManager?.ToggleBattleSpeed();
-        RefreshControlLabels();
-    }
-
-    private void OnMuteClicked() {
-        audioController?.ToggleMute();
-        EventBus.Publish(new UIClickEvent());
         RefreshControlLabels();
     }
 

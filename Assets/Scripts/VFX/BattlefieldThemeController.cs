@@ -32,6 +32,7 @@ public class BattlefieldThemeController : MonoBehaviour {
 
     private ChapterPalette fromPalette;
     private ChapterPalette toPalette;
+    private SpriteRenderer midHillsPines;
     private float transitionElapsed = 1f;
     private int currentChapter = -1;
 
@@ -79,6 +80,8 @@ public class BattlefieldThemeController : MonoBehaviour {
     }
 
     private void Awake() {
+        var mp = GameObject.Find("MidHillsPines");
+        if (mp != null) midHillsPines = mp.GetComponent<SpriteRenderer>();
         ApplyImmediate(0);
     }
 
@@ -157,6 +160,11 @@ public class BattlefieldThemeController : MonoBehaviour {
         if (skyGlow != null) skyGlow.color = p.horizonGlow;
         if (mountains != null) mountains.color = p.mountains;
         if (hills != null) hills.color = p.hills;
+        if (midHillsPines != null) {
+            Color c = Color.Lerp(p.mountains, p.hills, 0.55f);
+            c.a = 0.72f;
+            midHillsPines.color = c;
+        }
         if (field != null) field.color = p.field;
         if (clouds == null) return;
         for (int i = 0; i < clouds.Length; i++) {

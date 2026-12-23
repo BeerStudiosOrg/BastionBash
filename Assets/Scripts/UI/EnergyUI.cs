@@ -14,6 +14,7 @@ public class EnergyUI : MonoBehaviour {
     [SerializeField] private Button energyBoostButton;
     [SerializeField] private UIButtonJuice energyBoostJuice;
     [SerializeField] private TextMeshProUGUI energyBoostLabel;
+    [SerializeField] private UIBreathingPulse energyBoostPulse;
     [SerializeField] private MonetizationManager monetizationManager;
     [SerializeField] private float rewardedEnergyAmount = 30f;
 
@@ -22,6 +23,7 @@ public class EnergyUI : MonoBehaviour {
     private bool hasReceivedStateEvent;
     private float smoothFill;
     private CanvasGroup containerCanvasGroup;
+    private CanvasGroup boostCanvasGroup;
 
     private void Awake() {
         if (containerObject != null) {
@@ -34,6 +36,7 @@ public class EnergyUI : MonoBehaviour {
             energyBoostJuice = energyBoostButton.GetComponent<UIButtonJuice>();
         }
         if (energyBoostButton != null) {
+            boostCanvasGroup = energyBoostButton.GetComponent<CanvasGroup>();
             energyBoostButton.onClick.AddListener(OnEnergyBoostClicked);
         }
     }
@@ -79,6 +82,21 @@ public class EnergyUI : MonoBehaviour {
             fillBar.fillAmount = smoothFill;
         }
 
+        if (energyBoostButton != null && battleManager.MaxEnergy > 0) {
+            bool available = monetizationManager != null && monetizationManager.CanUseRewardedEnergy;
+            bool lowEnergy = (battleManager.currentEnergy / battleManager.MaxEnergy) < 0.30f;
+            bool showBoost = available;
+            if (energyBoostButton.gameObject.activeSelf != showBoost) {
+                energyBoostButton.gameObject.SetActive(showBoost);
+            }
+            if (energyBoostPulse != null) {
+                energyBoostPulse.enabled = showBoost && lowEnergy;
+            }
+            if (boostCanvasGroup != null) {
+                boostCanvasGroup.alpha = lowEnergy ? 1f : 0.82f;
+            }
+        }
+
         int whole = Mathf.FloorToInt(battleManager.currentEnergy);
         if (whole != lastDisplayedWhole) {
             lastDisplayedWhole = whole;
@@ -90,6 +108,7 @@ public class EnergyUI : MonoBehaviour {
 
     private void OnEnergyBoostClicked() {
         if (monetizationManager == null || battleManager == null || !monetizationManager.CanUseRewardedEnergy) return;
+        HapticsHelper.LightImpact();
         energyBoostJuice?.TriggerPulse();
         EventBus.Publish(new UIClickEvent());
 
@@ -111,9 +130,10 @@ public class EnergyUI : MonoBehaviour {
     private void RefreshBoostButton() {
         if (energyBoostButton == null) return;
         bool available = monetizationManager != null && monetizationManager.CanUseRewardedEnergy;
+        energyBoostButton.gameObject.SetActive(available);
         energyBoostButton.interactable = available;
         if (energyBoostLabel != null) {
-            energyBoostLabel.text = available ? "+30 ENERGY (AD)" : "BOOST USED";
+            energyBoostLabel.text = available ? "+30" : "USED";
         }
     }
 }

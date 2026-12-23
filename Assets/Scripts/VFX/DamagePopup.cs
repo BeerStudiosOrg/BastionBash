@@ -5,7 +5,8 @@ public class DamagePopup : MonoBehaviour {
     private TextMeshPro textMesh;
     private float elapsed;
     private float duration = 0.72f;
-    private float floatSpeed = 1.15f;
+    private float velocityY = 1.15f;
+    private float velocityX;
     private Color startColor;
     private Vector3 baseScale;
     private System.Action<DamagePopup> onFinished;
@@ -14,14 +15,16 @@ public class DamagePopup : MonoBehaviour {
         textMesh = GetComponent<TextMeshPro>();
     }
 
-    public void Setup(string text, Vector3 worldPos, Color color, float scaleMult, System.Action<DamagePopup> returnCallback) {
+    public void Setup(string text, Vector3 worldPos, Color color, float scaleMult, float moveSpeedY, float driftX, System.Action<DamagePopup> returnCallback) {
         if (textMesh == null) textMesh = GetComponent<TextMeshPro>();
 
         onFinished = returnCallback;
         transform.position = worldPos;
         baseScale = Vector3.one * scaleMult;
-        transform.localScale = baseScale * 1.25f;
+        transform.localScale = baseScale * 1.32f;
 
+        velocityY = moveSpeedY;
+        velocityX = driftX;
         startColor = color;
         textMesh.text = text;
         textMesh.color = color;
@@ -38,15 +41,15 @@ public class DamagePopup : MonoBehaviour {
             return;
         }
 
-        transform.position += Vector3.up * (floatSpeed * Time.deltaTime);
+        transform.position += new Vector3(velocityX, velocityY, 0f) * Time.deltaTime;
+        velocityY *= Mathf.Exp(-1.8f * Time.deltaTime);
 
-        if (t < 0.2f) {
-            transform.localScale = Vector3.Lerp(baseScale * 1.25f, baseScale, t / 0.2f);
+        if (t < 0.18f) {
+            transform.localScale = Vector3.Lerp(baseScale * 1.32f, baseScale, t / 0.18f);
         }
 
         Color c = startColor;
-        c.a = t > 0.5f ? Mathf.Lerp(1f, 0f, (t - 0.5f) / 0.5f) : 1f;
+        c.a = t > 0.52f ? Mathf.Lerp(1f, 0f, (t - 0.52f) / 0.48f) : 1f;
         textMesh.color = c;
     }
 }
-

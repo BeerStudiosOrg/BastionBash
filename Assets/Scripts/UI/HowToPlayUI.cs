@@ -2,13 +2,14 @@ using System;
 using MyLib.Events;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// Interactive visual How To Play carousel designed for mobile screens.
+/// Interactive visual How To Play carousel designed for mobile screens with swipe support.
 /// Auto-opens on first launch (see <see cref="MainMenuUI"/>) and can be reopened from the '?' icon button.
 /// </summary>
-public class HowToPlayUI : MonoBehaviour {
+public class HowToPlayUI : MonoBehaviour, IBeginDragHandler, IEndDragHandler {
     [SerializeField] private GameObject panel;
     [SerializeField] private PlayerProfileManager profileManager;
     [SerializeField] private Button closeButton;
@@ -34,6 +35,25 @@ public class HowToPlayUI : MonoBehaviour {
     private static readonly Color InactiveDotColor = new Color(0.72f, 0.63f, 0.49f, 0.95f);
 
     private int currentSlide;
+    private Vector2 dragStartPos;
+    private bool dragging;
+
+    public void OnBeginDrag(PointerEventData eventData) {
+        dragStartPos = eventData.position;
+        dragging = true;
+    }
+
+    public void OnEndDrag(PointerEventData eventData) {
+        if (!dragging) return;
+        dragging = false;
+        float dx = eventData.position.x - dragStartPos.x;
+        const float swipeThreshold = 55f;
+        if (dx <= -swipeThreshold) {
+            NextOrFinish();
+        } else if (dx >= swipeThreshold) {
+            PreviousSlide();
+        }
+    }
 
     public bool IsOpen => panel != null && panel.activeInHierarchy;
     public int CurrentSlide => currentSlide;

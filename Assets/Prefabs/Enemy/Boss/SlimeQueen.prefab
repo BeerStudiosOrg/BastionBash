@@ -336,7 +336,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0.0060606366, y: 0.12121212, z: 0}
-  m_LocalScale: {x: -0.6060606, y: 0.6060606, z: 1}
+  m_LocalScale: {x: 0.88, y: 0.52, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4993149285083347172}
@@ -390,8 +390,8 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 1
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 99823501640800478, guid: faf03504afb0d6149b1709e93568aabe, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Sprite: {fileID: 21300000, guid: db99990fb9250ea48bed66ec34894ceb, type: 3}
+  m_Color: {r: 0.18, g: 0.15, b: 0.1, a: 0.42}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0

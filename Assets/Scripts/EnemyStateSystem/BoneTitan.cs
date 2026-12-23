@@ -187,10 +187,15 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         }
 
         if (animator != null) animator.SetTrigger(AnimAttack);
+        Vector3 hitPt = primaryTarget != null ? (Vector3)primaryTarget.ClosestPoint(transform.position) : transform.position + Vector3.right * (currentFacingSign * 1.4f);
         EventBus.Publish(new UnitAttackedEvent {
             attackerFaction = Faction.Enemy,
             damageType = DamageType.Blunt,
-            worldPosition = transform.position
+            worldPosition = transform.position + Vector3.up * 0.95f,
+            targetPosition = hitPt + Vector3.up * 0.45f,
+            isRanged = false,
+            isBoss = true,
+            unitName = bossData != null ? bossData.BossName : "Bone Titan"
         });
     }
 
@@ -229,6 +234,13 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         float elapsed = 0f;
         Vector3 baseScale = visualsTransform != null ? visualsTransform.localScale : Vector3.one;
         float windup = attackAnimationDuration * 0.65f;
+        EventBus.Publish(new SpecialAbilityTriggeredEvent {
+            abilityKey = isStomp ? "boss_stomp_telegraph" : "boss_cleave_telegraph",
+            worldPosition = isStomp ? transform.position : transform.position + Vector3.right * (currentFacingSign * 1.35f),
+            radius = isStomp ? stompRadius : 2.2f,
+            shakeCamera = false,
+            duration = windup
+        });
         while (elapsed < windup) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
                 if (visualsTransform != null) visualsTransform.localScale = baseScale;

@@ -186,10 +186,15 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         );
 
         if (animator != null) animator.SetTrigger(AnimAttack);
+        Vector3 hitPt = primaryTarget != null ? (Vector3)primaryTarget.ClosestPoint(transform.position) : transform.position + Vector3.right * (facing * 1.2f);
         EventBus.Publish(new UnitAttackedEvent {
             attackerFaction = Faction.Enemy,
             damageType = DamageType.Slashing,
-            worldPosition = transform.position
+            worldPosition = transform.position + Vector3.up * 0.6f,
+            targetPosition = hitPt + Vector3.up * 0.4f,
+            isRanged = false,
+            isBoss = true,
+            unitName = bossData != null ? bossData.BossName : "Goblin King"
         });
     }
 
@@ -284,6 +289,13 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
                 allyBrain.MovementSpeed != null) {
                 StatModifier speedBuff = new StatModifier(buffPercentage, ModifierType.PercentageMultiplier);
                 statusManager.ApplyEffect(allyBrain.MovementSpeed, speedBuff, buffDuration);
+                EventBus.Publish(new SpecialAbilityTriggeredEvent {
+                    abilityKey = "boss_horn_buff",
+                    worldPosition = allyBrain.transform.position + Vector3.up * 0.35f,
+                    radius = 0.8f,
+                    shakeCamera = false,
+                    duration = 0.85f
+                });
             }
         }
 

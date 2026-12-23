@@ -7,28 +7,35 @@ public class UIButtonJuice : MonoBehaviour,
     IPointerEnterHandler, IPointerExitHandler,
     IPointerDownHandler, IPointerUpHandler, IPointerClickHandler {
 
-    [SerializeField] private float hoverScale = 1.045f;
-    [SerializeField] private float pressScale = 0.93f;
-    [SerializeField] private float speed = 18f;
+    [SerializeField] private float hoverScale = 1.04f;
+    [SerializeField] private float pressScaleX = 0.95f;
+    [SerializeField] private float pressScaleY = 0.92f;
+    [SerializeField] private float pressDropY = 3f;
+    [SerializeField] private float speed = 22f;
 
     private Selectable selectable;
+    private RectTransform rectTransform;
     private Vector3 baseScale = Vector3.one;
+    private Vector2 baseAnchoredPos;
     private bool baseCaptured;
     private bool isHovered;
     private bool isPressed;
     private float punchTimer;
 
     private void Awake() {
+        rectTransform = GetComponent<RectTransform>();
         CaptureBaseScale();
         selectable = GetComponent<Selectable>();
     }
 
     private void OnEnable() {
+        if (rectTransform == null) rectTransform = GetComponent<RectTransform>();
         CaptureBaseScale();
         isHovered = false;
         isPressed = false;
         punchTimer = 0f;
         transform.localScale = baseScale;
+        if (rectTransform != null) rectTransform.anchoredPosition = baseAnchoredPos;
     }
 
     private void OnDisable() {
@@ -37,6 +44,7 @@ public class UIButtonJuice : MonoBehaviour,
         punchTimer = 0f;
         if (baseCaptured) {
             transform.localScale = baseScale;
+            if (rectTransform != null) rectTransform.anchoredPosition = baseAnchoredPos;
         }
     }
 
@@ -44,6 +52,7 @@ public class UIButtonJuice : MonoBehaviour,
         if (baseCaptured) return;
         baseScale = transform.localScale;
         if (baseScale == Vector3.zero) baseScale = Vector3.one;
+        if (rectTransform != null) baseAnchoredPos = rectTransform.anchoredPosition;
         baseCaptured = true;
     }
 
@@ -56,21 +65,32 @@ public class UIButtonJuice : MonoBehaviour,
     private void Update() {
         if (!baseCaptured) return;
 
-        float targetMul = 1f;
+        Vector3 targetScale = baseScale;
+        float targetDrop = 0f;
         if (IsInteractable) {
             if (isPressed) {
-                targetMul = pressScale;
+                targetScale = new Vector3(baseScale.x * pressScaleX, baseScale.y * pressScaleY, baseScale.z);
+                targetDrop = -pressDropY;
             } else if (punchTimer > 0f) {
                 punchTimer = Mathf.Max(0f, punchTimer - Time.unscaledDeltaTime);
                 float wave = Mathf.Sin((punchTimer / 0.14f) * Mathf.PI);
-                targetMul = 1f + wave * 0.08f;
+                targetScale = baseScale * (1f + wave * 0.045f);
             } else if (isHovered) {
-                targetMul = hoverScale;
+                targetScale = baseScale * hoverScale;
             }
         }
 
-        Vector3 targetScale = baseScale * targetMul;
-        transform.localScale = Vector3.Lerp(transform.localScale, targetScale, 1f - Mathf.Exp(-speed * Time.unscaledDeltaTime));
+        float k = 1f - Mathf.Exp(-speed * Time.unscaledDeltaTime);
+        transform.localScale = Vector3.Lerp(transform.localScale, targetScale, k);
+        if (rectTransform != null && pressDropY > 0.01f && IsLayoutDriven() == false) {
+            Vector2 desired = baseAnchoredPos + new Vector2(0f, targetDrop);
+            rectTransform.anchoredPosition = Vector2.Lerp(rectTransform.anchoredPosition, desired, k);
+        }
+    }
+
+    private bool IsLayoutDriven() {
+        if (transform.parent == null) return false;
+        return transform.parent.GetComponent<UnityEngine.UI.LayoutGroup>() != null;
     }
 
     public void OnPointerEnter(PointerEventData eventData) => isHovered = true;

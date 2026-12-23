@@ -50,6 +50,7 @@ public class DeploymentUI : MonoBehaviour {
         if (!hasReceivedStateEvent) {
             bool visible = gameManager != null &&
                 (gameManager.CurrentState == GameState.WavePlaying || gameManager.CurrentState == GameState.WavePaused);
+            isShowing = visible;
             SetVisible(visible);
         }
         SetInteractable(gameManager != null && gameManager.CurrentState == GameState.WavePlaying);
@@ -60,9 +61,12 @@ public class DeploymentUI : MonoBehaviour {
         dirtyButtons = true;
     }
 
+    private bool isShowing;
+
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         hasReceivedStateEvent = true;
         bool show = evt.state == GameState.WavePlaying || evt.state == GameState.WavePaused;
+        isShowing = show;
         SetVisible(show);
         SetInteractable(evt.state == GameState.WavePlaying);
 
@@ -71,6 +75,16 @@ public class DeploymentUI : MonoBehaviour {
                 GenerateButtons();
             } else {
                 RefreshButtonEnergies();
+            }
+        }
+    }
+
+    private void Update() {
+        if (!isShowing || battleManager == null) return;
+        float exact = battleManager.currentEnergy;
+        for (int i = 0; i < activeButtons.Count; i++) {
+            if (activeButtons[i] != null) {
+                activeButtons[i].SetExactEnergy(exact);
             }
         }
     }

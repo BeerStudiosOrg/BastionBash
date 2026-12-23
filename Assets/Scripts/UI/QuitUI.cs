@@ -15,6 +15,7 @@ public class QuitUI : MonoBehaviour {
     [SerializeField] private UpgradeShopUI upgradeShopUI;
     [SerializeField] private MonetizationManager monetizationManager;
     [SerializeField] private HowToPlayUI howToPlayUI;
+    [SerializeField] private MainMenuUI mainMenuUI;
 
     [Header("Controls")]
     [SerializeField] private Button confirmQuitButton;
@@ -62,6 +63,11 @@ public class QuitUI : MonoBehaviour {
             return;
         }
 
+        if (mainMenuUI != null && mainMenuUI.IsRemoveAdsPopupOpen) {
+            mainMenuUI.CloseRemoveAdsPopup();
+            return;
+        }
+
         if (howToPlayUI != null && howToPlayUI.IsOpen) {
             howToPlayUI.Close();
             return;
@@ -93,12 +99,12 @@ public class QuitUI : MonoBehaviour {
 
         bool inPausedWave = gameManager != null && gameManager.CurrentState == GameState.WavePaused;
         if (titleText != null) {
-            titleText.text = "LEAVE BATTLEFIELD?";
+            titleText.text = inPausedWave ? "LEAVE BATTLEFIELD?" : "EXIT GAME?";
         }
         if (messageText != null) {
             messageText.text = inPausedWave
-                ? "Current wave progress will be abandoned, while campaign unlocks and gold remain saved.\n\nExit Siege Front?"
-                : "Your campaign progress and upgrades are saved automatically.\n\nExit Siege Front?";
+                ? "Current wave progress will be abandoned, while campaign unlocks and gold remain saved."
+                : "Your campaign progress and upgrades are saved automatically.";
         }
 
         quitOverlay.SetActive(true);

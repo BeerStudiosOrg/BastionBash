@@ -9,8 +9,8 @@ public class UIPanelAnimator : MonoBehaviour {
     }
 
     [SerializeField] private EntranceStyle style = EntranceStyle.PopScale;
-    [SerializeField] private float duration = 0.22f;
-    [SerializeField] private float startScale = 0.90f;
+    [SerializeField] private float duration = 0.18f;
+    [SerializeField] private float startScale = 0.92f;
     [SerializeField] private float slideDistance = 38f;
 
     private RectTransform rectTransform;

@@ -131,7 +131,7 @@ public class TroopBrain : MonoBehaviour, IArmored {
 
         healthComponent.Initialize(scaledMaxHealth);
         movement.Initialize(dir, MovementSpeed);
-        combat.Initialize(targetLayerMask, AttackDamage, AttackRange, AttackCooldown, data.DamageType, faction);
+        combat.Initialize(targetLayerMask, AttackDamage, AttackRange, AttackCooldown, data.DamageType, faction, data != null ? data.TroopName : gameObject.name);
 
         RefreshSortingOrder();
 

@@ -31,6 +31,8 @@ public struct UnitAttackedEvent : IEvent {
     public Vector3 worldPosition;
     public Vector3 targetPosition;
     public bool isRanged;
+    public bool isBoss;
+    public string unitName;
 }
 
 public struct UnitDamagedEvent : IEvent {
@@ -47,6 +49,7 @@ public struct SpecialAbilityTriggeredEvent : IEvent {
     public Vector3 worldPosition;
     public float radius;
     public bool shakeCamera;
+    public float duration;
 }
 
 public struct WaveStartedEvent : IEvent {

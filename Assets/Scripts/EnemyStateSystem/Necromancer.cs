@@ -177,10 +177,15 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         );
 
         if (animator != null) animator.SetTrigger(AnimAttack);
+        Vector3 hitPt = primaryTarget != null ? (Vector3)primaryTarget.ClosestPoint(transform.position) : transform.position + Vector3.right * (facing * 1.3f);
         EventBus.Publish(new UnitAttackedEvent {
             attackerFaction = Faction.Enemy,
             damageType = DamageType.Blunt,
-            worldPosition = transform.position
+            worldPosition = transform.position + Vector3.up * 0.85f,
+            targetPosition = hitPt + Vector3.up * 0.45f,
+            isRanged = true,
+            isBoss = true,
+            unitName = bossData != null ? bossData.BossName : "Necromancer"
         });
     }
 
@@ -216,7 +221,8 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
             abilityKey = "boss_summon",
             worldPosition = transform.position + Vector3.up * 0.8f,
             radius = summonRadius,
-            shakeCamera = false
+            shakeCamera = false,
+            duration = castAnimationDuration
         });
 
         float elapsed = 0f;
@@ -274,6 +280,13 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
                 skeleton.transform.position = spawnPos;
                 skeleton.gameObject.SetActive(true);
                 skeleton.Initialize(skeletonPool, enemyLayer, -1f, Faction.Enemy);
+                EventBus.Publish(new SpecialAbilityTriggeredEvent {
+                    abilityKey = "boss_summon_portal",
+                    worldPosition = spawnPos,
+                    radius = 0.9f,
+                    shakeCamera = false,
+                    duration = 0.55f
+                });
             }
         }
 
