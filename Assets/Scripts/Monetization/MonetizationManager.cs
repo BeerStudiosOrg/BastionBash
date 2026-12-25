@@ -23,6 +23,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
 
     [Header("Dependencies")]
     [SerializeField] private PlayerProfileManager profileManager;
+    [SerializeField] private GameManager gameManager;
 
     [Header("Ethical Cadence")]
     [SerializeField] private int wavesPerInterstitial = 3;
@@ -48,7 +49,12 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     private Action pendingInterstitialCallback;
     private bool hasPausedTimeScaleForAd;
     private float preAdTimeScale = 1f;
+    private bool pausedAudioForAd;
+    private bool preAdAudioPaused;
+    private bool wasWavePlayingBeforeAd;
     private string localizedRemoveAdsPrice = "$0.99";
+
+    public bool IsFullscreenAdActive { get; private set; }
 
     public event Action StoreStateUpdated;
 
@@ -350,7 +356,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             activeAdCoroutine = null;
         }
         if (simulatedAdOverlay != null) simulatedAdOverlay.SetActive(false);
-        RestoreAdTimeScale();
+        EndAdPause();
 
         var rewardCb = pendingRewardCallback;
         var interstitialCb = pendingInterstitialCallback;
@@ -363,7 +369,9 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
 
     private IEnumerator SimulateAdRoutine(string title, bool isRewarded, Action<bool> rewardCallback, Action closedCallback) {
         if (simulatedAdOverlay == null) {
+            BeginAdPause();
             yield return new WaitForSecondsRealtime(0.25f);
+            EndAdPause();
             activeAdCoroutine = null;
             pendingRewardCallback = null;
             pendingInterstitialCallback = null;
@@ -372,7 +380,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             yield break;
         }
 
-        PauseTimeScaleForAd();
+        BeginAdPause();
         simulatedAdOverlay.SetActive(true);
         if (simulatedAdTitleText != null) simulatedAdTitleText.text = title;
         var es = UnityEngine.EventSystems.EventSystem.current;
@@ -390,13 +398,38 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
         }
 
         simulatedAdOverlay.SetActive(false);
-        RestoreAdTimeScale();
+        EndAdPause();
         activeAdCoroutine = null;
         pendingRewardCallback = null;
         pendingInterstitialCallback = null;
 
         if (isRewarded) rewardCallback?.Invoke(true);
         else closedCallback?.Invoke();
+    }
+
+    private void BeginAdPause() {
+        IsFullscreenAdActive = true;
+        if (gameManager == null) gameManager = FindAnyObjectByType<GameManager>();
+        wasWavePlayingBeforeAd = gameManager != null && gameManager.CurrentState == GameState.WavePlaying;
+        PauseTimeScaleForAd();
+        if (!pausedAudioForAd) {
+            preAdAudioPaused = AudioListener.pause;
+            pausedAudioForAd = true;
+            AudioListener.pause = true;
+        }
+    }
+
+    private void EndAdPause() {
+        IsFullscreenAdActive = false;
+        if (pausedAudioForAd) {
+            pausedAudioForAd = false;
+            AudioListener.pause = preAdAudioPaused;
+        }
+        RestoreAdTimeScale();
+        if (wasWavePlayingBeforeAd && gameManager != null && gameManager.CurrentState == GameState.WavePaused) {
+            gameManager.ResumeWave();
+        }
+        wasWavePlayingBeforeAd = false;
     }
 
     private void PauseTimeScaleForAd() {
@@ -421,7 +454,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             activeAdCoroutine = null;
         }
         if (simulatedAdOverlay != null) simulatedAdOverlay.SetActive(false);
-        RestoreAdTimeScale();
+        EndAdPause();
         pendingRewardCallback = null;
         pendingInterstitialCallback = null;
     }
@@ -431,6 +464,9 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     }
 
     private void OnDestroy() {
+        if (IsFullscreenAdActive || hasPausedTimeScaleForAd || pausedAudioForAd) {
+            EndAdPause();
+        }
 #if ADMOB_SDK
         DestroyBannerView();
         DestroyInterstitialAd();
@@ -708,6 +744,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             MobileAdsEventExecutor.ExecuteInUpdate(() => {
                 if (callbackSent) return;
                 callbackSent = true;
+                EndAdPause();
                 ad?.Destroy();
                 LoadInterstitial();
                 onClosed?.Invoke();
@@ -719,7 +756,13 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             Debug.LogWarning($"[MonetizationManager] Interstitial show failed: {err?.GetMessage()}");
             FinishInterstitial();
         };
-        ad.Show();
+        BeginAdPause();
+        try {
+            ad.Show();
+        } catch (Exception ex) {
+            Debug.LogWarning($"[MonetizationManager] Interstitial show exception: {ex.Message}");
+            FinishInterstitial();
+        }
     }
 
     private void LoadRewarded() {
@@ -749,6 +792,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
         void DeliverResult(bool granted) {
             if (delivered) return;
             delivered = true;
+            EndAdPause();
             if (granted) {
                 MarkPlacementUsed(placementId);
             }
@@ -775,14 +819,20 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             });
         };
 
-        ad.Show(_ => {
-            MobileAdsEventExecutor.ExecuteInUpdate(() => {
-                rewardEarned = true;
-                if (adClosed) {
-                    DeliverResult(true);
-                }
+        BeginAdPause();
+        try {
+            ad.Show(_ => {
+                MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                    rewardEarned = true;
+                    if (adClosed) {
+                        DeliverResult(true);
+                    }
+                });
             });
-        });
+        } catch (Exception ex) {
+            Debug.LogWarning($"[MonetizationManager] Rewarded show exception: {ex.Message}");
+            DeliverResult(false);
+        }
     }
 
     private static IEnumerator FinalizeRewardAfterCloseFrame(Func<bool> earnedCheck, Action<bool> deliver) {

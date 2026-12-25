@@ -3733,6 +3733,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: SiegeFront.Runtime::MonetizationManager
   profileManager: {fileID: 911810263}
+  gameManager: {fileID: 1790829329}
   wavesPerInterstitial: 3
   simulatedAdSeconds: 1.5
   androidBannerAdUnitId: ca-app-pub-3940256099942544/6300978111

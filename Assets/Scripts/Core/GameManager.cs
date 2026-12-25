@@ -197,6 +197,10 @@ public class GameManager : MonoBehaviour {
 
     private void OnApplicationPause(bool paused) {
         if (paused && !Application.isEditor && currentState == GameState.WavePlaying) {
+            // Fullscreen ads own pausing/auto-resuming via MonetizationManager.
+            if (monetizationManager != null && monetizationManager.IsFullscreenAdActive) {
+                return;
+            }
             PauseWave();
         }
     }
