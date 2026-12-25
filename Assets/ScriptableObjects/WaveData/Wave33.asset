@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: SiegeFront.Runtime::WaveData
   waveNumber: 33
   spawnList:
-  - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
     spawnTime: 1.5
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
     spawnTime: 4.25
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
     spawnTime: 5.1
-  - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
     spawnTime: 7.61
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
     spawnTime: 10.36

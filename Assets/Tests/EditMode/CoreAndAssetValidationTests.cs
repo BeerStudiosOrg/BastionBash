@@ -126,13 +126,13 @@ namespace SiegeFront.Tests.EditMode {
                 int startGold = profile.Gold;
                 Assert.IsTrue(profile.IsTroopUnlocked("Man_Sword"));
                 Assert.AreEqual(1, profile.GetTroopLevel("Man_Sword"));
-                Assert.AreEqual(70, profile.GetUpgradeCost("Man_Sword"));
+                Assert.AreEqual(90, profile.GetUpgradeCost("Man_Sword"));
 
-                Assert.IsFalse(profile.TryUpgradeTroop("Man_Sword"), "60 starting gold cannot afford Lv.1->2 upgrade (70g)");
-                profile.AddGold(20);
+                Assert.IsFalse(profile.TryUpgradeTroop("Man_Sword"), "60 starting gold cannot afford Lv.1->2 upgrade (90g)");
+                profile.AddGold(40);
                 Assert.IsTrue(profile.TryUpgradeTroop("Man_Sword"));
                 Assert.AreEqual(2, profile.GetTroopLevel("Man_Sword"));
-                Assert.AreEqual(startGold + 20 - 70, profile.Gold);
+                Assert.AreEqual(startGold + 40 - 90, profile.Gold);
 
                 // First-clear Wave 1 gives 1.5x gold; Man_Knife unlocks after Wave 2 (available on Wave 3)
                 WaveRewardResult w1First = profile.RecordWaveVictory(1, false);

@@ -196,7 +196,7 @@ public class PlayerProfileManager : MonoBehaviour {
     public int GetUpgradeCost(string troopName) {
         int currentLevel = GetTroopLevel(troopName);
         if (currentLevel >= MaxUpgradeLevel) return 0;
-        return 70 * currentLevel;
+        return 90 * currentLevel;
     }
 
     public int GetUnlockGoldCost(string troopName) {

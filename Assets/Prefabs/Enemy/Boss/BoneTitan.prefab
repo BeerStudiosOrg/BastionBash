@@ -827,7 +827,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eba4f2605a74fe441bc7c27409d47177, type: 3}
   m_Name: 
   m_EditorClassIdentifier: SiegeFront.Runtime::UnitHealth
-  maxHealth: 4500
+  maxHealth: 7000
   onHealthChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -899,7 +899,7 @@ MonoBehaviour:
   weaponGiantAxe: {fileID: 4058437844805984654}
   attackAnimationDuration: 1.6
   stompRadius: 4
-  stompDamage: 80
+  stompDamage: 105
   cleaveBoxSize: {x: 3, y: 2}
   cleaveDamage: 120
   stopPositionX: -6.7

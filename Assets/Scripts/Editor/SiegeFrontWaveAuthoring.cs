@@ -31,7 +31,13 @@ public static class SiegeFrontWaveAuthoring {
 
             List<TroopSpawnData> spawns = waveNum == 1
                 ? BuildWave1IntroSpawns(enemyLookup)
-                : BuildTacticalWaveSpawns(waveNum, enemyLookup);
+                : waveNum == 27
+                    ? BuildWave27Spawns(enemyLookup)
+                    : waveNum == 36
+                        ? BuildWave36Spawns(enemyLookup)
+                        : waveNum == 38
+                            ? BuildWave38Spawns(enemyLookup)
+                            : BuildTacticalWaveSpawns(waveNum, enemyLookup);
 
             bool isBossWave = waveNum % 10 == 0;
             bossLookup.TryGetValue(waveNum, out GameObject bossPrefab);
@@ -94,11 +100,18 @@ public static class SiegeFrontWaveAuthoring {
 
         for (int i = 0; i < squadCount; i++) {
             string unitKey = PickLeadUnitKey(wave, chapter, localWave, i, squadCount, isBoss);
+            // Fix Brief C3: In all Chapter 4 non-boss waves, no Heavy unit spawns before t = 10s.
+            if (wave >= 31 && wave <= 39 && t < 10f && IsHeavyEnemyKey(unitKey)) {
+                unitKey = PickCh4LightOpener(wave, i);
+            }
             list.Add(Entry(enemies, unitKey, t));
 
             // Starting at Wave 6, every third squad (and ALL squads in Combined Arms waves) spawns a paired escort 0.85s later.
             if (!isBoss && wave >= 6 && (isCombinedArms || i % 3 == 1)) {
                 string supportKey = PickSupportUnitKey(wave, chapter, localWave, i);
+                if (wave >= 31 && wave <= 39 && (t + 0.85f) < 10f && IsHeavyEnemyKey(supportKey)) {
+                    supportKey = "goblin_archer";
+                }
                 if (!string.IsNullOrEmpty(supportKey)) {
                     list.Add(Entry(enemies, supportKey, t + 0.85f));
                 }
@@ -108,6 +121,91 @@ public static class SiegeFrontWaveAuthoring {
         }
 
         return list;
+    }
+
+    private static bool IsHeavyEnemyKey(string unitKey) {
+        return unitKey == "stone_slime" || unitKey == "slime_king";
+    }
+
+    private static string PickCh4LightOpener(int wave, int step) {
+        return wave switch {
+            34 => step % 2 == 0 ? "goblin_archer" : "skull_archer",
+            39 => step % 2 == 0 ? "skull_warrior" : "goblin_archer",
+            _ => step % 2 == 0 ? "skull_warrior" : "goblin_warrior"
+        };
+    }
+
+    private static List<TroopSpawnData> BuildWave27Spawns(Dictionary<string, TroopData> enemies) {
+        // Balanced Combined Arms (7 Skull Warriors + 6 Skull Archers = 13 units over 32s; avoids the old 18-unit DPS wall before W28 StoneHammer).
+        return new List<TroopSpawnData> {
+            Entry(enemies, "skull_warrior", 1.50f),
+            Entry(enemies, "skull_archer",  2.60f),
+            Entry(enemies, "skull_warrior", 6.20f),
+            Entry(enemies, "skull_archer",  7.30f),
+            Entry(enemies, "skull_warrior", 10.90f),
+            Entry(enemies, "skull_archer",  12.00f),
+            Entry(enemies, "skull_warrior", 15.80f),
+            Entry(enemies, "skull_archer",  17.00f),
+            Entry(enemies, "skull_warrior", 20.80f),
+            Entry(enemies, "skull_archer",  22.00f),
+            Entry(enemies, "skull_warrior", 26.00f),
+            Entry(enemies, "skull_archer",  27.20f),
+            Entry(enemies, "skull_warrior", 31.20f)
+        };
+    }
+
+    private static List<TroopSpawnData> BuildWave36Spawns(Dictionary<string, TroopData> enemies) {
+        // Fix Brief C3: 1 Slime King, 2 Stone Slimes, 6 Goblin Warriors, 6 Goblin Archers, 6 Skull Archers (base HP = 2,340).
+        // No Heavy unit before t = 10s; Slime King spawns after 40% of the schedule; paced over 44s to prevent an unbreakable 12-archer stack.
+        return new List<TroopSpawnData> {
+            Entry(enemies, "goblin_warrior", 1.50f),
+            Entry(enemies, "goblin_archer",  2.80f),
+            Entry(enemies, "goblin_warrior", 5.20f),
+            Entry(enemies, "skull_archer",   6.50f),
+            Entry(enemies, "goblin_warrior", 8.80f),
+            Entry(enemies, "goblin_archer",  10.10f),
+            Entry(enemies, "goblin_warrior", 12.20f),
+            Entry(enemies, "stone_slime",    13.80f),
+            Entry(enemies, "skull_archer",   15.20f),
+            Entry(enemies, "goblin_archer",  17.40f),
+            Entry(enemies, "goblin_warrior", 19.60f),
+            Entry(enemies, "skull_archer",   21.00f),
+            Entry(enemies, "slime_king",     23.00f), // ~52% of 44s schedule (> 40%)
+            Entry(enemies, "goblin_archer",  24.80f),
+            Entry(enemies, "skull_archer",   26.80f),
+            Entry(enemies, "goblin_warrior", 29.20f),
+            Entry(enemies, "goblin_archer",  31.20f),
+            Entry(enemies, "stone_slime",    33.60f),
+            Entry(enemies, "skull_archer",   35.80f),
+            Entry(enemies, "goblin_archer",  39.60f),
+            Entry(enemies, "skull_archer",   43.80f)
+        };
+    }
+
+    private static List<TroopSpawnData> BuildWave38Spawns(Dictionary<string, TroopData> enemies) {
+        // Fix Brief C3: 2 Slime Kings, 3 Stone Slimes, 8 Skull Warriors, 6 Goblin Archers (base HP = 3,040).
+        // No Heavy unit before t = 10s; Slime Kings spaced >= 15s apart (t=13.5s and t=29.5s -> 16.0s gap).
+        return new List<TroopSpawnData> {
+            Entry(enemies, "skull_warrior",  1.50f),
+            Entry(enemies, "goblin_archer",  2.35f),
+            Entry(enemies, "skull_warrior",  4.20f),
+            Entry(enemies, "goblin_archer",  5.05f),
+            Entry(enemies, "skull_warrior",  7.00f),
+            Entry(enemies, "skull_warrior",  9.20f),
+            Entry(enemies, "stone_slime",    11.00f),
+            Entry(enemies, "goblin_archer",  11.85f),
+            Entry(enemies, "slime_king",     13.50f), // King #1 (>= 10s)
+            Entry(enemies, "skull_warrior",  16.20f),
+            Entry(enemies, "goblin_archer",  17.05f),
+            Entry(enemies, "stone_slime",    19.80f),
+            Entry(enemies, "skull_warrior",  22.40f),
+            Entry(enemies, "goblin_archer",  23.25f),
+            Entry(enemies, "stone_slime",    26.00f),
+            Entry(enemies, "skull_warrior",  28.10f),
+            Entry(enemies, "slime_king",     29.50f), // King #2 (16.0s after King #1)
+            Entry(enemies, "goblin_archer",  30.35f),
+            Entry(enemies, "skull_warrior",  33.20f)
+        };
     }
 
     private static bool IsCombinedArmsWave(int wave) {

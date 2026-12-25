@@ -450,11 +450,11 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.IsNotNull(shopPanel);
             Assert.IsTrue(shopPanel.activeInHierarchy, "UpgradeShopPanel should open when Armory is clicked");
 
-            Assert.IsFalse(profile.TryUpgradeTroop("Man_Sword"), "60 starting gold cannot afford Lv.1->2 (70g)");
-            profile.AddGold(20);
+            Assert.IsFalse(profile.TryUpgradeTroop("Man_Sword"), "60 starting gold cannot afford Lv.1->2 (90g)");
+            profile.AddGold(40);
             Assert.IsTrue(profile.TryUpgradeTroop("Man_Sword"));
             Assert.AreEqual(swordStartLevel + 1, profile.GetTroopLevel("Man_Sword"));
-            Assert.AreEqual(startGold + 20 - 70, profile.Gold);
+            Assert.AreEqual(startGold + 40 - 90, profile.Gold);
 
             shopUI.CloseShop();
             yield return null;

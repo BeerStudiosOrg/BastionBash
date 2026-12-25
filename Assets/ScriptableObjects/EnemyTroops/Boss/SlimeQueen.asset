@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BossData
   bossName: Slime Queen
   armorType: 1
-  maxHealth: 1500
+  maxHealth: 1150
   moveSpeed: 1.5
   abilityCooldown: 12
-  abilityDamage: 50
+  abilityDamage: 35
   abilityRadius: 3.5

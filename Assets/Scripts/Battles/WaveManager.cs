@@ -409,6 +409,7 @@ public class WaveManager : MonoBehaviour {
 
         int chapterIndex = (waveNumber - 1) / 10;
         ConfigureCavesForWave(waveNumber, chapterIndex);
+        FindAnyObjectByType<BattleManager>()?.SetWaveEnergyRegenMultiplier(CampaignBalance.GetWaveEnergyRegenMultiplier(waveNumber));
 
         isBossWave = currentWave.IsBossWave;
         if (enemyCave != null) enemyCave.SetBossWaveMode(isBossWave);
@@ -442,7 +443,7 @@ public class WaveManager : MonoBehaviour {
         }
 
         if (enemyCave != null) {
-            int enemyCaveHp = 450 + waveNumber * 65;
+            int enemyCaveHp = CampaignBalance.GetEnemyStrongholdHp(waveNumber);
             Sprite themeSprite = chapterIndex switch {
                 0 => slimeFortressSprite != null ? slimeFortressSprite : goblinFortressSprite,
                 1 => goblinFortressSprite,

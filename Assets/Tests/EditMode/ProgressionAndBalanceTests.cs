@@ -135,10 +135,10 @@ namespace SiegeFront.Tests.EditMode {
             Assert.AreEqual(ArmorType.Light, spear.ArmorType);
             Assert.Less(spear.Cost, xbow.Cost);
 
-            Assert.AreEqual(1500, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/SlimeQueen.asset").MaxHealth);
+            Assert.AreEqual(1150, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/SlimeQueen.asset").MaxHealth);
             Assert.AreEqual(2200, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/GoblinKing.asset").MaxHealth);
             Assert.AreEqual(2800, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/Necromancer.asset").MaxHealth);
-            Assert.AreEqual(4500, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/BoneTitan.asset").MaxHealth);
+            Assert.AreEqual(7000, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/BoneTitan.asset").MaxHealth);
             Assert.Greater(AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/GoblinKing.asset").AbilityCooldown, 4f);
 
             var w10 = AssetDatabase.LoadAssetAtPath<WaveData>("Assets/ScriptableObjects/WaveData/Wave10.asset");
@@ -161,7 +161,50 @@ namespace SiegeFront.Tests.EditMode {
             oldProfile.SetDatabase(LoadPlayerTroops());
             Assert.IsTrue(oldProfile.IsTroopUnlocked("Man_Knife"));
             Assert.AreEqual(3, oldProfile.GetTroopLevel("Man_Sword"));
-            Assert.AreEqual(210, oldProfile.GetUpgradeCost("Man_Sword"));
+            Assert.AreEqual(270, oldProfile.GetUpgradeCost("Man_Sword"));
+        }
+
+        [Test]
+        public void PartC_StrongholdScalingAndChapter4WaveConstraints_Hold() {
+            Assert.AreEqual(800, CampaignBalance.GetEnemyStrongholdHp(1));
+            Assert.AreEqual(4700, CampaignBalance.GetEnemyStrongholdHp(40));
+            Assert.AreEqual(1.00f, CampaignBalance.GetWaveEnergyRegenMultiplier(1), 0.001f);
+            Assert.AreEqual(1.78f, CampaignBalance.GetWaveEnergyRegenMultiplier(40), 0.001f);
+
+            // C3: No Heavy enemy spawns before t = 10s in any Chapter 4 non-boss wave (W31-39).
+            for (int w = 31; w <= 39; w++) {
+                var wave = AssetDatabase.LoadAssetAtPath<WaveData>($"Assets/ScriptableObjects/WaveData/Wave{w}.asset");
+                Assert.IsNotNull(wave);
+                foreach (var s in wave.SpawnList) {
+                    if (s.Data != null && s.Data.ArmorType == ArmorType.Heavy) {
+                        Assert.GreaterOrEqual(s.spawnTime, 10f, $"Wave {w} spawned Heavy {s.Data.TroopName} before 10s at {s.spawnTime}s");
+                    }
+                }
+            }
+
+            // C3: Wave 36 exact base HP = 2340 and Slime King after 40% of schedule.
+            var w36 = AssetDatabase.LoadAssetAtPath<WaveData>("Assets/ScriptableObjects/WaveData/Wave36.asset");
+            int w36Hp = 0;
+            float w36MaxT = 0f, w36KingT = -1f;
+            foreach (var s in w36.SpawnList) {
+                w36Hp += s.Data.MaxHealth;
+                if (s.spawnTime > w36MaxT) w36MaxT = s.spawnTime;
+                if (s.Data.TroopName == "slime_king") w36KingT = s.spawnTime;
+            }
+            Assert.AreEqual(2340, w36Hp);
+            Assert.Greater(w36KingT, w36MaxT * 0.40f);
+
+            // C3: Wave 38 exact base HP = 3040 and 2 Slime Kings spaced >= 15s apart.
+            var w38 = AssetDatabase.LoadAssetAtPath<WaveData>("Assets/ScriptableObjects/WaveData/Wave38.asset");
+            int w38Hp = 0;
+            var kingTimes = new List<float>();
+            foreach (var s in w38.SpawnList) {
+                w38Hp += s.Data.MaxHealth;
+                if (s.Data.TroopName == "slime_king") kingTimes.Add(s.spawnTime);
+            }
+            Assert.AreEqual(3040, w38Hp);
+            Assert.AreEqual(2, kingTimes.Count);
+            Assert.GreaterOrEqual(Mathf.Abs(kingTimes[1] - kingTimes[0]), 15f);
         }
 
         [Test]

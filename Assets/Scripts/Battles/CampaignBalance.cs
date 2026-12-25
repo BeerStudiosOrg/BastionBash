@@ -34,6 +34,22 @@ public static class CampaignBalance {
     // Energy granted to the player for every enemy unit slain while the wave is active.
     public const float KillBountyEnergy = 2f;
 
+    // Enemy Stronghold HP scaling: 700 + 100w (starting value per Fix Brief C2).
+    public const int EnemyStrongholdBaseHp = 700;
+    public const int EnemyStrongholdHpPerWave = 100;
+
+    public static int GetEnemyStrongholdHp(int waveNumber) {
+        return EnemyStrongholdBaseHp + Mathf.Max(1, waveNumber) * EnemyStrongholdHpPerWave;
+    }
+
+    // Gentle per-wave energy regen scaling so Chapters 3-4 support mixed-army deployment against dense combined-arms waves.
+    // W1 = 1.00x (2.5/s), W10 = 1.18x, W20 = 1.38x, W30 = 1.58x, W40 = 1.78x (~4.45/s before star perk).
+    public const float EnergyRegenGrowthPerWave = 0.020f;
+
+    public static float GetWaveEnergyRegenMultiplier(int waveNumber) {
+        return 1f + Mathf.Max(0, waveNumber - 1) * EnergyRegenGrowthPerWave;
+    }
+
     // Star thresholds measured on remaining citadel HP when the wave is won.
     public const float ThreeStarHealthRatio = 0.80f;
     public const float TwoStarHealthRatio = 0.50f;

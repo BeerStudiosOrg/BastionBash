@@ -15,7 +15,7 @@ MonoBehaviour:
   troopName: Man_Sword
   troopIcon: {fileID: 21300000, guid: 81010d20ceed31d40968b1534f8d17bb, type: 3}
   maxHealth: 120
-  cost: 10
+  cost: 16
   attackCooldown: 1
   attackDamage: 20
   attackRange: 1.2

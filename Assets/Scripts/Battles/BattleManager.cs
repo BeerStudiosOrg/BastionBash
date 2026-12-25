@@ -15,6 +15,7 @@ public class BattleManager : MonoBehaviour {
     private int baseMaxEnergy;
     private float baseEnergyRegenRate;
     private float baseStartingEnergy;
+    private float waveEnergyRegenMultiplier = 1f;
     private bool baseCaptured;
     private bool canGenerateEnergy = false;
     private int lastWholeEnergy = -1;
@@ -40,7 +41,12 @@ public class BattleManager : MonoBehaviour {
         }
         int stars = profileManager != null ? profileManager.TotalStars : 0;
         MaxEnergy = baseMaxEnergy + StarMilestoneManager.GetMaxEnergyBonus(stars);
-        energyRegenRate = baseEnergyRegenRate * StarMilestoneManager.GetEnergyRegenMultiplier(stars);
+        energyRegenRate = baseEnergyRegenRate * StarMilestoneManager.GetEnergyRegenMultiplier(stars) * waveEnergyRegenMultiplier;
+    }
+
+    public void SetWaveEnergyRegenMultiplier(float multiplier) {
+        waveEnergyRegenMultiplier = Mathf.Max(0.5f, multiplier);
+        ApplyStarPerks();
     }
 
     private float GetEffectiveStartingEnergy() {

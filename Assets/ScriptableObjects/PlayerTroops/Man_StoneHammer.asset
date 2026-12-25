@@ -16,8 +16,8 @@ MonoBehaviour:
   troopIcon: {fileID: 21300000, guid: 709549f691f94664f83311a3f2bf499a, type: 3}
   maxHealth: 250
   cost: 30
-  attackCooldown: 2.5
-  attackDamage: 45
+  attackCooldown: 2
+  attackDamage: 100
   attackRange: 1.5
   moveSpeed: 1.2
   damageType: 0

@@ -15,9 +15,9 @@ MonoBehaviour:
   troopName: Man_Spear
   troopIcon: {fileID: 21300000, guid: 50410e567561d2644acb649ac3abf9c6, type: 3}
   maxHealth: 90
-  cost: 15
+  cost: 19
   attackCooldown: 1.5
-  attackDamage: 35
+  attackDamage: 45
   attackRange: 1.8
   moveSpeed: 2
   damageType: 2
