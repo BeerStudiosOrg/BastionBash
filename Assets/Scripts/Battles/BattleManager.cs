@@ -8,14 +8,44 @@ public class BattleManager : MonoBehaviour {
     [SerializeField] private float startingEnergy = 25f;
     [Tooltip("Energy refunded to the player for every enemy unit slain during an active wave.")]
     [SerializeField] private float killBountyEnergy = CampaignBalance.KillBountyEnergy;
+    [SerializeField] private PlayerProfileManager profileManager;
 
     public float KillBountyEnergy => killBountyEnergy;
 
+    private int baseMaxEnergy;
+    private float baseEnergyRegenRate;
+    private float baseStartingEnergy;
+    private bool baseCaptured;
     private bool canGenerateEnergy = false;
     private int lastWholeEnergy = -1;
 
     private void Awake() {
-        currentEnergy = Mathf.Clamp(startingEnergy, 0f, MaxEnergy);
+        CaptureBaseValues();
+        ApplyStarPerks();
+        currentEnergy = Mathf.Clamp(GetEffectiveStartingEnergy(), 0f, MaxEnergy);
+    }
+
+    private void CaptureBaseValues() {
+        if (baseCaptured) return;
+        baseMaxEnergy = MaxEnergy;
+        baseEnergyRegenRate = energyRegenRate;
+        baseStartingEnergy = startingEnergy;
+        baseCaptured = true;
+    }
+
+    private void ApplyStarPerks() {
+        CaptureBaseValues();
+        if (profileManager == null) {
+            profileManager = FindAnyObjectByType<PlayerProfileManager>();
+        }
+        int stars = profileManager != null ? profileManager.TotalStars : 0;
+        MaxEnergy = baseMaxEnergy + StarMilestoneManager.GetMaxEnergyBonus(stars);
+        energyRegenRate = baseEnergyRegenRate * StarMilestoneManager.GetEnergyRegenMultiplier(stars);
+    }
+
+    private float GetEffectiveStartingEnergy() {
+        int stars = profileManager != null ? profileManager.TotalStars : 0;
+        return baseStartingEnergy + StarMilestoneManager.GetStartingEnergyBonus(stars);
     }
 
     private void OnEnable() {
@@ -45,7 +75,8 @@ public class BattleManager : MonoBehaviour {
     }
 
     public void ResetEnergy() {
-        currentEnergy = Mathf.Clamp(startingEnergy, 0f, MaxEnergy);
+        ApplyStarPerks();
+        currentEnergy = Mathf.Clamp(GetEffectiveStartingEnergy(), 0f, MaxEnergy);
         lastWholeEnergy = -1;
         NotifyIfWholeEnergyChanged();
     }

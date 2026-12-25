@@ -35,6 +35,15 @@ public class GameEndUI : MonoBehaviour {
     [SerializeField] private TextMeshProUGUI victoryStatsText;
     [SerializeField] private TextMeshProUGUI[] victoryStatValues = new TextMeshProUGUI[0]; // 0=Slain 1=Deployed 2=Lost 3=Time
 
+    [Header("Shared Hearthwood Style Assets")]
+    [SerializeField] private Sprite headerRibbonSprite;
+    [SerializeField] private Sprite cardFrameSprite;
+    [SerializeField] private Sprite pillSprite;
+    [SerializeField] private TMP_FontAsset headingFont;
+    [SerializeField] private Material headingMat;
+    [SerializeField] private TMP_FontAsset bodyFont;
+    [SerializeField] private Material parchmentMat;
+
     [Header("Defeat Controls")]
     [SerializeField] private TextMeshProUGUI defeatSummaryText;
     [SerializeField] private Image defeatCounterIcon;
@@ -53,6 +62,13 @@ public class GameEndUI : MonoBehaviour {
     private int doubledBonusGold;
     private string recommendedCounterTroop;
     private Coroutine starRoutine;
+    private GameObject starPerkBannerObj;
+    private TextMeshProUGUI starPerkBannerText;
+    private GameObject victoryTeaserObj;
+    private Image victoryTeaserIcon;
+    private TextMeshProUGUI victoryTeaserText;
+    private GameObject defeatNearMissObj;
+    private TextMeshProUGUI defeatNearMissText;
 
     private void Awake() {
         if (victoryPanel != null) victoryPanel.SetActive(false);
@@ -105,8 +121,157 @@ public class GameEndUI : MonoBehaviour {
         if (nextWaveButton != null) {
             nextWaveButton.gameObject.SetActive(latestReward.waveNumber < PlayerProfileManager.TotalCampaignWaves);
         }
+        RefreshVictoryPerkAndTeaser();
         RefreshDoubleGoldButton();
         PlayStarReveal(latestReward.stars);
+    }
+
+    private void RefreshVictoryPerkAndTeaser() {
+        bool hasPerk = !string.IsNullOrEmpty(latestReward.newlyUnlockedPerkLabel);
+        if (hasPerk) EnsureVictoryPerkBanner();
+        if (starPerkBannerObj != null) {
+            starPerkBannerObj.SetActive(hasPerk);
+            if (hasPerk && starPerkBannerText != null) {
+                starPerkBannerText.text = $"STAR PERK UNLOCKED: {latestReward.newlyUnlockedPerkLabel.ToUpperInvariant()}!";
+            }
+        }
+
+        if (profileManager == null || victoryPanel == null) return;
+        EnsureVictoryTeaser();
+        if (victoryTeaserObj == null) return;
+
+        bool hasTroopUnlock = !string.IsNullOrEmpty(latestReward.newlyUnlockedTroopName);
+        int nextWave = Mathf.Clamp(latestReward.waveNumber + 1, 1, PlayerProfileManager.TotalCampaignWaves);
+        NextUnlockTeaserInfo teaser = profileManager.GetNextUnlockTeaser(nextWave);
+        victoryTeaserText.text = teaser.label;
+
+        var rt = victoryTeaserObj.GetComponent<RectTransform>();
+        if (rt != null) {
+            // Place inside the middle slot when no troop just unlocked; tuck below the card when UnlockSpotlightCard occupies it.
+            rt.anchoredPosition = hasTroopUnlock ? new Vector2(0f, -388f) : new Vector2(0f, -12f);
+            rt.sizeDelta = hasTroopUnlock ? new Vector2(396f, 52f) : new Vector2(440f, 58f);
+        }
+
+        if (victoryTeaserIcon != null) {
+            if (teaser.isTroop && teaser.icon != null) {
+                victoryTeaserIcon.gameObject.SetActive(true);
+                victoryTeaserIcon.sprite = teaser.icon;
+                victoryTeaserIcon.color = new Color(0.15f, 0.10f, 0.08f, 0.94f);
+                victoryTeaserText.rectTransform.offsetMin = new Vector2(54f, 2f);
+            } else if (starFilledSprite != null) {
+                victoryTeaserIcon.gameObject.SetActive(true);
+                victoryTeaserIcon.sprite = starFilledSprite;
+                victoryTeaserIcon.color = Color.white;
+                victoryTeaserText.rectTransform.offsetMin = new Vector2(54f, 2f);
+            } else {
+                victoryTeaserIcon.gameObject.SetActive(false);
+                victoryTeaserText.rectTransform.offsetMin = new Vector2(16f, 2f);
+            }
+        }
+        victoryTeaserObj.SetActive(true);
+    }
+
+    private void EnsureVictoryPerkBanner() {
+        if (starPerkBannerObj != null || victoryPanel == null) return;
+        TMP_FontAsset hFont = headingFont != null ? headingFont : (victorySummaryText != null ? victorySummaryText.font : TMP_Settings.defaultFontAsset);
+        var banner = MakeEndSliced("StarPerkUnlockedBanner", victoryPanel.transform, headerRibbonSprite, Color.white);
+        var rt = banner.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 1f);
+        rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(0f, 78f);
+        rt.sizeDelta = new Vector2(610f, 64f);
+
+        starPerkBannerText = CreateEndTMP("Text", banner.transform, hFont, headingMat, "", 22f, UIStyleTokens.HeaderTextGold, TextAlignmentOptions.Center);
+        starPerkBannerText.rectTransform.anchorMin = Vector2.zero;
+        starPerkBannerText.rectTransform.anchorMax = Vector2.one;
+        starPerkBannerText.rectTransform.offsetMin = new Vector2(36f, 4f);
+        starPerkBannerText.rectTransform.offsetMax = new Vector2(-36f, -2f);
+        starPerkBannerText.textWrappingMode = TextWrappingModes.NoWrap;
+        starPerkBannerText.enableAutoSizing = true;
+        starPerkBannerText.fontSizeMin = 15f;
+        starPerkBannerText.fontSizeMax = 22f;
+        starPerkBannerObj = banner.gameObject;
+    }
+
+    private void EnsureVictoryTeaser() {
+        if (victoryTeaserObj != null || victoryPanel == null) return;
+        TMP_FontAsset hFont = headingFont != null ? headingFont : (victorySummaryText != null ? victorySummaryText.font : TMP_Settings.defaultFontAsset);
+        var pill = MakeEndSliced("VictoryNextUnlockTeaser", victoryPanel.transform, pillSprite, Color.white);
+        var rt = pill.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(0f, -12f);
+        rt.sizeDelta = new Vector2(440f, 58f);
+
+        var iconGo = new GameObject("TeaserIcon", typeof(RectTransform), typeof(Image));
+        iconGo.layer = victoryPanel.layer;
+        var iconRt = iconGo.GetComponent<RectTransform>();
+        iconRt.SetParent(pill.transform, false);
+        iconRt.anchorMin = new Vector2(0f, 0.5f);
+        iconRt.anchorMax = new Vector2(0f, 0.5f);
+        iconRt.anchoredPosition = new Vector2(30f, 0f);
+        iconRt.sizeDelta = new Vector2(34f, 34f);
+        victoryTeaserIcon = iconGo.GetComponent<Image>();
+        victoryTeaserIcon.preserveAspect = true;
+        victoryTeaserIcon.raycastTarget = false;
+
+        victoryTeaserText = CreateEndTMP("Text", pill.transform, hFont, null, "", 17f, UIStyleTokens.InkEspresso, TextAlignmentOptions.Center);
+        victoryTeaserText.rectTransform.anchorMin = Vector2.zero;
+        victoryTeaserText.rectTransform.anchorMax = Vector2.one;
+        victoryTeaserText.rectTransform.offsetMin = new Vector2(54f, 2f);
+        victoryTeaserText.rectTransform.offsetMax = new Vector2(-16f, -2f);
+        victoryTeaserText.textWrappingMode = TextWrappingModes.NoWrap;
+        victoryTeaserText.enableAutoSizing = true;
+        victoryTeaserText.fontSizeMin = 12f;
+        victoryTeaserText.fontSizeMax = 17f;
+        victoryTeaserObj = pill.gameObject;
+    }
+
+    private void EnsureDefeatNearMissReadout() {
+        if (defeatNearMissObj != null || defeatPanel == null) return;
+        TMP_FontAsset bFont = bodyFont != null ? bodyFont : (defeatSummaryText != null ? defeatSummaryText.font : TMP_Settings.defaultFontAsset);
+        // Parchment well matching FOES / COUNTER ScoutWell style.
+        var well = MakeEndSliced("NearMissReadout", defeatPanel.transform, cardFrameSprite, new Color(0.94f, 0.89f, 0.78f, 1f));
+        var rt = well.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(0f, 166f);
+        rt.sizeDelta = new Vector2(460f, 48f);
+
+        defeatNearMissText = CreateEndTMP("Text", well.transform, bFont, parchmentMat, "", 20f, new Color32(0xA4, 0x28, 0x20, 0xFF), TextAlignmentOptions.Center);
+        defeatNearMissText.rectTransform.anchorMin = Vector2.zero;
+        defeatNearMissText.rectTransform.anchorMax = Vector2.one;
+        defeatNearMissText.rectTransform.offsetMin = new Vector2(18f, 4f);
+        defeatNearMissText.rectTransform.offsetMax = new Vector2(-18f, -4f);
+        defeatNearMissObj = well.gameObject;
+    }
+
+    private static Image MakeEndSliced(string name, Transform parent, Sprite sprite, Color color) {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.layer = parent.gameObject.layer;
+        go.transform.SetParent(parent, false);
+        var img = go.GetComponent<Image>();
+        img.sprite = sprite;
+        img.type = sprite != null && sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+        img.color = color;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    private static TextMeshProUGUI CreateEndTMP(string name, Transform parent, TMP_FontAsset font, Material sharedMat, string text, float size, Color color, TextAlignmentOptions align) {
+        var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+        go.layer = parent.gameObject.layer;
+        go.transform.SetParent(parent, false);
+        var tmp = go.GetComponent<TextMeshProUGUI>();
+        if (font != null) tmp.font = font;
+        if (sharedMat != null) tmp.fontSharedMaterial = sharedMat;
+        tmp.text = text;
+        tmp.fontSize = size;
+        tmp.color = color;
+        tmp.alignment = align;
+        tmp.richText = true;
+        tmp.raycastTarget = false;
+        return tmp;
     }
 
     private void RenderVictorySummary() {
@@ -177,6 +342,17 @@ public class GameEndUI : MonoBehaviour {
         if (defeatTipText != null) defeatTipText.text = tipText;
         if (defeatSummaryText != null) {
             defeatSummaryText.text = $"WAVE {latestReward.waveNumber} FAILED  •  +{latestReward.goldEarned}";
+        }
+        EnsureDefeatNearMissReadout();
+        if (defeatNearMissObj != null && defeatNearMissText != null) {
+            string objName = gameManager != null && !string.IsNullOrEmpty(gameManager.LastDefeatObjectiveName)
+                ? gameManager.LastDefeatObjectiveName
+                : "Enemy Stronghold";
+            float ratio = gameManager != null ? gameManager.LastDefeatObjectiveHpRatio : 0f;
+            defeatNearMissText.text = ratio < 0f
+                ? objName
+                : $"{objName}: {Mathf.Clamp(Mathf.RoundToInt(ratio * 100f), 0, 100)}% HP left";
+            defeatNearMissObj.SetActive(true);
         }
         if (defeatArmoryGlow != null) {
             defeatArmoryGlow.SetActive(UpgradeShopUI.HasAnyAffordableAction(profileManager));

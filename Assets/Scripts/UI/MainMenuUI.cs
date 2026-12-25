@@ -48,6 +48,23 @@ public class MainMenuUI : MonoBehaviour {
     [SerializeField] private Sprite pierceIconSprite;
     [SerializeField] private Sprite bluntIconSprite;
 
+    [Header("Shared Hearthwood Style Assets")]
+    [SerializeField] private Sprite panelParchmentSprite;
+    [SerializeField] private Sprite headerRibbonSprite;
+    [SerializeField] private Sprite cardFrameSprite;
+    [SerializeField] private Sprite pillSprite;
+    [SerializeField] private Sprite btnCrimsonSprite;
+    [SerializeField] private Sprite barFrameSprite;
+    [SerializeField] private Sprite barFillSprite;
+    [SerializeField] private Sprite closeXSprite;
+    [SerializeField] private Sprite lockIconSprite;
+    [SerializeField] private Sprite checkIconSprite;
+    [SerializeField] private TMP_FontAsset headingFont;
+    [SerializeField] private Material headingMat;
+    [SerializeField] private TMP_FontAsset bodyFont;
+    [SerializeField] private Material parchmentMat;
+    [SerializeField] private Material labelMat;
+
     [Header("Buttons")]
     [SerializeField] private Button battleButton;
     [SerializeField] private Image battleButtonBg;
@@ -85,8 +102,21 @@ public class MainMenuUI : MonoBehaviour {
 
     private int selectedWave = 1;
     private bool hasReceivedStateEvent;
+    private Button starPillButton;
+    private GameObject starMilestonesPopup;
+    private Image starPopupProgressFill;
+    private TextMeshProUGUI starPopupHeaderText;
+    private readonly List<(Image rowBg, Image badgeBg, Image statusIcon, TextMeshProUGUI statusText)> starMilestoneRows =
+        new List<(Image, Image, Image, TextMeshProUGUI)>(5);
+
+    private GameObject nextUnlockTeaserObj;
+    private Image nextUnlockTeaserIcon;
+    private TextMeshProUGUI nextUnlockTeaserText;
+    private GameObject wave10NoteObj;
+    private TextMeshProUGUI wave10NoteText;
 
     public bool IsRemoveAdsPopupOpen => removeAdsPopup != null && removeAdsPopup.activeInHierarchy;
+    public bool IsStarMilestonesPopupOpen => starMilestonesPopup != null && starMilestonesPopup.activeInHierarchy;
 
     private void Awake() {
         if (goldCounter != null) goldCounter.ConfigureFormat("{0}");
@@ -100,6 +130,7 @@ public class MainMenuUI : MonoBehaviour {
         if (removeAdsConfirmBtn != null) removeAdsConfirmBtn.onClick.AddListener(OnRemoveAdsConfirmed);
         if (removeAdsCancelBtn != null) removeAdsCancelBtn.onClick.AddListener(CloseRemoveAdsPopup);
         if (removeAdsPopup != null) removeAdsPopup.SetActive(false);
+        WireStarPillButton();
     }
 
     private void OnEnable() {
@@ -143,6 +174,7 @@ public class MainMenuUI : MonoBehaviour {
         HapticsHelper.LightImpact();
         EventBus.Publish(new UIClickEvent());
         CloseRemoveAdsPopup();
+        CloseStarMilestonesPopup();
         howToPlayUI?.Open();
     }
 
@@ -152,11 +184,13 @@ public class MainMenuUI : MonoBehaviour {
         if (menuPanel != null) menuPanel.SetActive(show);
         if (show) {
             CloseRemoveAdsPopup();
+            CloseStarMilestonesPopup();
             if (profileManager != null) selectedWave = profileManager.SelectedWave;
             if (statusNoticeText != null) statusNoticeText.text = string.Empty;
             RefreshUI(false);
         } else {
             CloseRemoveAdsPopup();
+            CloseStarMilestonesPopup();
         }
     }
 
@@ -175,6 +209,7 @@ public class MainMenuUI : MonoBehaviour {
         HapticsHelper.LightImpact();
         EventBus.Publish(new UIClickEvent());
         CloseRemoveAdsPopup();
+        CloseStarMilestonesPopup();
         howToPlayUI?.CloseSilently();
         if (menuPanel != null) menuPanel.SetActive(false);
         gameManager?.StartWave(selectedWave);
@@ -184,6 +219,7 @@ public class MainMenuUI : MonoBehaviour {
         HapticsHelper.LightImpact();
         EventBus.Publish(new UIClickEvent());
         CloseRemoveAdsPopup();
+        CloseStarMilestonesPopup();
         howToPlayUI?.CloseSilently();
         if (upgradeShopUI != null) {
             upgradeShopUI.OpenShop(() => {
@@ -231,6 +267,384 @@ public class MainMenuUI : MonoBehaviour {
         if (removeAdsPopup != null && removeAdsPopup.activeSelf) {
             removeAdsPopup.SetActive(false);
         }
+    }
+
+    public void CloseStarMilestonesPopup() {
+        if (starMilestonesPopup != null && starMilestonesPopup.activeSelf) {
+            starMilestonesPopup.SetActive(false);
+        }
+    }
+
+    private void WireStarPillButton() {
+        if (totalStarsText == null) return;
+        Transform pill = totalStarsText.transform.parent;
+        if (pill == null) return;
+        Image pillImg = pill.GetComponent<Image>();
+        if (pillImg != null) pillImg.raycastTarget = true;
+        starPillButton = pill.GetComponent<Button>();
+        if (starPillButton == null) {
+            starPillButton = pill.gameObject.AddComponent<Button>();
+            if (pillImg != null) starPillButton.targetGraphic = pillImg;
+        }
+        starPillButton.onClick.RemoveListener(OnStarPillClicked);
+        starPillButton.onClick.AddListener(OnStarPillClicked);
+    }
+
+    private void OnStarPillClicked() {
+        HapticsHelper.LightImpact();
+        EventBus.Publish(new UIClickEvent());
+        CloseRemoveAdsPopup();
+        EnsureStarMilestonesPopup();
+        if (starMilestonesPopup == null) return;
+        bool openNext = !starMilestonesPopup.activeSelf;
+        starMilestonesPopup.SetActive(openNext);
+        if (openNext) {
+            RefreshStarMilestonesPopup();
+            starMilestonesPopup.transform.SetAsLastSibling();
+        }
+    }
+
+    private void EnsureStarMilestonesPopup() {
+        if (starMilestonesPopup != null || menuPanel == null) return;
+        TMP_FontAsset hFont = headingFont != null ? headingFont : (totalStarsText != null ? totalStarsText.font : TMP_Settings.defaultFontAsset);
+        TMP_FontAsset bFont = bodyFont != null ? bodyFont : (scoutReportText != null ? scoutReportText.font : hFont);
+
+        var overlay = new GameObject("StarMilestonesPopup", typeof(RectTransform), typeof(Image), typeof(Button));
+        overlay.layer = menuPanel.layer;
+        var overlayRt = overlay.GetComponent<RectTransform>();
+        overlayRt.SetParent(menuPanel.transform, false);
+        StretchFull(overlayRt);
+        overlay.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.10f, 0.78f);
+        overlay.GetComponent<Button>().onClick.AddListener(CloseStarMilestonesPopup);
+
+        // Parchment card frame with corner studs (exact WaveSelectorCard sprite)
+        var card = MakeSlicedImage("Card", overlay.transform, panelParchmentSprite, Color.white);
+        var cardRt = card.rectTransform;
+        cardRt.anchorMin = new Vector2(0.5f, 0.5f);
+        cardRt.anchorMax = new Vector2(0.5f, 0.5f);
+        cardRt.anchoredPosition = new Vector2(0f, -12f);
+        cardRt.sizeDelta = new Vector2(744f, 560f);
+        card.gameObject.AddComponent<UIPanelAnimator>();
+
+        // Wooden ribbon header overlapping top edge (exact ChapterRibbon / VictoryHeader style)
+        var header = MakeSlicedImage("HeaderRibbon", card.transform, headerRibbonSprite, Color.white);
+        var headerRt = header.rectTransform;
+        headerRt.anchorMin = new Vector2(0.5f, 1f);
+        headerRt.anchorMax = new Vector2(0.5f, 1f);
+        headerRt.anchoredPosition = new Vector2(0f, 14f);
+        headerRt.sizeDelta = new Vector2(490f, 74f);
+
+        starPopupHeaderText = CreateRuntimeTMP("Title", header.transform, hFont, headingMat, "STAR MILESTONES  0 / 120", 30f, UIStyleTokens.HeaderTextGold, TextAlignmentOptions.Center);
+        starPopupHeaderText.rectTransform.anchorMin = Vector2.zero;
+        starPopupHeaderText.rectTransform.anchorMax = Vector2.one;
+        starPopupHeaderText.rectTransform.offsetMin = new Vector2(28f, 4f);
+        starPopupHeaderText.rectTransform.offsetMax = new Vector2(-28f, -2f);
+
+        // Red beveled rounded close button with crisp X icon
+        var closeBtnGo = MakeSlicedImage("CloseBtn", card.transform, btnCrimsonSprite, Color.white);
+        closeBtnGo.raycastTarget = true;
+        var closeRt = closeBtnGo.rectTransform;
+        closeRt.anchorMin = new Vector2(1f, 1f);
+        closeRt.anchorMax = new Vector2(1f, 1f);
+        closeRt.anchoredPosition = new Vector2(-24f, -24f);
+        closeRt.sizeDelta = new Vector2(58f, 58f);
+        var closeBtn = closeBtnGo.gameObject.AddComponent<Button>();
+        closeBtn.targetGraphic = closeBtnGo;
+        closeBtnGo.gameObject.AddComponent<UIButtonJuice>();
+        closeBtn.onClick.AddListener(CloseStarMilestonesPopup);
+        if (closeXSprite != null) {
+            var xIcon = CreateIcon("CloseIcon", closeBtnGo.transform, closeXSprite, Vector2.zero, new Vector2(28f, 28f));
+            xIcon.color = UIStyleTokens.CtaWhiteText;
+        } else {
+            var closeLbl = CreateRuntimeTMP("X", closeBtnGo.transform, hFont, headingMat, "X", 28f, UIStyleTokens.CtaWhiteText, TextAlignmentOptions.Center);
+            StretchFull(closeLbl.rectTransform);
+        }
+
+        // Capsule progress bar (exact CampBarBg / CampBarFill sprites) with 5 threshold notches
+        var barBg = MakeSlicedImage("ProgressBg", card.transform, barFrameSprite, Color.white);
+        var barBgRt = barBg.rectTransform;
+        barBgRt.anchorMin = new Vector2(0.5f, 1f);
+        barBgRt.anchorMax = new Vector2(0.5f, 1f);
+        barBgRt.anchoredPosition = new Vector2(0f, -66f);
+        barBgRt.sizeDelta = new Vector2(644f, 34f);
+
+        var barFill = CreateIcon("ProgressFill", barBg.transform, barFillSprite, Vector2.zero, Vector2.zero);
+        var barFillRt = barFill.rectTransform;
+        barFillRt.anchorMin = Vector2.zero;
+        barFillRt.anchorMax = Vector2.one;
+        barFillRt.offsetMin = new Vector2(6f, 6f);
+        barFillRt.offsetMax = new Vector2(-6f, -6f);
+        barFill.color = UIStyleTokens.StarEarned;
+        barFill.preserveAspect = false;
+        if (barFillSprite != null) {
+            barFill.type = Image.Type.Filled;
+            barFill.fillMethod = Image.FillMethod.Horizontal;
+            barFill.fillOrigin = 0;
+        }
+        starPopupProgressFill = barFill;
+
+        var notchTrack = new GameObject("ThresholdNotches", typeof(RectTransform));
+        notchTrack.layer = menuPanel.layer;
+        var notchTrackRt = notchTrack.GetComponent<RectTransform>();
+        notchTrackRt.SetParent(barBg.transform, false);
+        notchTrackRt.anchorMin = Vector2.zero;
+        notchTrackRt.anchorMax = Vector2.one;
+        notchTrackRt.offsetMin = new Vector2(6f, 4f);
+        notchTrackRt.offsetMax = new Vector2(-6f, -4f);
+
+        int maxStars = Mathf.Max(1, PlayerProfileManager.TotalCampaignWaves * CampaignBalance.MaxStars);
+        for (int i = 0; i < StarMilestoneManager.Perks.Length; i++) {
+            float ratio = (float)StarMilestoneManager.Perks[i].requiredStars / maxStars;
+            var notch = new GameObject($"Notch_{StarMilestoneManager.Perks[i].requiredStars}", typeof(RectTransform), typeof(Image), typeof(Outline));
+            notch.layer = menuPanel.layer;
+            var nRt = notch.GetComponent<RectTransform>();
+            nRt.SetParent(notchTrackRt, false);
+            nRt.anchorMin = new Vector2(ratio, 0f);
+            nRt.anchorMax = new Vector2(ratio, 1f);
+            nRt.pivot = new Vector2(0.5f, 0.5f);
+            nRt.anchoredPosition = Vector2.zero;
+            nRt.sizeDelta = new Vector2(4f, 4f);
+            var nImg = notch.GetComponent<Image>();
+            nImg.color = UIStyleTokens.ParchmentFill;
+            nImg.raycastTarget = false;
+            var nOl = notch.GetComponent<Outline>();
+            nOl.effectColor = UIStyleTokens.OutlineEspresso;
+            nOl.effectDistance = new Vector2(1.5f, -1.5f);
+        }
+
+        // 5 rounded 9-slice rows matching ScoutWell / card frame style
+        starMilestoneRows.Clear();
+        for (int i = 0; i < StarMilestoneManager.Perks.Length; i++) {
+            StarMilestonePerk perk = StarMilestoneManager.Perks[i];
+            var row = MakeSlicedImage($"PerkRow_{perk.requiredStars}", card.transform, cardFrameSprite, new Color32(0xE8, 0xD8, 0xB8, 0xFF));
+            var rowRt = row.rectTransform;
+            rowRt.anchorMin = new Vector2(0.5f, 1f);
+            rowRt.anchorMax = new Vector2(0.5f, 1f);
+            rowRt.anchoredPosition = new Vector2(0f, -138f - i * 82f);
+            rowRt.sizeDelta = new Vector2(660f, 70f);
+
+            var badge = MakeSlicedImage("StarBadge", row.transform, pillSprite, UIStyleTokens.WoodHeader);
+            var badgeRt = badge.rectTransform;
+            badgeRt.anchorMin = new Vector2(0f, 0.5f);
+            badgeRt.anchorMax = new Vector2(0f, 0.5f);
+            badgeRt.anchoredPosition = new Vector2(60f, 0f);
+            badgeRt.sizeDelta = new Vector2(96f, 42f);
+
+            if (starFilledSprite != null) {
+                var badgeStar = CreateIcon("StarIcon", badge.transform, starFilledSprite, new Vector2(-24f, 0f), new Vector2(24f, 24f));
+                badgeStar.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                badgeStar.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                var badgeTxt = CreateRuntimeTMP("Req", badge.transform, hFont, headingMat, $"{perk.requiredStars}", 22f, UIStyleTokens.CtaWhiteText, TextAlignmentOptions.Center);
+                badgeTxt.rectTransform.anchorMin = Vector2.zero;
+                badgeTxt.rectTransform.anchorMax = Vector2.one;
+                badgeTxt.rectTransform.offsetMin = new Vector2(30f, 1f);
+                badgeTxt.rectTransform.offsetMax = new Vector2(-8f, -1f);
+            } else {
+                var badgeTxt = CreateRuntimeTMP("Req", badge.transform, hFont, headingMat, $"{perk.requiredStars}", 22f, UIStyleTokens.CtaWhiteText, TextAlignmentOptions.Center);
+                StretchFull(badgeTxt.rectTransform);
+            }
+
+            var titleTmp = CreateRuntimeTMP("PerkTitle", row.transform, hFont, null, perk.shortLabel, 21f, UIStyleTokens.InkEspresso, TextAlignmentOptions.Left);
+            titleTmp.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+            titleTmp.rectTransform.anchorMax = new Vector2(1f, 1f);
+            titleTmp.rectTransform.offsetMin = new Vector2(122f, 0f);
+            titleTmp.rectTransform.offsetMax = new Vector2(-150f, -6f);
+
+            var descTmp = CreateRuntimeTMP("PerkDesc", row.transform, bFont, parchmentMat, perk.description, 14f, UIStyleTokens.InkMuted, TextAlignmentOptions.Left);
+            descTmp.rectTransform.anchorMin = new Vector2(0f, 0f);
+            descTmp.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            descTmp.rectTransform.offsetMin = new Vector2(122f, 6f);
+            descTmp.rectTransform.offsetMax = new Vector2(-150f, 0f);
+            descTmp.enableAutoSizing = true;
+            descTmp.fontSizeMin = 11f;
+            descTmp.fontSizeMax = 14f;
+
+            var statusIcon = CreateIcon("StatusIcon", row.transform, lockIconSprite, Vector2.zero, new Vector2(28f, 28f));
+            statusIcon.rectTransform.anchorMin = new Vector2(1f, 0.5f);
+            statusIcon.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            statusIcon.rectTransform.anchoredPosition = new Vector2(-118f, 0f);
+
+            var statusTxt = CreateRuntimeTMP("Status", row.transform, hFont, null, "LOCKED", 17f, UIStyleTokens.InkMuted, TextAlignmentOptions.Left);
+            statusTxt.rectTransform.anchorMin = new Vector2(1f, 0f);
+            statusTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+            statusTxt.rectTransform.offsetMin = new Vector2(-98f, 0f);
+            statusTxt.rectTransform.offsetMax = new Vector2(-14f, 0f);
+
+            starMilestoneRows.Add((row, badge, statusIcon, statusTxt));
+        }
+
+        starMilestonesPopup = overlay;
+        overlay.SetActive(false);
+    }
+
+    private void RefreshStarMilestonesPopup() {
+        if (profileManager == null || starMilestonesPopup == null) return;
+        int total = profileManager.TotalStars;
+        int max = profileManager.MaxPossibleStars;
+        if (starPopupHeaderText != null) {
+            starPopupHeaderText.text = $"STAR MILESTONES  {total} / {max}";
+        }
+        if (starPopupProgressFill != null) {
+            float ratio = max > 0 ? Mathf.Clamp01((float)total / max) : 0f;
+            if (starPopupProgressFill.sprite != null) {
+                starPopupProgressFill.fillAmount = ratio;
+            } else {
+                var fillRt = starPopupProgressFill.rectTransform;
+                fillRt.anchorMin = Vector2.zero;
+                fillRt.anchorMax = new Vector2(ratio, 1f);
+            }
+        }
+        for (int i = 0; i < starMilestoneRows.Count && i < StarMilestoneManager.Perks.Length; i++) {
+            bool unlocked = total >= StarMilestoneManager.Perks[i].requiredStars;
+            var (rowBg, badgeBg, statusIcon, statusTxt) = starMilestoneRows[i];
+            if (rowBg != null) rowBg.color = unlocked ? new Color32(0xDD, 0xF2, 0xD2, 0xFF) : new Color32(0xE8, 0xD8, 0xB8, 0xFF);
+            if (badgeBg != null) badgeBg.color = unlocked ? UIStyleTokens.CtaGreen : UIStyleTokens.WoodHeader;
+            if (statusIcon != null) {
+                Sprite s = unlocked ? checkIconSprite : lockIconSprite;
+                statusIcon.sprite = s;
+                statusIcon.gameObject.SetActive(s != null);
+            }
+            if (statusTxt != null) {
+                statusTxt.text = unlocked ? "DONE" : $"{StarMilestoneManager.Perks[i].requiredStars - total} LEFT";
+                statusTxt.color = unlocked ? UIStyleTokens.DeltaGreen : UIStyleTokens.InkMuted;
+            }
+        }
+    }
+
+    private void EnsureNextUnlockTeaser() {
+        if (nextUnlockTeaserObj != null || menuPanel == null) return;
+        TMP_FontAsset hFont = headingFont != null ? headingFont : (totalStarsText != null ? totalStarsText.font : TMP_Settings.defaultFontAsset);
+
+        // Rounded parchment capsule pill matching Gold/Stars pills; exact ArmoryShopBtn width (376) with >=16px gap below (-353 -> -371 = 18px).
+        var pill = MakeSlicedImage("NextUnlockTeaser", menuPanel.transform, pillSprite, Color.white);
+        var rt = pill.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(0f, -397f);
+        rt.sizeDelta = new Vector2(376f, 52f);
+
+        nextUnlockTeaserIcon = CreateIcon("TeaserIcon", pill.transform, starFilledSprite, new Vector2(28f, 0f), new Vector2(32f, 32f));
+        nextUnlockTeaserIcon.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+        nextUnlockTeaserIcon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+
+        nextUnlockTeaserText = CreateRuntimeTMP("TeaserText", pill.transform, hFont, null, "", 17f, UIStyleTokens.InkEspresso, TextAlignmentOptions.Center);
+        nextUnlockTeaserText.rectTransform.anchorMin = Vector2.zero;
+        nextUnlockTeaserText.rectTransform.anchorMax = Vector2.one;
+        nextUnlockTeaserText.rectTransform.offsetMin = new Vector2(50f, 2f);
+        nextUnlockTeaserText.rectTransform.offsetMax = new Vector2(-16f, -2f);
+        nextUnlockTeaserText.textWrappingMode = TextWrappingModes.NoWrap;
+        nextUnlockTeaserText.enableAutoSizing = true;
+        nextUnlockTeaserText.fontSizeMin = 12f;
+        nextUnlockTeaserText.fontSizeMax = 17f;
+        nextUnlockTeaserObj = pill.gameObject;
+    }
+
+    private void RefreshNextUnlockTeaser() {
+        if (profileManager == null) return;
+        EnsureNextUnlockTeaser();
+        if (nextUnlockTeaserObj == null) return;
+
+        NextUnlockTeaserInfo teaser = profileManager.GetNextUnlockTeaser(selectedWave);
+        nextUnlockTeaserText.text = teaser.label;
+
+        if (nextUnlockTeaserIcon != null) {
+            if (teaser.isTroop && teaser.icon != null) {
+                nextUnlockTeaserIcon.gameObject.SetActive(true);
+                nextUnlockTeaserIcon.sprite = teaser.icon;
+                // Dark silhouette for next locked troop.
+                nextUnlockTeaserIcon.color = new Color(0.15f, 0.10f, 0.08f, 0.94f);
+                nextUnlockTeaserText.rectTransform.offsetMin = new Vector2(50f, 2f);
+            } else if (starFilledSprite != null) {
+                nextUnlockTeaserIcon.gameObject.SetActive(true);
+                nextUnlockTeaserIcon.sprite = starFilledSprite;
+                nextUnlockTeaserIcon.color = Color.white;
+                nextUnlockTeaserText.rectTransform.offsetMin = new Vector2(50f, 2f);
+            } else {
+                nextUnlockTeaserIcon.gameObject.SetActive(false);
+                nextUnlockTeaserText.rectTransform.offsetMin = new Vector2(16f, 2f);
+            }
+        }
+    }
+
+    private void EnsureWave10SacrificeNote() {
+        if (wave10NoteObj != null || menuPanel == null) return;
+        TMP_FontAsset hFont = headingFont != null ? headingFont : TMP_Settings.defaultFontAsset;
+        TMP_FontAsset bFont = bodyFont != null ? bodyFont : (scoutReportText != null ? scoutReportText.font : hFont);
+
+        // Parchment well matching FOES/COUNTER well, placed cleanly to the right of WaveSelectorCard so it never overlaps ChapterRibbon or GameTitleBanner at 16:9 or 20:9.
+        var note = MakeSlicedImage("Wave10SacrificeNote", menuPanel.transform, cardFrameSprite, new Color(0.94f, 0.89f, 0.78f, 1f));
+        var rt = note.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(540f, 12f);
+        rt.sizeDelta = new Vector2(304f, 154f);
+
+        var title = CreateRuntimeTMP("NoteTitle", note.transform, hFont, null, "BOSS SACRIFICE", 18f, new Color32(0xA4, 0x28, 0x20, 0xFF), TextAlignmentOptions.Center);
+        title.rectTransform.anchorMin = new Vector2(0f, 1f);
+        title.rectTransform.anchorMax = new Vector2(1f, 1f);
+        title.rectTransform.anchoredPosition = new Vector2(0f, -24f);
+        title.rectTransform.sizeDelta = new Vector2(-24f, 28f);
+
+        wave10NoteText = CreateRuntimeTMP("Text", note.transform, bFont, parchmentMat, CampaignBalance.Wave10SacrificeScoutNote, 14f, UIStyleTokens.InkEspresso, TextAlignmentOptions.Center);
+        wave10NoteText.rectTransform.anchorMin = Vector2.zero;
+        wave10NoteText.rectTransform.anchorMax = Vector2.one;
+        wave10NoteText.rectTransform.offsetMin = new Vector2(16f, 14f);
+        wave10NoteText.rectTransform.offsetMax = new Vector2(-16f, -42f);
+        wave10NoteText.textWrappingMode = TextWrappingModes.Normal;
+        wave10NoteText.enableAutoSizing = true;
+        wave10NoteText.fontSizeMin = 11.5f;
+        wave10NoteText.fontSizeMax = 14.5f;
+        wave10NoteObj = note.gameObject;
+        note.gameObject.SetActive(false);
+    }
+
+    private Image MakeSlicedImage(string name, Transform parent, Sprite sprite, Color color) {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.layer = parent.gameObject.layer;
+        go.transform.SetParent(parent, false);
+        var img = go.GetComponent<Image>();
+        img.sprite = sprite;
+        img.type = sprite != null && sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+        img.color = color;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    private Image CreateIcon(string name, Transform parent, Sprite sprite, Vector2 pos, Vector2 size) {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.layer = parent.gameObject.layer;
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        var img = go.GetComponent<Image>();
+        img.sprite = sprite;
+        img.preserveAspect = true;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    private static TextMeshProUGUI CreateRuntimeTMP(string name, Transform parent, TMP_FontAsset font, Material sharedMat, string text, float size, Color color, TextAlignmentOptions align) {
+        var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+        go.layer = parent.gameObject.layer;
+        go.transform.SetParent(parent, false);
+        var tmp = go.GetComponent<TextMeshProUGUI>();
+        if (font != null) tmp.font = font;
+        if (sharedMat != null) tmp.fontSharedMaterial = sharedMat;
+        tmp.text = text;
+        tmp.fontSize = size;
+        tmp.color = color;
+        tmp.alignment = align;
+        tmp.richText = true;
+        tmp.raycastTarget = false;
+        return tmp;
+    }
+
+    private static void StretchFull(RectTransform rt) {
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
     }
 
     public void RefreshUI() => RefreshUI(false);
@@ -281,6 +695,10 @@ public class MainMenuUI : MonoBehaviour {
         RefreshChapterNodes(chapter);
         RefreshSoundVisual();
         RefreshStarsAndScouting(isBossWave);
+        RefreshNextUnlockTeaser();
+        if (starMilestonesPopup != null && starMilestonesPopup.activeSelf) {
+            RefreshStarMilestonesPopup();
+        }
         if (gameManager == null || gameManager.CurrentState == GameState.MainMenu) {
             EventBus.Publish(new ChapterThemeChangedEvent { chapterIndex = chapter });
         }
@@ -349,10 +767,19 @@ public class MainMenuUI : MonoBehaviour {
             totalStarsText.text = $"{profileManager.TotalStars} / {profileManager.MaxPossibleStars}";
         }
 
-        bool showCounter = profileManager == null || profileManager.IsCounterUnlockedForWave(selectedWave);
+        // Counters are always visible (no ??? lock gate per fix brief A3.2).
+        const bool showCounter = true;
         WaveData data = waveManager != null ? waveManager.GetWaveData(selectedWave) : null;
         if (scoutReportText != null) {
-            scoutReportText.text = data != null ? CampaignBalance.BuildScoutReport(data, isBossWave, showCounter) : string.Empty;
+            scoutReportText.textWrappingMode = TextWrappingModes.Normal;
+            scoutReportText.overflowMode = TextOverflowModes.Overflow;
+            scoutReportText.text = data != null ? CampaignBalance.BuildScoutWellCaption(data, isBossWave) : string.Empty;
+        }
+        if (selectedWave == 10) {
+            EnsureWave10SacrificeNote();
+        }
+        if (wave10NoteObj != null) {
+            wave10NoteObj.SetActive(selectedWave == 10);
         }
 
         RefreshVisualScoutRows(data, showCounter);

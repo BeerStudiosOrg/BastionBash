@@ -23,11 +23,14 @@ public class GameManager : MonoBehaviour {
 
     private GameState currentState = GameState.MainMenu;
     private float battleSpeedMultiplier = 1f;
+    private bool lastOutcomeWasDefeat;
 
     public GameState CurrentState => currentState;
     public float BattleSpeedMultiplier => battleSpeedMultiplier;
     public int CurrentWaveNumber => waveManager != null ? waveManager.CurrentWaveNumber : 1;
     public WaveRewardResult LastWaveReward { get; private set; }
+    public string LastDefeatObjectiveName { get; private set; } = string.Empty;
+    public float LastDefeatObjectiveHpRatio { get; private set; }
 
     private void Awake() {
         Application.targetFrameRate = 60;
@@ -65,6 +68,7 @@ public class GameManager : MonoBehaviour {
 
     public void EnterMainMenu() {
         Time.timeScale = 1f;
+        lastOutcomeWasDefeat = false;
         deploymentManager?.ClearActiveTroops();
         waveManager?.AbortWave();
         currentState = GameState.MainMenu;
@@ -122,7 +126,9 @@ public class GameManager : MonoBehaviour {
 
     public void RestartWave() {
         int wave = CurrentWaveNumber;
-        if (monetizationManager != null && monetizationManager.ShouldShowInterstitialAfterWave(wave)) {
+        bool wasDefeat = lastOutcomeWasDefeat;
+        lastOutcomeWasDefeat = false;
+        if (monetizationManager != null && monetizationManager.ShouldShowInterstitialAfterWave(wave, wave, wasDefeat)) {
             monetizationManager.ShowInterstitial(() => StartWave(wave));
         } else {
             StartWave(wave);
@@ -132,7 +138,8 @@ public class GameManager : MonoBehaviour {
     public void StartNextWave() {
         int completedWave = CurrentWaveNumber;
         int nextWave = Mathf.Min(PlayerProfileManager.TotalCampaignWaves, completedWave + 1);
-        if (monetizationManager != null && monetizationManager.ShouldShowInterstitialAfterWave(completedWave)) {
+        lastOutcomeWasDefeat = false;
+        if (monetizationManager != null && monetizationManager.ShouldShowInterstitialAfterWave(completedWave, nextWave, false)) {
             monetizationManager.ShowInterstitial(() => StartWave(nextWave));
         } else {
             StartWave(nextWave);
@@ -141,6 +148,7 @@ public class GameManager : MonoBehaviour {
 
     private void CompleteWaveWin() {
         if (currentState != GameState.WavePlaying) return;
+        lastOutcomeWasDefeat = false;
         ProcessWinProgression();
         EventBus.Publish(new GameStateChangedEvent { state = GameState.WaveWin });
     }
@@ -168,6 +176,15 @@ public class GameManager : MonoBehaviour {
 
     private void CompleteWaveLoss() {
         if (currentState != GameState.WavePlaying) return;
+        lastOutcomeWasDefeat = true;
+        if (waveManager != null) {
+            waveManager.GetCurrentObjectiveStatus(out string objName, out float objRatio);
+            LastDefeatObjectiveName = objName;
+            LastDefeatObjectiveHpRatio = objRatio;
+        } else {
+            LastDefeatObjectiveName = "Enemy Stronghold";
+            LastDefeatObjectiveHpRatio = 0f;
+        }
         currentState = GameState.WaveLost;
         Time.timeScale = 1f;
         monetizationManager?.ShowBanner();

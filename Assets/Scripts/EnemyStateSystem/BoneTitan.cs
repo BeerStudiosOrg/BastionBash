@@ -149,7 +149,7 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         }
 
         if (healthComponent != null) {
-            int maxHp = bossData != null ? bossData.MaxHealth : 3000;
+            int maxHp = bossData != null ? bossData.MaxHealth : 4500;
             healthComponent.Initialize(maxHp);
         }
         if (sortingGroup != null) {

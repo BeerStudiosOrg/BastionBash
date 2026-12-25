@@ -1013,7 +1013,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eba4f2605a74fe441bc7c27409d47177, type: 3}
   m_Name: 
   m_EditorClassIdentifier: SiegeFront.Runtime::UnitHealth
-  maxHealth: 1200
+  maxHealth: 2200
   onHealthChanged:
     m_PersistentCalls:
       m_Calls: []

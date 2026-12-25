@@ -58,29 +58,19 @@ namespace SiegeFront.Tests.PlayMode {
 
             var scout = FindInScene("ScoutReport")?.GetComponent<TMPro.TextMeshProUGUI>();
             Assert.IsNotNull(scout);
-            StringAssert.Contains("SCOUTS", scout.text);
-            StringAssert.Contains("COUNTER", scout.text);
+            StringAssert.Contains("ARMOR:", scout.text);
+            Assert.IsFalse(scout.text.Contains("???"), "Counters are always visible per fix brief A3.2");
 
             var totalStars = FindInScene("TotalStars")?.GetComponent<TMPro.TextMeshProUGUI>();
             Assert.IsNotNull(totalStars);
             StringAssert.Contains("/ 120", totalStars.text);
 
-            // Brand-new save: counter icons must stay hidden until wave is lost once or cleared!
-            Assert.IsFalse(FindInScene("CounterDmgIcon").activeInHierarchy, "Counter icon must be hidden before losing or clearing Wave 1");
-            Assert.IsTrue(FindInScene("CounterLockedBadge").activeInHierarchy, "Locked counter badge must be shown before losing or clearing Wave 1");
-            StringAssert.Contains("???", scout.text);
-
-            // Lose Wave 1 once -> counter unlocks permanently for Wave 1 (but Wave 2 remains locked)
-            var profile = UnityEngine.Object.FindAnyObjectByType<PlayerProfileManager>();
-            profile.RecordWaveDefeat(1);
-            yield return null;
-            Assert.IsTrue(profile.IsCounterUnlockedForWave(1), "Losing Wave 1 once must unlock its counter hint");
-            Assert.IsFalse(profile.IsCounterUnlockedForWave(2), "Wave 2 counter must remain locked");
-            Assert.IsTrue(FindInScene("CounterDmgIcon").activeInHierarchy, "Counter icon must reveal after losing Wave 1 once");
-            Assert.IsFalse(FindInScene("CounterLockedBadge").activeInHierarchy, "Locked badge must hide after losing Wave 1 once");
-            Assert.IsFalse(scout.text.Contains("???"), "Scout report must reveal counter text after losing Wave 1 once");
+            // Counters must ALWAYS be visible on a brand-new save (no ??? lock gate).
+            Assert.IsTrue(FindInScene("CounterDmgIcon").activeInHierarchy, "Counter icon must always be visible");
+            Assert.IsFalse(FindInScene("CounterLockedBadge").activeInHierarchy, "Locked counter badge must stay hidden");
 
             // Next wave arrow on MainMenu WaveSelectorCard must be greyed out / disabled on Wave 1 before clearing Wave 1
+            var profile = UnityEngine.Object.FindAnyObjectByType<PlayerProfileManager>();
             var nextBtn = FindInScene("WaveSelectorCard").transform.Find("NextWaveBtn").GetComponent<Button>();
             Assert.IsFalse(nextBtn.interactable, "NextWaveBtn must be disabled when next wave is locked");
             profile.RecordWaveVictory(1, false, 3);
@@ -182,6 +172,96 @@ namespace SiegeFront.Tests.PlayMode {
             float before = bm.currentEnergy;
             enemy.Kill();
             Assert.AreEqual(before + bm.KillBountyEnergy, bm.currentEnergy, 0.2f, "Killing an enemy must refund bounty energy");
+        }
+
+        [UnityTest]
+        public IEnumerator SpecFeatures_StarTicksPerksPopupTeaserNearMissAndNecromancerCap_Work() {
+            yield return LoadGameSceneFresh();
+
+            var gm = UnityEngine.Object.FindAnyObjectByType<GameManager>();
+            var wm = UnityEngine.Object.FindAnyObjectByType<WaveManager>();
+            var bm = UnityEngine.Object.FindAnyObjectByType<BattleManager>();
+            var profile = UnityEngine.Object.FindAnyObjectByType<PlayerProfileManager>();
+            var mainMenu = UnityEngine.Object.FindAnyObjectByType<MainMenuUI>();
+            var quitUI = UnityEngine.Object.FindAnyObjectByType<QuitUI>();
+
+            // 1. Next-unlock teaser pill & Star Milestones popup on Main Menu
+            var menuTeaser = FindInScene("NextUnlockTeaser")?.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+            Assert.IsNotNull(menuTeaser, "Main Menu must show NextUnlockTeaser");
+            StringAssert.Contains("Knife", menuTeaser.text);
+
+            var starPillBtn = FindInScene("StarCollectionPill")?.GetComponent<Button>();
+            Assert.IsNotNull(starPillBtn, "StarCollectionPill must be clickable");
+            starPillBtn.onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(mainMenu.IsStarMilestonesPopupOpen, "Clicking StarCollectionPill must open Star Milestones popup");
+            quitUI.HandleBackNavigation();
+            yield return null;
+            Assert.IsFalse(mainMenu.IsStarMilestonesPopupOpen, "Back must close Star Milestones popup first");
+
+            // 2. Grant 105+ stars (35 waves x 3 stars) and verify Star Perks apply to BattleManager & Citadel HP
+            for (int w = 1; w <= 35; w++) profile.RecordWaveVictory(w, w % 10 == 0, 3);
+            Assert.AreEqual(105, profile.TotalStars);
+            Assert.AreEqual(1.10f, profile.GoldMultiplier, 0.001f);
+
+            gm.StartWave(1);
+            yield return null;
+            Assert.AreEqual(120, bm.MaxEnergy, "60-Star perk must raise Max Energy to 120");
+            Assert.AreEqual(40f, bm.currentEnergy, 0.5f, "105-Star perk must grant +15 starting energy (25 -> 40)");
+            Assert.AreEqual(2.75f, bm.energyRegenRate, 0.01f, "35-Star perk must boost regen +10% (2.5 -> 2.75)");
+            Assert.AreEqual(Mathf.RoundToInt((900 + 25) * 1.15f), wm.PlayerCave.HealthComponent.MaxHealth, "85-Star perk must boost Citadel HP +15%");
+
+            // 3. Star threshold ticks on PlayerHpPanel at 50% and 80%
+            var tick50 = FindInScene("TwoStarTick_50")?.GetComponent<RectTransform>();
+            var tick80 = FindInScene("ThreeStarTick_80")?.GetComponent<RectTransform>();
+            Assert.IsNotNull(tick50);
+            Assert.IsNotNull(tick80);
+            Assert.AreEqual(0.50f, tick50.anchorMin.x, 0.001f);
+            Assert.AreEqual(0.80f, tick80.anchorMin.x, 0.001f);
+
+            // 4. Near-miss HP readout on Defeat (before boss spawns on regular wave)
+            wm.EnemyCave.HealthComponent.DamageTaken(Mathf.RoundToInt(wm.EnemyCave.HealthComponent.MaxHealth * 0.6f));
+            wm.PlayerCave.HealthComponent.DamageTaken(999999);
+            yield return null;
+            Assert.AreEqual(GameState.WaveLost, gm.CurrentState);
+            var nearMiss = FindInScene("NearMissReadout")?.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+            Assert.IsNotNull(nearMiss, "Defeat modal must show NearMissReadout");
+            StringAssert.Contains("Enemy Stronghold", nearMiss.text);
+            StringAssert.Contains("40% HP left", nearMiss.text);
+
+            // 5. Necromancer living summoned skeleton cap = 8
+            gm.StartWave(30);
+            yield return null;
+            wm.PlayerCave.HealthComponent.Initialize(999999);
+            wm.EnemyCave.HealthComponent.DamageTaken(999999);
+            float wait = 4f;
+            Necromancer necro = null;
+            Time.timeScale = 6f;
+            while (necro == null && wait > 0f) {
+                necro = UnityEngine.Object.FindAnyObjectByType<Necromancer>();
+                wait -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            Assert.IsNotNull(necro, "Necromancer must spawn on Wave 30");
+            necro.HealthComponent.Initialize(99999);
+            necro.ExecuteSummon();
+            necro.ExecuteSummon();
+            necro.ExecuteSummon();
+            Assert.AreEqual(8, necro.LivingSummonCount, "Necromancer must never exceed 8 living summoned skeletons");
+
+            // Kill 3 skeletons and verify summon refills back to 8
+            int killed = 0;
+            foreach (var tb in UnityEngine.Object.FindObjectsByType<TroopBrain>(FindObjectsInactive.Exclude)) {
+                if (tb.TroopFaction == Faction.Enemy && killed < 3) {
+                    tb.Kill();
+                    killed++;
+                }
+            }
+            yield return null;
+            Assert.LessOrEqual(necro.LivingSummonCount, 8);
+            necro.ExecuteSummon();
+            Assert.AreEqual(8, necro.LivingSummonCount, "Dead skeletons must free room under the cap of 8");
         }
 
         private static GameObject FindInScene(string objectName) {

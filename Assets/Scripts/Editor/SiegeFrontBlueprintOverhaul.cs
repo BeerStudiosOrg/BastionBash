@@ -631,9 +631,9 @@ public static class SiegeFrontBlueprintOverhaul {
             waveStars[i] = st;
         }
 
-        // Visual Scout Well (FOES thumbnails + BEST COUNTER damage icon & troop thumbnails!)
+        // Visual Scout Well (FOES thumbnails + BEST COUNTER damage icon & troop thumbnails + 2-line armor/boss note!)
         var scoutWell = MakeImage("ScoutWell", card.transform, sp.cardFrame, new Color(0.94f, 0.89f, 0.78f, 1f), false, true);
-        SetAnchorPos(scoutWell.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(0f, -62f), new Vector2(640f, 88f));
+        SetAnchorPos(scoutWell.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(0f, -66f), new Vector2(640f, 114f));
 
         // Row 1 Left: FOES
         var foesLbl = MakeTMP("FoesLbl", scoutWell.transform, "FOES:", 20f, lilita, parchmentMat, InkMuted, TextAlignmentOptions.Left);
@@ -681,15 +681,15 @@ public static class SiegeFrontBlueprintOverhaul {
         SetAnchorPos(ctrLockTxt.rectTransform, 0.5f, 0.5f, 0.5f, 0.5f, new Vector2(12f, 0f), new Vector2(82f, 28f));
         ctrLocked.gameObject.SetActive(false);
 
-        // Compact readable ScoutReport caption along bottom of well (keeps test contract + adds clarity!)
-        var scoutReportTmp = MakeTMP("ScoutReport", scoutWell.transform, "SCOUTS: 5 foes  •  COUNTER: SLASH", 14.5f, nunitoExtra, parchmentMat, InkMuted, TextAlignmentOptions.Center);
-        SetAnchorPos(scoutReportTmp.rectTransform, 0.5f, 0f, 0.5f, 0f, new Vector2(0f, 16f), new Vector2(616f, 26f));
+        // Compact 2-line ScoutReport caption along bottom of well (non-redundant armor mix & boss counter)
+        var scoutReportTmp = MakeTMP("ScoutReport", scoutWell.transform, "ARMOR: 3 None · 2 Heavy", 14.5f, nunitoExtra, parchmentMat, InkMuted, TextAlignmentOptions.Center);
+        SetAnchorPos(scoutReportTmp.rectTransform, 0.5f, 0f, 0.5f, 0f, new Vector2(0f, 26f), new Vector2(604f, 44f));
         scoutReportTmp.richText = true;
         scoutReportTmp.enableAutoSizing = true;
-        scoutReportTmp.fontSizeMin = 10.5f;
+        scoutReportTmp.fontSizeMin = 11.5f;
         scoutReportTmp.fontSizeMax = 14.5f;
-        scoutReportTmp.overflowMode = TextOverflowModes.Ellipsis;
-        scoutReportTmp.textWrappingMode = TextWrappingModes.NoWrap;
+        scoutReportTmp.overflowMode = TextOverflowModes.Overflow;
+        scoutReportTmp.textWrappingMode = TextWrappingModes.Normal;
 
         // Thicker rounded golden-green Campaign Progress Bar with Crown left & "2 / 40" centered inside!
         var campBg = MakeImage("CampBarBg", card.transform, sp.barFrame, Color.white, false, true);

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BossData
   bossName: Bone Titan
   armorType: 2
-  maxHealth: 3000
+  maxHealth: 4500
   moveSpeed: 0.8
   abilityCooldown: 8
   abilityDamage: 80

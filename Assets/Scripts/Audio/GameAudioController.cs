@@ -154,18 +154,22 @@ public class GameAudioController : MonoBehaviour {
     }
 
     private void HandleSpecialAbility(SpecialAbilityTriggeredEvent evt) {
-        AudioClip clip = evt.abilityKey switch {
-            "boss_horn" => sfxBossHorn,
-            "boss_summon" => sfxBossSummon,
-            "cave_sacrifice" => sfxCaveExplosion,
-            "cave_destroyed" => sfxCaveExplosion,
-            _ => sfxBossSlam
-        };
         if (evt.abilityKey == "boss_slam_telegraph" || evt.abilityKey == "boss_stomp_telegraph" ||
             evt.abilityKey == "boss_cleave_telegraph" || evt.abilityKey == "boss_horn_buff" ||
             evt.abilityKey == "boss_summon_portal") {
             return;
         }
+        if (evt.abilityKey == "cave_sacrifice") {
+            PlaySfx(sfxBossHorn, 0.80f, 0.92f);
+            PlaySfx(sfxCaveExplosion, 0.85f, 1f);
+            return;
+        }
+        AudioClip clip = evt.abilityKey switch {
+            "boss_horn" => sfxBossHorn,
+            "boss_summon" => sfxBossSummon,
+            "cave_destroyed" => sfxCaveExplosion,
+            _ => sfxBossSlam
+        };
         PlaySfx(clip, 0.85f, 1f);
     }
 

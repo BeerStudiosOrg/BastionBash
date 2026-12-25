@@ -10,6 +10,17 @@ public struct WaveRewardResult {
     public int stars;
     public int previousBestStars;
     public int starBonusGold;
+    public int previousTotalStars;
+    public int newTotalStars;
+    public string newlyUnlockedPerkLabel;
+}
+
+public struct NextUnlockTeaserInfo {
+    public bool hasTarget;
+    public bool isTroop;
+    public string troopName;
+    public Sprite icon;
+    public string label;
 }
 
 public class PlayerProfileManager : MonoBehaviour {
@@ -23,12 +34,12 @@ public class PlayerProfileManager : MonoBehaviour {
 
     private static readonly (string troopName, int waveMilestone, int earlyGoldCost)[] UnlockSchedule = {
         ("Man_Sword", 0, 0),
-        ("Man_Knife", 1, 60),
-        ("Man_Spear", 3, 100),
-        ("Man_Bow", 5, 140),
-        ("Man_StoneShield", 8, 200),
-        ("Man_Crossbow", 12, 280),
-        ("Man_StoneHammer", 16, 360)
+        ("Man_Knife", 2, 80),
+        ("Man_Bow", 5, 160),
+        ("Man_StoneShield", 7, 280),
+        ("Man_Spear", 14, 420),
+        ("Man_Crossbow", 19, 600),
+        ("Man_StoneHammer", 27, 850)
     };
 
     public int WavesCleared {
@@ -57,6 +68,56 @@ public class PlayerProfileManager : MonoBehaviour {
         }
     }
     public int MaxPossibleStars => TotalCampaignWaves * CampaignBalance.MaxStars;
+    public float GoldMultiplier => StarMilestoneManager.GetGoldMultiplier(TotalStars);
+    public float EnergyRegenMultiplier => StarMilestoneManager.GetEnergyRegenMultiplier(TotalStars);
+    public int MaxEnergyBonus => StarMilestoneManager.GetMaxEnergyBonus(TotalStars);
+    public float CitadelHpMultiplier => StarMilestoneManager.GetCitadelHpMultiplier(TotalStars);
+    public float StartingEnergyBonus => StarMilestoneManager.GetStartingEnergyBonus(TotalStars);
+
+    public NextUnlockTeaserInfo GetNextUnlockTeaser(int currentWaveNumber) {
+        EnsureInitialized();
+        int clampedWave = Mathf.Clamp(currentWaveNumber, 1, TotalCampaignWaves);
+
+        for (int i = 0; i < UnlockSchedule.Length; i++) {
+            var entry = UnlockSchedule[i];
+            if (IsTroopUnlocked(entry.troopName)) continue;
+
+            int availableOnWave = entry.waveMilestone + 1;
+            int remaining = Mathf.Max(1, availableOnWave - clampedWave);
+            string waveWord = remaining == 1 ? "Wave" : "Waves";
+            Sprite icon = null;
+            for (int t = 0; t < allAvailableTroops.Count; t++) {
+                if (allAvailableTroops[t] != null && allAvailableTroops[t].TroopName == entry.troopName) {
+                    icon = allAvailableTroops[t].TroopIcon;
+                    break;
+                }
+            }
+            return new NextUnlockTeaserInfo {
+                hasTarget = true,
+                isTroop = true,
+                troopName = entry.troopName,
+                icon = icon,
+                label = $"Next Troop: {remaining} {waveWord} to {TroopDisplay.FormatName(entry.troopName)}"
+            };
+        }
+
+        int totalStars = TotalStars;
+        if (StarMilestoneManager.TryGetNextPerk(totalStars, out StarMilestonePerk perk)) {
+            int starsNeeded = perk.requiredStars - totalStars;
+            string starWord = starsNeeded == 1 ? "Star" : "Stars";
+            return new NextUnlockTeaserInfo {
+                hasTarget = true,
+                isTroop = false,
+                label = $"Next Perk: {starsNeeded} {starWord} to {perk.shortLabel}"
+            };
+        }
+
+        return new NextUnlockTeaserInfo {
+            hasTarget = false,
+            isTroop = false,
+            label = "All Troops & Star Perks Unlocked!"
+        };
+    }
 
     public bool IsCounterUnlockedForWave(int waveNumber) {
         EnsureInitialized();
@@ -135,7 +196,7 @@ public class PlayerProfileManager : MonoBehaviour {
     public int GetUpgradeCost(string troopName) {
         int currentLevel = GetTroopLevel(troopName);
         if (currentLevel >= MaxUpgradeLevel) return 0;
-        return 50 * currentLevel;
+        return 70 * currentLevel;
     }
 
     public int GetUnlockGoldCost(string troopName) {
@@ -219,13 +280,29 @@ public class PlayerProfileManager : MonoBehaviour {
         }
         savedData.selectedWave = Mathf.Clamp(waveNumber + 1, 1, MaxReachableWave);
 
+        int previousTotalStars = TotalStars;
         int baseReward = isBossWave ? 150 + waveNumber * 12 : 40 + waveNumber * 8;
-        int totalGold = isFirstClear ? Mathf.RoundToInt(baseReward * 1.5f) : baseReward;
+        int prePerkGold = isFirstClear ? Mathf.RoundToInt(baseReward * 1.5f) : baseReward;
 
         int newStars = RecordStars(waveNumber, stars, out int previousBest);
+        int newTotalStars = TotalStars;
         int starBonus = CampaignBalance.GetStarBonusGold(waveNumber, newStars);
-        totalGold += starBonus;
+        prePerkGold += starBonus;
+
+        // 15-Star Milestone Perk applies +10% on Victory payout (base, first-clear & star bonus), never on Consolation Gold.
+        float goldMult = StarMilestoneManager.GetGoldMultiplier(newTotalStars);
+        int totalGold = goldMult > 1f ? Mathf.RoundToInt(prePerkGold * goldMult) : prePerkGold;
         savedData.gold += totalGold;
+
+        var newPerks = StarMilestoneManager.GetNewlyUnlockedPerks(previousTotalStars, newTotalStars);
+        string perkLabel = string.Empty;
+        if (newPerks.Count > 0) {
+            var labels = new List<string>(newPerks.Count);
+            for (int i = 0; i < newPerks.Count; i++) {
+                labels.Add(newPerks[i].shortLabel);
+            }
+            perkLabel = string.Join(" + ", labels);
+        }
 
         string unlockedTroop = CheckAndApplyMilestoneUnlocks(savedData.wavesCleared);
         SaveAndBroadcast(unlockedTroop);
@@ -237,7 +314,10 @@ public class PlayerProfileManager : MonoBehaviour {
             newlyUnlockedTroopName = unlockedTroop,
             stars = Mathf.Clamp(stars, 0, CampaignBalance.MaxStars),
             previousBestStars = previousBest,
-            starBonusGold = starBonus
+            starBonusGold = starBonus,
+            previousTotalStars = previousTotalStars,
+            newTotalStars = newTotalStars,
+            newlyUnlockedPerkLabel = perkLabel
         };
     }
 

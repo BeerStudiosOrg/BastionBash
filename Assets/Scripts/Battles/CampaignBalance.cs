@@ -9,24 +9,68 @@ using UnityEngine;
 /// </summary>
 public static class CampaignBalance {
     // Enemy units gain HP/damage as the campaign progresses so that upgraded troops stay challenged.
-    // Wave 1 = 1.00x, Wave 40 = ~1.70x HP / ~1.43x damage (player Lv.8 troops are 1.84x).
+    // Wave 1 = 1.00x base, Wave 40 = ~1.70x HP / ~1.43x damage before localWavePressure.
     public const float EnemyHealthGrowthPerWave = 0.018f;
     public const float EnemyDamageGrowthPerWave = 0.011f;
+
+    // 10-wave sawtooth pressure applied per chapter (index = localWave - 1).
+    // Health takes full pressure; damage and spawn rate take softened half-swing.
+    public static readonly float[] LocalWavePressure = {
+        0.80f, // 1: Breather / Showcase
+        0.90f, // 2: Steady Climb
+        1.00f, // 3: Tactical Twist
+        1.12f, // 4: Mid-Chapter Spike
+        0.85f, // 5: Power Fantasy (Rest)
+        1.05f, // 6: Re-Escalation
+        1.12f, // 7: Endurance Push
+        1.22f, // 8: Mini-Climax (Wall)
+        0.95f, // 9: Calm Before the Storm
+        1.25f  // 10: Boss Climax
+    };
+
+    public const float MinEffectiveSpawnInterval = 1.9f;
+    public const float MaxEffectiveSpawnInterval = 6.0f;
 
     // Energy granted to the player for every enemy unit slain while the wave is active.
     public const float KillBountyEnergy = 2f;
 
     // Star thresholds measured on remaining citadel HP when the wave is won.
-    public const float ThreeStarHealthRatio = 0.70f;
-    public const float TwoStarHealthRatio = 0.35f;
+    public const float ThreeStarHealthRatio = 0.80f;
+    public const float TwoStarHealthRatio = 0.50f;
     public const int MaxStars = 3;
 
+    public const string Wave10SacrificeScoutNote =
+        "Destroy the enemy cave early to cancel remaining minions and summon the Boss immediately—or hold back to build your army first.";
+
+    public static float GetLocalWavePressure(int waveNumber) {
+        int clampedWave = Mathf.Max(1, waveNumber);
+        int localIndex = (clampedWave - 1) % LocalWavePressure.Length;
+        return LocalWavePressure[localIndex];
+    }
+
+    public static float GetSoftenedPressure(int waveNumber) {
+        float p = GetLocalWavePressure(waveNumber);
+        return 1f + 0.5f * (p - 1f);
+    }
+
+    public static float GetBaseSpawnInterval(int waveNumber) {
+        return Mathf.Max(2.2f, 5.2f - Mathf.Max(1, waveNumber) * 0.065f);
+    }
+
+    public static float GetEffectiveSpawnInterval(int waveNumber) {
+        float baseInterval = GetBaseSpawnInterval(waveNumber);
+        if (waveNumber <= 1) return baseInterval;
+        return Mathf.Clamp(baseInterval / GetSoftenedPressure(waveNumber), MinEffectiveSpawnInterval, MaxEffectiveSpawnInterval);
+    }
+
     public static float GetEnemyHealthMultiplier(int waveNumber) {
-        return 1f + Mathf.Max(0, waveNumber - 1) * EnemyHealthGrowthPerWave;
+        float baseGrowth = 1f + Mathf.Max(0, waveNumber - 1) * EnemyHealthGrowthPerWave;
+        return baseGrowth * GetLocalWavePressure(waveNumber);
     }
 
     public static float GetEnemyDamageMultiplier(int waveNumber) {
-        return 1f + Mathf.Max(0, waveNumber - 1) * EnemyDamageGrowthPerWave;
+        float baseGrowth = 1f + Mathf.Max(0, waveNumber - 1) * EnemyDamageGrowthPerWave;
+        return baseGrowth * GetSoftenedPressure(waveNumber);
     }
 
     public static int CalculateStars(float citadelHealthRatio) {
@@ -84,6 +128,84 @@ public static class CampaignBalance {
         return BuildScoutReport(wave, isBossWave, true);
     }
 
+    public struct BossScoutInfo {
+        public string bossName;
+        public ArmorType armorType;
+        public DamageType counterDamage;
+    }
+
+    public static bool TryGetBossScoutInfo(WaveData wave, out BossScoutInfo info) {
+        info = default;
+        if (wave == null || !wave.IsBossWave) return false;
+
+        if (wave.BossPrefab != null && wave.BossPrefab.TryGetComponent(out IArmored armored)) {
+            string name = wave.WaveNumber switch {
+                10 => "Slime Queen",
+                20 => "Goblin King",
+                30 => "Necromancer",
+                40 => "Bone Titan",
+                _ => wave.BossPrefab.name
+            };
+            ArmorType armor = armored.Armor;
+            info = new BossScoutInfo {
+                bossName = name,
+                armorType = armor,
+                counterDamage = BestCounterForArmor(armor)
+            };
+            return true;
+        }
+
+        switch (wave.WaveNumber) {
+            case 10:
+                info = new BossScoutInfo { bossName = "Slime Queen", armorType = ArmorType.Light, counterDamage = DamageType.Piercing };
+                return true;
+            case 20:
+                info = new BossScoutInfo { bossName = "Goblin King", armorType = ArmorType.Heavy, counterDamage = DamageType.Blunt };
+                return true;
+            case 30:
+                info = new BossScoutInfo { bossName = "Necromancer", armorType = ArmorType.Unarmored, counterDamage = DamageType.Slashing };
+                return true;
+            case 40:
+                info = new BossScoutInfo { bossName = "Bone Titan", armorType = ArmorType.Heavy, counterDamage = DamageType.Blunt };
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public static DamageType BestCounterForArmor(ArmorType armor) => armor switch {
+        ArmorType.Heavy => DamageType.Blunt,
+        ArmorType.Light => DamageType.Piercing,
+        _ => DamageType.Slashing
+    };
+
+    public static string BuildScoutWellCaption(WaveData wave, bool isBossWave) {
+        ScoutSummary s = Scout(wave);
+        if (s.totalEnemies == 0) return "No enemy units sighted.";
+
+        var parts = new List<string>(3);
+        if (s.unarmored > 0) parts.Add($"{s.unarmored} None");
+        if (s.light > 0) parts.Add($"{s.light} Light");
+        if (s.heavy > 0) parts.Add($"{s.heavy} Heavy");
+
+        var sb = new StringBuilder(160);
+        sb.Append("<color=#5E4533>ARMOR:</color> <color=#332117>")
+          .Append(string.Join(" · ", parts))
+          .Append("</color>");
+
+        if (isBossWave && TryGetBossScoutInfo(wave, out BossScoutInfo bossInfo)) {
+            sb.Append("\n<color=#A42820>BOSS:</color> <color=#332117>")
+              .Append(bossInfo.bossName)
+              .Append(" (</color><color=#5E4533>")
+              .Append(ArmorTypeLabel(bossInfo.armorType))
+              .Append(" → </color><color=")
+              .Append(DamageTypeHexColorOnLight(bossInfo.counterDamage)).Append(">")
+              .Append(DamageTypeLabel(bossInfo.counterDamage).ToUpperInvariant())
+              .Append("</color><color=#332117>)</color>");
+        }
+        return sb.ToString();
+    }
+
     public static string BuildScoutReport(WaveData wave, bool isBossWave, bool showCounter) {
         ScoutSummary s = Scout(wave);
         if (s.totalEnemies == 0) return "Scouts report: no enemy units sighted.";
@@ -93,20 +215,31 @@ public static class CampaignBalance {
         if (s.light > 0) parts.Add($"{s.light} Light Armor");
         if (s.heavy > 0) parts.Add($"{s.heavy} Heavy Armor");
 
-        var sb = new StringBuilder(160);
+        var sb = new StringBuilder(240);
         sb.Append("<color=#5E4533>SCOUTS:</color> <color=#332117>");
         sb.Append(s.totalEnemies).Append(" foes (").Append(string.Join(", ", parts)).Append(")</color>");
         if (isBossWave) sb.Append(" <color=#A42820>+ BOSS</color>");
         sb.Append("  •  <color=#5E4533>COUNTER:</color> ");
-        if (showCounter) {
-            sb.Append("<color=")
-              .Append(DamageTypeHexColorOnLight(s.recommendedDamage)).Append(">")
-              .Append(DamageTypeLabel(s.recommendedDamage).ToUpperInvariant())
-              .Append("</color> <color=#332117>(")
-              .Append(RecommendedTroopsFor(s.recommendedDamage))
-              .Append(")</color>");
-        } else {
-            sb.Append("<color=#7A6654>??? (Lose or clear once)</color>");
+        sb.Append("<color=")
+          .Append(DamageTypeHexColorOnLight(s.recommendedDamage)).Append(">")
+          .Append(DamageTypeLabel(s.recommendedDamage).ToUpperInvariant())
+          .Append("</color> <color=#332117>(")
+          .Append(RecommendedTroopsFor(s.recommendedDamage))
+          .Append(")</color>");
+
+        if (isBossWave && TryGetBossScoutInfo(wave, out BossScoutInfo bossInfo)) {
+            sb.Append("  •  <color=#A42820>")
+              .Append(bossInfo.bossName)
+              .Append("</color> <color=#5E4533>(")
+              .Append(ArmorTypeLabel(bossInfo.armorType))
+              .Append(" → </color><color=")
+              .Append(DamageTypeHexColorOnLight(bossInfo.counterDamage)).Append(">")
+              .Append(DamageTypeLabel(bossInfo.counterDamage).ToUpperInvariant())
+              .Append("</color><color=#5E4533>)</color>");
+        }
+
+        if (isBossWave && wave != null && wave.WaveNumber == 10) {
+            sb.Append("\n<color=#5E4533>").Append(Wave10SacrificeScoutNote).Append("</color>");
         }
         return sb.ToString();
     }

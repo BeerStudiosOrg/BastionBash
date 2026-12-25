@@ -28,39 +28,162 @@ namespace SiegeFront.Tests.EditMode {
         }
 
         [Test]
-        public void EnemyScaling_StartsAtOne_GrowsMonotonically_AndStaysBelowMaxedPlayerTroops() {
-            Assert.AreEqual(1f, CampaignBalance.GetEnemyHealthMultiplier(1), 0.0001f);
-            Assert.AreEqual(1f, CampaignBalance.GetEnemyDamageMultiplier(1), 0.0001f);
+        public void EnemyScaling_SawtoothLocalWavePressure_MatchesSpec() {
+            // Wave 1: H=1.0, p=0.80 -> 0.80 HP; D=1.0, p_half=0.90 -> 0.90 DMG
+            Assert.AreEqual(0.80f, CampaignBalance.GetEnemyHealthMultiplier(1), 0.001f);
+            Assert.AreEqual(0.90f, CampaignBalance.GetEnemyDamageMultiplier(1), 0.001f);
 
-            float prevHp = 0f, prevDmg = 0f;
+            // Worked example from spec §4.2: Wave 8 (p=1.22, p_half=1.11)
+            Assert.AreEqual(1.22f, CampaignBalance.GetLocalWavePressure(8), 0.001f);
+            Assert.AreEqual(1.11f, CampaignBalance.GetSoftenedPressure(8), 0.001f);
+            Assert.AreEqual(1.3737f, CampaignBalance.GetEnemyHealthMultiplier(8), 0.005f);
+            Assert.AreEqual(1.1955f, CampaignBalance.GetEnemyDamageMultiplier(8), 0.005f);
+
+            // Sawtooth dips: Wave 5 (0.85) < Wave 4 (1.12); Wave 11 (0.80) < Wave 10 (1.25)
+            Assert.Less(CampaignBalance.GetEnemyHealthMultiplier(5), CampaignBalance.GetEnemyHealthMultiplier(4));
+            Assert.Less(CampaignBalance.GetEnemyHealthMultiplier(11), CampaignBalance.GetEnemyHealthMultiplier(10));
+
+            // Effective spawn interval stays clamped in [1.9s, 6.0s]
             for (int wave = 1; wave <= PlayerProfileManager.TotalCampaignWaves; wave++) {
-                float hp = CampaignBalance.GetEnemyHealthMultiplier(wave);
-                float dmg = CampaignBalance.GetEnemyDamageMultiplier(wave);
-                Assert.Greater(hp, prevHp);
-                Assert.Greater(dmg, prevDmg);
-                prevHp = hp;
-                prevDmg = dmg;
+                float interval = CampaignBalance.GetEffectiveSpawnInterval(wave);
+                Assert.GreaterOrEqual(interval, 1.9f);
+                Assert.LessOrEqual(interval, 6.0f);
             }
 
-            // Wave 40 enemies must remain weaker than fully upgraded (Lv.10) player troops to keep mastery rewarding.
             float maxedPlayer = TroopBrain.GetUpgradeMultiplier(PlayerProfileManager.MaxUpgradeLevel);
-            Assert.Less(prevHp, maxedPlayer);
-            Assert.Less(prevDmg, maxedPlayer);
             Assert.AreEqual(2.08f, maxedPlayer, 0.001f);
+            Assert.Less(CampaignBalance.GetEnemyDamageMultiplier(40), maxedPlayer);
         }
 
         [Test]
         public void StarRating_ThresholdsAndBonusGold_AreExact() {
             Assert.AreEqual(3, CampaignBalance.CalculateStars(1f));
-            Assert.AreEqual(3, CampaignBalance.CalculateStars(0.70f));
-            Assert.AreEqual(2, CampaignBalance.CalculateStars(0.69f));
-            Assert.AreEqual(2, CampaignBalance.CalculateStars(0.35f));
-            Assert.AreEqual(1, CampaignBalance.CalculateStars(0.34f));
+            Assert.AreEqual(3, CampaignBalance.CalculateStars(0.80f));
+            Assert.AreEqual(2, CampaignBalance.CalculateStars(0.79f));
+            Assert.AreEqual(2, CampaignBalance.CalculateStars(0.50f));
+            Assert.AreEqual(1, CampaignBalance.CalculateStars(0.49f));
             Assert.AreEqual(1, CampaignBalance.CalculateStars(0.01f));
 
             Assert.AreEqual(0, CampaignBalance.GetStarBonusGold(5, 0));
             Assert.AreEqual(20, CampaignBalance.GetStarBonusGold(5, 1));
             Assert.AreEqual(3 * (10 + 40 * 2), CampaignBalance.GetStarBonusGold(40, 3));
+        }
+
+        [Test]
+        public void StarMilestonePerks_UnlockAtExactThresholds_AndBoostVictoryNotDefeat() {
+            Assert.AreEqual(1f, StarMilestoneManager.GetGoldMultiplier(14), 0.001f);
+            Assert.AreEqual(1.10f, StarMilestoneManager.GetGoldMultiplier(15), 0.001f);
+            Assert.AreEqual(1f, StarMilestoneManager.GetEnergyRegenMultiplier(34), 0.001f);
+            Assert.AreEqual(1.10f, StarMilestoneManager.GetEnergyRegenMultiplier(35), 0.001f);
+            Assert.AreEqual(0, StarMilestoneManager.GetMaxEnergyBonus(59));
+            Assert.AreEqual(20, StarMilestoneManager.GetMaxEnergyBonus(60));
+            Assert.AreEqual(1f, StarMilestoneManager.GetCitadelHpMultiplier(84), 0.001f);
+            Assert.AreEqual(1.15f, StarMilestoneManager.GetCitadelHpMultiplier(85), 0.001f);
+            Assert.AreEqual(0f, StarMilestoneManager.GetStartingEnergyBonus(104), 0.001f);
+            Assert.AreEqual(15f, StarMilestoneManager.GetStartingEnergyBonus(105), 0.001f);
+
+            var go = new GameObject("PerkProfile");
+            cleanup.Add(go);
+            var profile = go.AddComponent<PlayerProfileManager>();
+            profile.SetDatabase(LoadPlayerTroops());
+
+            // Earn 3 stars on waves 1..4 (12 stars)
+            for (int w = 1; w <= 4; w++) profile.RecordWaveVictory(w, false, 3);
+            Assert.AreEqual(12, profile.TotalStars);
+            Assert.AreEqual(1f, profile.GoldMultiplier, 0.001f);
+
+            // Earn 3 stars on wave 5 -> hits 15 stars and gets +10% on victory payout!
+            WaveRewardResult w5 = profile.RecordWaveVictory(5, false, 3);
+            Assert.AreEqual(15, profile.TotalStars);
+            StringAssert.Contains("+10% Wave Gold", w5.newlyUnlockedPerkLabel);
+            int expectedPrePerk = Mathf.RoundToInt((40 + 5 * 8) * 1.5f) + CampaignBalance.GetStarBonusGold(5, 3);
+            Assert.AreEqual(Mathf.RoundToInt(expectedPrePerk * 1.10f), w5.goldEarned);
+
+            // Defeat consolation gold must NOT receive the +10% perk
+            WaveRewardResult loss = profile.RecordWaveDefeat(6);
+            Assert.AreEqual(15 + 6 * 2, loss.goldEarned);
+        }
+
+        [Test]
+        public void SpecRoster_UnlocksBossHpAndKeyWaves_MatchSpec() {
+            var go = new GameObject("RosterProfile");
+            cleanup.Add(go);
+            var profile = go.AddComponent<PlayerProfileManager>();
+            profile.SetDatabase(LoadPlayerTroops());
+
+            Assert.AreEqual(0, profile.GetUnlockWaveRequirement("Man_Sword"));
+            Assert.AreEqual(2, profile.GetUnlockWaveRequirement("Man_Knife"));
+            Assert.AreEqual(5, profile.GetUnlockWaveRequirement("Man_Bow"));
+            Assert.AreEqual(7, profile.GetUnlockWaveRequirement("Man_StoneShield"));
+            Assert.AreEqual(14, profile.GetUnlockWaveRequirement("Man_Spear"));
+            Assert.AreEqual(19, profile.GetUnlockWaveRequirement("Man_Crossbow"));
+            Assert.AreEqual(27, profile.GetUnlockWaveRequirement("Man_StoneHammer"));
+
+            Assert.AreEqual(80, profile.GetUnlockGoldCost("Man_Knife"));
+            Assert.AreEqual(160, profile.GetUnlockGoldCost("Man_Bow"));
+            Assert.AreEqual(280, profile.GetUnlockGoldCost("Man_StoneShield"));
+            Assert.AreEqual(420, profile.GetUnlockGoldCost("Man_Spear"));
+            Assert.AreEqual(600, profile.GetUnlockGoldCost("Man_Crossbow"));
+            Assert.AreEqual(850, profile.GetUnlockGoldCost("Man_StoneHammer"));
+
+            var bow = AssetDatabase.LoadAssetAtPath<TroopData>("Assets/ScriptableObjects/PlayerTroops/Man_Bow.asset");
+            var shield = AssetDatabase.LoadAssetAtPath<TroopData>("Assets/ScriptableObjects/PlayerTroops/Man_StoneShield.asset");
+            var spear = AssetDatabase.LoadAssetAtPath<TroopData>("Assets/ScriptableObjects/PlayerTroops/Man_Spear.asset");
+            var xbow = AssetDatabase.LoadAssetAtPath<TroopData>("Assets/ScriptableObjects/PlayerTroops/Man_Crossbow.asset");
+            Assert.AreEqual(ArmorType.Unarmored, bow.ArmorType);
+            Assert.AreEqual(ArmorType.Light, shield.ArmorType);
+            Assert.AreEqual(ArmorType.Light, spear.ArmorType);
+            Assert.Less(spear.Cost, xbow.Cost);
+
+            Assert.AreEqual(1500, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/SlimeQueen.asset").MaxHealth);
+            Assert.AreEqual(2200, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/GoblinKing.asset").MaxHealth);
+            Assert.AreEqual(2800, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/Necromancer.asset").MaxHealth);
+            Assert.AreEqual(4500, AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/BoneTitan.asset").MaxHealth);
+            Assert.Greater(AssetDatabase.LoadAssetAtPath<BossData>("Assets/ScriptableObjects/EnemyTroops/Boss/GoblinKing.asset").AbilityCooldown, 4f);
+
+            var w10 = AssetDatabase.LoadAssetAtPath<WaveData>("Assets/ScriptableObjects/WaveData/Wave10.asset");
+            StringAssert.Contains(CampaignBalance.Wave10SacrificeScoutNote, CampaignBalance.BuildScoutReport(w10, true, true));
+            StringAssert.Contains("Slime Queen", CampaignBalance.BuildScoutReport(w10, true, true));
+
+            var w15 = AssetDatabase.LoadAssetAtPath<WaveData>("Assets/ScriptableObjects/WaveData/Wave15.asset");
+            bool w15HasGw = w15.SpawnList.Exists(s => s.Data != null && s.Data.TroopName == "goblin_warrior");
+            Assert.IsTrue(w15HasGw, "Wave 15 must include goblin_warrior");
+
+            var w28 = AssetDatabase.LoadAssetAtPath<WaveData>("Assets/ScriptableObjects/WaveData/Wave28.asset");
+            int w28StoneSlimes = w28.SpawnList.FindAll(s => s.Data != null && s.Data.TroopName == "stone_slime").Count;
+            Assert.AreEqual(2, w28StoneSlimes, "Wave 28 must include 2 stone_slime crypt guards");
+
+            // Old save keeps its unlocked troops even if ahead of new schedule
+            File.WriteAllText(tempSavePath, "{\"wavesCleared\":1,\"selectedWave\":2,\"gold\":100,\"unlockedTroopNames\":[\"Man_Sword\",\"Man_Knife\"],\"troopLevels\":[{\"troopName\":\"Man_Sword\",\"level\":3}]}");
+            var oldGo = new GameObject("OldSaveProfile");
+            cleanup.Add(oldGo);
+            var oldProfile = oldGo.AddComponent<PlayerProfileManager>();
+            oldProfile.SetDatabase(LoadPlayerTroops());
+            Assert.IsTrue(oldProfile.IsTroopUnlocked("Man_Knife"));
+            Assert.AreEqual(3, oldProfile.GetTroopLevel("Man_Sword"));
+            Assert.AreEqual(210, oldProfile.GetUpgradeCost("Man_Sword"));
+        }
+
+        [Test]
+        public void NextUnlockTeaser_ShowsNextLockedTroopAtWave11_ThenPerkWhenAllUnlocked() {
+            var go = new GameObject("TeaserProfile");
+            cleanup.Add(go);
+            var profile = go.AddComponent<PlayerProfileManager>();
+            profile.SetDatabase(LoadPlayerTroops());
+
+            // Clear Waves 1..10 -> Sword, Knife, Bow, StoneShield unlocked; Spear still locked!
+            for (int w = 1; w <= 10; w++) profile.RecordWaveVictory(w, w % 10 == 0, 3);
+            NextUnlockTeaserInfo t11 = profile.GetNextUnlockTeaser(11);
+            Assert.IsTrue(t11.isTroop, "At Wave 11 with Spear locked, teaser must show next locked troop, not perk");
+            Assert.AreEqual("Man_Spear", t11.troopName);
+            Assert.IsFalse(t11.label.Contains("Man_"), "Teaser must use display name, never Man_*");
+            StringAssert.Contains("4 Waves to Spear", t11.label);
+
+            // Unlock remaining troops -> switches to next Star Milestone Perk
+            for (int w = 11; w <= 28; w++) profile.RecordWaveVictory(w, w % 10 == 0, 3);
+            NextUnlockTeaserInfo tPerk = profile.GetNextUnlockTeaser(29);
+            Assert.IsFalse(tPerk.isTroop);
+            StringAssert.Contains("Next Perk:", tPerk.label);
         }
 
         [Test]

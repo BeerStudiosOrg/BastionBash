@@ -126,25 +126,32 @@ namespace SiegeFront.Tests.EditMode {
                 int startGold = profile.Gold;
                 Assert.IsTrue(profile.IsTroopUnlocked("Man_Sword"));
                 Assert.AreEqual(1, profile.GetTroopLevel("Man_Sword"));
-                Assert.AreEqual(50, profile.GetUpgradeCost("Man_Sword"));
+                Assert.AreEqual(70, profile.GetUpgradeCost("Man_Sword"));
 
+                Assert.IsFalse(profile.TryUpgradeTroop("Man_Sword"), "60 starting gold cannot afford Lv.1->2 upgrade (70g)");
+                profile.AddGold(20);
                 Assert.IsTrue(profile.TryUpgradeTroop("Man_Sword"));
                 Assert.AreEqual(2, profile.GetTroopLevel("Man_Sword"));
-                Assert.AreEqual(startGold - 50, profile.Gold);
+                Assert.AreEqual(startGold + 20 - 70, profile.Gold);
 
-                // First-clear Wave 1 gives 1.5x gold and unlocks Man_Knife
+                // First-clear Wave 1 gives 1.5x gold; Man_Knife unlocks after Wave 2 (available on Wave 3)
                 WaveRewardResult w1First = profile.RecordWaveVictory(1, false);
                 Assert.IsTrue(w1First.isFirstClear);
                 Assert.AreEqual(72, w1First.goldEarned);
-                Assert.AreEqual("Man_Knife", w1First.newlyUnlockedTroopName);
+                Assert.AreEqual(string.Empty, w1First.newlyUnlockedTroopName);
                 Assert.AreEqual(1, profile.WavesCleared);
+                Assert.IsFalse(profile.IsTroopUnlocked("Man_Knife"));
+
+                WaveRewardResult w2First = profile.RecordWaveVictory(2, false);
+                Assert.IsTrue(w2First.isFirstClear);
+                Assert.AreEqual("Man_Knife", w2First.newlyUnlockedTroopName);
                 Assert.IsTrue(profile.IsTroopUnlocked("Man_Knife"));
 
                 // Replaying Wave 1 does not trigger first-clear bonus or advance wavesCleared
                 WaveRewardResult w1Replay = profile.RecordWaveVictory(1, false);
                 Assert.IsFalse(w1Replay.isFirstClear);
                 Assert.AreEqual(48, w1Replay.goldEarned);
-                Assert.AreEqual(1, profile.WavesCleared);
+                Assert.AreEqual(2, profile.WavesCleared);
             } finally {
                 UnityEngine.Object.DestroyImmediate(go);
             }

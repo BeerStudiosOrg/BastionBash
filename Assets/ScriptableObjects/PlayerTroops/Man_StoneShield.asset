@@ -21,5 +21,5 @@ MonoBehaviour:
   attackRange: 1.2
   moveSpeed: 1
   damageType: 0
-  armorType: 2
+  armorType: 1
   prefab: {fileID: 4197467663437553756, guid: eca7209f1b21f9240adc9b2a6fc0d48c, type: 3}

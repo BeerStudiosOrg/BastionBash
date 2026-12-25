@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BossData
   bossName: Goblin King
   armorType: 2
-  maxHealth: 1200
+  maxHealth: 2200
   moveSpeed: 2
   abilityCooldown: 10
   abilityDamage: 0

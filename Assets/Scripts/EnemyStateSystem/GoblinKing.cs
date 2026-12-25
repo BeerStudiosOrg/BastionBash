@@ -155,7 +155,7 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, -1f, nativeFacesLeft: true);
 
         if (healthComponent != null) {
-            int maxHp = bossData != null ? bossData.MaxHealth : 1200;
+            int maxHp = bossData != null ? bossData.MaxHealth : 2200;
             healthComponent.Initialize(maxHp);
         }
         if (sortingGroup != null) {

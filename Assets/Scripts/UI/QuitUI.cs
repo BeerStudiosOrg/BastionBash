@@ -74,6 +74,11 @@ public class QuitUI : MonoBehaviour {
             return;
         }
 
+        if (mainMenuUI != null && mainMenuUI.IsStarMilestonesPopupOpen) {
+            mainMenuUI.CloseStarMilestonesPopup();
+            return;
+        }
+
         if (howToPlayUI != null && howToPlayUI.IsOpen) {
             howToPlayUI.Close();
             return;

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BossData
   bossName: Necromancer
   armorType: 0
-  maxHealth: 1000
+  maxHealth: 2800
   moveSpeed: 1
   abilityCooldown: 15
   abilityDamage: 0

@@ -18,29 +18,27 @@ MonoBehaviour:
     spawnTime: 1.5
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
     spawnTime: 4.48
-  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
+  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
     spawnTime: 5.33
   - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
     spawnTime: 8.13
-  - Data: {fileID: 11400000, guid: 0713cdb9ce1fe9a4f8fc1a3da30d2209, type: 2}
+  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
     spawnTime: 11.11
-  - Data: {fileID: 11400000, guid: c84a4070b627a314ba613051f2de7151, type: 2}
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
     spawnTime: 14.76
   - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
     spawnTime: 15.61
-  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
-    spawnTime: 17.74
-  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
-    spawnTime: 21.39
   - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
-    spawnTime: 24.37
+    spawnTime: 17.74
   - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
+    spawnTime: 21.39
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 24.37
+  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
     spawnTime: 25.22
-  - Data: {fileID: 11400000, guid: 0713cdb9ce1fe9a4f8fc1a3da30d2209, type: 2}
+  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
     spawnTime: 28.02
-  - Data: {fileID: 11400000, guid: c84a4070b627a314ba613051f2de7151, type: 2}
+  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
     spawnTime: 31
-  - Data: {fileID: 11400000, guid: c84a4070b627a314ba613051f2de7151, type: 2}
-    spawnTime: 35.65
   isBossWave: 0
   bossPrefab: {fileID: 0}

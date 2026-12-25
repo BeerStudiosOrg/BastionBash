@@ -23,6 +23,9 @@ public class WaveManager : MonoBehaviour {
     [SerializeField] private float minLaneY = BattlefieldBounds.DefaultMinLaneY;
     [SerializeField] private float maxLaneY = BattlefieldBounds.DefaultMaxLaneY;
 
+    [Header("Dependencies")]
+    [SerializeField] private PlayerProfileManager profileManager;
+
     [Header("Boss Minion Dependencies")]
     [Tooltip("Assign the TroopData for the boss's summons so the WaveManager can pass the correct pool to them.")]
     [SerializeField] private TroopData smallSlimeData;
@@ -34,6 +37,8 @@ public class WaveManager : MonoBehaviour {
     private List<WaveData> runtimeWaves;
     private readonly List<TroopBrain> activeEnemyTroops = new List<TroopBrain>(48);
     private IBossController activeBoss;
+    private UnitHealth activeBossHealth;
+    private string activeBossName = string.Empty;
 
     private float waveTimer;
     private float totalSpawnDuration;
@@ -63,6 +68,33 @@ public class WaveManager : MonoBehaviour {
     public CaveBase PlayerCave => playerCave;
     public CaveBase EnemyCave => enemyCave;
 
+    public void GetCurrentObjectiveStatus(out string objectiveName, out float healthRatio) {
+        if (isBossWave && bossHasSpawned && activeBossHealth != null && activeBossHealth.MaxHealth > 0 && !activeBossHealth.IsDead) {
+            objectiveName = string.IsNullOrEmpty(activeBossName) ? "Boss" : activeBossName;
+            healthRatio = Mathf.Clamp01((float)activeBossHealth.CurrentHealth / activeBossHealth.MaxHealth);
+            return;
+        }
+        if (isBossWave && bossHasSpawned) {
+            // Boss already defeated, remaining summons killed the citadel (Stronghold was already sacrificed).
+            int remaining = Mathf.Max(1, activeEnemyCount);
+            objectiveName = remaining == 1 ? "1 enemy left" : $"{remaining} enemies left";
+            healthRatio = -1f;
+            return;
+        }
+        if (isBossWave && bossSacrificeTriggered) {
+            objectiveName = "Boss incoming";
+            healthRatio = -1f;
+            return;
+        }
+        if (enemyCave != null && enemyCave.HealthComponent != null && enemyCave.HealthComponent.MaxHealth > 0) {
+            objectiveName = "Enemy Stronghold";
+            healthRatio = Mathf.Clamp01((float)enemyCave.HealthComponent.CurrentHealth / enemyCave.HealthComponent.MaxHealth);
+            return;
+        }
+        objectiveName = "Enemy Stronghold";
+        healthRatio = 0f;
+    }
+
     public WaveData GetWaveData(int waveNumber) {
         if (runtimeWaves == null || waveNumber < 1 || waveNumber > runtimeWaves.Count) return null;
         return runtimeWaves[waveNumber - 1];
@@ -73,6 +105,12 @@ public class WaveManager : MonoBehaviour {
         EventBus.Subscribe<UnitSpawnedEvent>(HandleUnitSpawned);
         EventBus.Subscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Subscribe<EnemyCaveBreachedEvent>(HandleEnemyCaveBreached);
+        EventBus.Subscribe<BossSpawnedEvent>(HandleBossSpawned);
+    }
+
+    private void HandleBossSpawned(BossSpawnedEvent evt) {
+        activeBossName = evt.bossName;
+        activeBossHealth = evt.health;
     }
 
     private void HandleEnemyCaveBreached(EnemyCaveBreachedEvent evt) {
@@ -95,6 +133,7 @@ public class WaveManager : MonoBehaviour {
             activeEnemyCount = Mathf.Max(0, activeEnemyCount - 1);
             if (deathEvent.isBoss) {
                 activeBoss = null;
+                activeBossHealth = null;
             }
         }
     }
@@ -136,9 +175,13 @@ public class WaveManager : MonoBehaviour {
         EventBus.Unsubscribe<UnitSpawnedEvent>(HandleUnitSpawned);
         EventBus.Unsubscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Unsubscribe<EnemyCaveBreachedEvent>(HandleEnemyCaveBreached);
+        EventBus.Unsubscribe<BossSpawnedEvent>(HandleBossSpawned);
     }
 
     private void Awake() {
+        if (profileManager == null) {
+            profileManager = FindAnyObjectByType<PlayerProfileManager>();
+        }
         activeWaveQueue = new Queue<TroopSpawnData>();
 
         runtimeWaves = new List<WaveData>();
@@ -229,6 +272,8 @@ public class WaveManager : MonoBehaviour {
             }
             activeBoss = null;
         }
+        activeBossHealth = null;
+        activeBossName = string.Empty;
         activeEnemyCount = 0;
     }
 
@@ -320,8 +365,43 @@ public class WaveManager : MonoBehaviour {
         totalScheduledSpawns = 0;
         enemyHealthMultiplier = CampaignBalance.GetEnemyHealthMultiplier(waveNumber);
         enemyDamageMultiplier = CampaignBalance.GetEnemyDamageMultiplier(waveNumber);
-        foreach (var spawn in sortedSpawns) {
-            if (spawn.Data == null) continue;
+
+        // Wave 1 keeps its fixed tutorial timing; later waves apply softened localWavePressure to lead gaps
+        // while preserving tight 0.85s paired support escort offsets.
+        float intervalRatio = 1f;
+        if (waveNumber > 1) {
+            float baseInterval = CampaignBalance.GetBaseSpawnInterval(waveNumber);
+            float effectiveInterval = CampaignBalance.GetEffectiveSpawnInterval(waveNumber);
+            intervalRatio = baseInterval > 0.001f ? effectiveInterval / baseInterval : 1f;
+        }
+
+        float prevAuthoredLeadTime = 0f;
+        float prevScaledLeadTime = 0f;
+        bool hasLead = false;
+        foreach (var rawSpawn in sortedSpawns) {
+            if (rawSpawn.Data == null) continue;
+            TroopSpawnData spawn = rawSpawn;
+            if (waveNumber > 1) {
+                if (!hasLead) {
+                    prevAuthoredLeadTime = rawSpawn.spawnTime;
+                    prevScaledLeadTime = rawSpawn.spawnTime;
+                    hasLead = true;
+                } else {
+                    float offsetFromLead = rawSpawn.spawnTime - prevAuthoredLeadTime;
+                    if (offsetFromLead <= 1.0f) {
+                        spawn.spawnTime = prevScaledLeadTime + offsetFromLead;
+                    } else {
+                        float scaledGap = Mathf.Clamp(
+                            offsetFromLead * intervalRatio,
+                            CampaignBalance.MinEffectiveSpawnInterval,
+                            CampaignBalance.MaxEffectiveSpawnInterval
+                        );
+                        prevAuthoredLeadTime = rawSpawn.spawnTime;
+                        prevScaledLeadTime += scaledGap;
+                        spawn.spawnTime = prevScaledLeadTime;
+                    }
+                }
+            }
             totalScheduledSpawns++;
             activeWaveQueue.Enqueue(spawn);
             if (spawn.spawnTime > totalSpawnDuration) totalSpawnDuration = spawn.spawnTime;
@@ -354,7 +434,10 @@ public class WaveManager : MonoBehaviour {
 
     private void ConfigureCavesForWave(int waveNumber, int chapterIndex) {
         if (playerCave != null) {
-            int playerCaveHp = 900 + waveNumber * 25;
+            if (profileManager == null) profileManager = FindAnyObjectByType<PlayerProfileManager>();
+            int stars = profileManager != null ? profileManager.TotalStars : 0;
+            int basePlayerCaveHp = 900 + waveNumber * 25;
+            int playerCaveHp = Mathf.RoundToInt(basePlayerCaveHp * StarMilestoneManager.GetCitadelHpMultiplier(stars));
             playerCave.ResetCave(playerCaveHp);
         }
 

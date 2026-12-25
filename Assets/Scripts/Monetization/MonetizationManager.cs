@@ -210,7 +210,13 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     }
 
     public bool ShouldShowInterstitialAfterWave(int waveNumber) {
+        return ShouldShowInterstitialAfterWave(waveNumber, -1, false);
+    }
+
+    public bool ShouldShowInterstitialAfterWave(int waveNumber, int nextWaveNumber, bool isAfterDefeat) {
         if (IsRemoveAdsActive) return false;
+        if (isAfterDefeat) return false;
+        if (nextWaveNumber > 0 && nextWaveNumber % 10 == 0) return false;
         if (waveNumber < 3) return false;
 
         wavesSinceInterstitial++;

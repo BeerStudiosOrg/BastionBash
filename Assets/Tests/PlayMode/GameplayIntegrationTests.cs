@@ -133,7 +133,7 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.AreEqual(GameState.WaveWin, gm.CurrentState);
             Assert.AreEqual(1, profile.WavesCleared);
             Assert.Greater(profile.Gold, goldBeforeWin);
-            Assert.IsTrue(profile.IsTroopUnlocked("Man_Knife"));
+            Assert.IsFalse(profile.IsTroopUnlocked("Man_Knife"), "Man_Knife unlocks after Wave 2 (available on Wave 3)");
             Assert.IsTrue(FindInScene("VictoryPanel").activeInHierarchy, "VictoryPanel should appear on WaveWin");
         }
 
@@ -224,9 +224,11 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.IsFalse(mm.ShouldShowInterstitialAfterWave(1));
             Assert.IsFalse(mm.ShouldShowInterstitialAfterWave(2));
 
-            // Every 3rd wave >= 3 shows interstitial
+            // Every 3rd wave >= 3 shows interstitial (unless right after defeat or before a boss wave)
             Assert.IsFalse(mm.ShouldShowInterstitialAfterWave(3));
             Assert.IsFalse(mm.ShouldShowInterstitialAfterWave(4));
+            Assert.IsFalse(mm.ShouldShowInterstitialAfterWave(5, 6, isAfterDefeat: true), "No interstitial right after Defeat");
+            Assert.IsFalse(mm.ShouldShowInterstitialAfterWave(9, 10, isAfterDefeat: false), "No interstitial before boss wave 10");
             Assert.IsTrue(mm.ShouldShowInterstitialAfterWave(5));
 
             // Purchase Remove Ads permanently hides banner and disables interstitials
@@ -448,9 +450,11 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.IsNotNull(shopPanel);
             Assert.IsTrue(shopPanel.activeInHierarchy, "UpgradeShopPanel should open when Armory is clicked");
 
+            Assert.IsFalse(profile.TryUpgradeTroop("Man_Sword"), "60 starting gold cannot afford Lv.1->2 (70g)");
+            profile.AddGold(20);
             Assert.IsTrue(profile.TryUpgradeTroop("Man_Sword"));
             Assert.AreEqual(swordStartLevel + 1, profile.GetTroopLevel("Man_Sword"));
-            Assert.Less(profile.Gold, startGold);
+            Assert.AreEqual(startGold + 20 - 70, profile.Gold);
 
             shopUI.CloseShop();
             yield return null;

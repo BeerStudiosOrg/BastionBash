@@ -88,16 +88,17 @@ public static class SiegeFrontWaveAuthoring {
         bool isBoss = (wave % 10 == 0);
 
         int squadCount = isBoss ? 5 + chapter : Mathf.Clamp(3 + (wave / 4), 4, 14);
-        float baseInterval = Mathf.Max(2.2f, 5.2f - wave * 0.065f);
+        float baseInterval = CampaignBalance.GetBaseSpawnInterval(wave);
+        bool isCombinedArms = IsCombinedArmsWave(wave);
         float t = 1.5f;
 
         for (int i = 0; i < squadCount; i++) {
-            string unitKey = PickChapterUnitKey(chapter, localWave, i, isBoss);
+            string unitKey = PickLeadUnitKey(wave, chapter, localWave, i, squadCount, isBoss);
             list.Add(Entry(enemies, unitKey, t));
 
-            // Add paired escort every few beats in later chapters for tactical composition checks
-            if (wave >= 6 && i % 3 == 1 && !isBoss) {
-                string supportKey = PickSupportUnitKey(chapter, localWave, i);
+            // Starting at Wave 6, every third squad (and ALL squads in Combined Arms waves) spawns a paired escort 0.85s later.
+            if (!isBoss && wave >= 6 && (isCombinedArms || i % 3 == 1)) {
+                string supportKey = PickSupportUnitKey(wave, chapter, localWave, i);
                 if (!string.IsNullOrEmpty(supportKey)) {
                     list.Add(Entry(enemies, supportKey, t + 0.85f));
                 }
@@ -106,69 +107,114 @@ public static class SiegeFrontWaveAuthoring {
             t += baseInterval * (i % 2 == 0 ? 0.9f : 1.1f);
         }
 
-        // Mini climax wave right before boss transition or fortress push
-        if (!isBoss && localWave >= 5) {
-            string anchorKey = chapter switch {
-                0 => wave >= 8 ? "slime_king" : "stone_slime",
-                1 => wave >= 17 ? "stone_slime" : "goblin_warrior",
-                2 => wave >= 27 ? "slime_king" : "skull_warrior",
-                _ => "slime_king"
-            };
-            list.Add(Entry(enemies, anchorKey, t + 1.0f));
-        }
-
         return list;
     }
 
-    private static string PickChapterUnitKey(int chapter, int localWave, int step, bool isBossWave) {
-        switch (chapter) {
-            case 0: // Ch.1 Slime Mire (Waves 1-10)
-                if (isBossWave) return (step % 2 == 0) ? "slime" : "stone_slime";
-                if (localWave <= 3) return (step % 3 == 2) ? "slime" : "goblin";
-                if (localWave <= 6) return (step % 3) switch { 0 => "goblin", 1 => "slime", _ => "goblin_warrior" };
-                return (step % 4) switch { 0 => "slime", 1 => "goblin_warrior", 2 => "stone_slime", _ => "goblin_archer" };
+    private static bool IsCombinedArmsWave(int wave) {
+        return wave == 6 || wave == 14 || wave == 17 || wave == 27 || wave == 32 || wave == 36 || wave == 37;
+    }
 
-            case 1: // Ch.2 Goblin Stronghold (Waves 11-20)
-                if (isBossWave) return (step % 3) switch { 0 => "goblin", 1 => "goblin_warrior", _ => "goblin_archer" };
-                return (step % 4) switch {
-                    0 => "goblin",
-                    1 => localWave >= 4 ? "goblin_warrior" : "goblin",
-                    2 => "goblin_archer",
-                    _ => localWave >= 6 ? "stone_slime" : "goblin_warrior"
-                };
+    private static string PickLeadUnitKey(int wave, int chapter, int localWave, int step, int squadCount, bool isBossWave) {
+        switch (wave) {
+            // Chapter 1: Slime Mire (Waves 1-10)
+            case 2: return step % 2 == 0 ? "goblin" : "slime";                               // Balanced: basic Slimes & Goblins
+            case 3: return step == squadCount - 2 ? "slime" : "goblin";                      // Swarm Rush: mostly Goblins, few Slimes
+            case 4: return step % 2 == 0 ? "goblin" : "slime";                               // Balanced Spike: faster Goblin + Slime
+            case 5: return "goblin";                                                         // Swarm Rush Rest: soft Goblin pack
+            case 6: return "goblin";                                                         // Combined Arms: Goblins + Goblin Archers
+            case 7: return step % 2 == 0 ? "slime" : "goblin_archer";                        // Ranged Line: Slime screens + Goblin Archers
+            case 8:                                                                          // Anchor Push: Stone Slime + Slime King anchor
+                if (step == squadCount - 1) return "slime_king";
+                return step % 2 == 1 ? "stone_slime" : "slime";
+            case 9: return (step % 2 == 1) ? "stone_slime" : "slime";                        // Calm: Slime & Stone Slime preview
+            case 10: return (step % 2 == 0) ? "slime" : "stone_slime";                       // Boss Siege: Slimes + Stone Slime
 
-            case 2: // Ch.3 Necropolis Crypt (Waves 21-30)
-                if (isBossWave) return (step % 3) switch { 0 => "skull", 1 => "skull_warrior", _ => "skull_archer" };
-                return (step % 5) switch {
-                    0 => "skull",
-                    1 => "skull_warrior",
-                    2 => "skull_archer",
-                    3 => localWave >= 4 ? "slime" : "skull",
-                    _ => localWave >= 7 ? "slime_king" : "skull_warrior"
-                };
+            // Chapter 2: Goblin Stronghold (Waves 11-20)
+            case 11: return "goblin";                                                        // Breather: basic Goblins
+            case 12: return (step % 3 == 2) ? "goblin_archer" : "goblin";                    // Climb: Goblins + Goblin Archers
+            case 13: return (step % 3 == 0) ? "goblin" : "goblin_archer";                    // Ranged Line: heavy Goblin Archer volleys
+            case 14: return "goblin_warrior";                                                // Combined Arms: Warriors + Archer escorts
+            case 15: return (step % 3 == 2) ? "goblin" : "goblin_warrior";                   // Rest (Spear showcase): Warriors + Goblin packs
+            case 16: return "goblin_warrior";                                                // Armored Phalanx: Goblin Warriors leading
+            case 17: return "goblin_warrior";                                                // Combined Arms: rapid Warrior + Archer trains
+            case 18: return (step % 3 == 2) ? "goblin_archer" : "goblin_warrior";            // Anchor Push: Warrior walls + dual Archers
+            case 19: return (step % 3) switch { 0 => "goblin", 1 => "goblin_warrior", _ => "goblin_archer" }; // Calm rehearsal
+            case 20: return (step % 3) switch { 0 => "goblin", 1 => "goblin_warrior", _ => "goblin_archer" }; // Boss Siege
 
-            default: // Ch.4 Obsidian Citadel (Waves 31-40)
-                if (isBossWave) {
-                    return (step % 4) switch { 0 => "stone_slime", 1 => "skull_warrior", 2 => "goblin_archer", _ => "slime_king" };
-                }
-                return (step % 6) switch {
-                    0 => "skull",
-                    1 => "goblin_warrior",
-                    2 => "skull_archer",
-                    3 => "stone_slime",
-                    4 => "skull_warrior",
-                    _ => localWave >= 5 ? "slime_king" : "goblin_archer"
-                };
+            // Chapter 3: Necropolis Crypt (Waves 21-30)
+            case 21: return "skull";                                                         // Breather: basic Skulls
+            case 22: return (step % 3 == 2) ? "skull_archer" : "skull";                      // Climb: Skulls + Skull Archers
+            case 23: return "skull";                                                         // Swarm Rush: relentless basic Skull tide
+            case 24: return (step % 3 == 0) ? "skull" : "skull_archer";                      // Ranged Line: Skull screens + Skull Archers
+            case 25: return (step % 2 == 0) ? "skull_warrior" : "skull_archer";              // Rest (Crossbow showcase): Archers + Warriors
+            case 26: return "skull_warrior";                                                 // Armored Phalanx: Skull Warriors pushing
+            case 27: return "skull_warrior";                                                 // Combined Arms: Skull Warrior + Archer escorts
+            case 28:                                                                         // Anchor Push: Skull Warriors + 2 Stone Slimes
+                if (step == 3 || step == 8) return "stone_slime";
+                return "skull_warrior";
+            case 29: return (step % 3) switch { 0 => "skull", 1 => "skull_warrior", _ => "skull_archer" }; // Calm rehearsal
+            case 30: return (step % 3) switch { 0 => "skull", 1 => "skull_warrior", _ => "skull_archer" }; // Boss Siege
+
+            // Chapter 4: Obsidian Citadel (Waves 31-40)
+            case 31: return (step % 3) switch { 0 => "slime", 1 => "goblin", _ => "skull" }; // Breather: mixed basic Slime/Goblin/Skull
+            case 32: return "goblin_warrior";                                                // Combined Arms: Goblin Warriors + Skull Archers
+            case 33: return (step % 2 == 0) ? "stone_slime" : "skull_warrior";               // Armored Phalanx: Stone Slime + Skull Warrior wall
+            case 34: return (step % 3) switch { 0 => "stone_slime", 1 => "goblin_archer", _ => "skull_archer" }; // Ranged Line
+            case 35: return (step % 2 == 0) ? "goblin" : "skull";                            // Swarm Rush Rest: Goblin + Skull swarm
+            case 36: return (step % 3) switch { 0 => "slime_king", 1 => "stone_slime", _ => "skull_warrior" }; // Combined Arms
+            case 37: return (step % 4) switch { 0 => "skull", 1 => "goblin_warrior", 2 => "stone_slime", _ => "skull_warrior" }; // Combined Arms
+            case 38: return (step % 3) switch { 0 => "slime_king", 1 => "stone_slime", _ => "skull_warrior" }; // Anchor Push gauntlet
+            case 39: return (step % 4) switch { 0 => "stone_slime", 1 => "skull_warrior", 2 => "goblin_archer", _ => "slime_king" }; // Calm rehearsal
+            case 40: return (step % 4) switch { 0 => "stone_slime", 1 => "skull_warrior", 2 => "goblin_archer", _ => "slime_king" }; // Final Boss Siege
+            default:
+                return "goblin";
         }
     }
 
-    private static string PickSupportUnitKey(int chapter, int localWave, int step) {
-        return chapter switch {
-            0 => localWave >= 8 ? "goblin_archer" : "goblin",
-            1 => step % 2 == 0 ? "goblin_archer" : "goblin",
-            2 => step % 2 == 0 ? "skull_archer" : "skull",
-            _ => step % 2 == 0 ? "goblin_archer" : "skull_archer"
-        };
+    private static string PickSupportUnitKey(int wave, int chapter, int localWave, int step) {
+        switch (wave) {
+            case 6:
+            case 7:
+            case 12:
+            case 13:
+            case 14:
+            case 16:
+            case 17:
+            case 18:
+            case 19:
+                return "goblin_archer";
+            case 8:
+                return "stone_slime";
+            case 9:
+                return "slime";
+            case 11:
+                return "goblin";
+            case 15:
+                return "goblin_warrior";
+            case 21:
+            case 23:
+                return "skull";
+            case 22:
+            case 24:
+            case 25:
+            case 26:
+            case 27:
+            case 28:
+            case 29:
+                return "skull_archer";
+            case 31:
+                return "skull";
+            case 32:
+                return "skull_archer";
+            case 33:
+                return step % 2 == 0 ? "stone_slime" : "skull_warrior";
+            case 34:
+                return step % 2 == 0 ? "goblin_archer" : "skull_archer";
+            case 35:
+                return step % 2 == 0 ? "skull" : "goblin";
+            default:
+                return step % 2 == 0 ? "goblin_archer" : "skull_archer";
+        }
     }
 
     private static TroopSpawnData Entry(Dictionary<string, TroopData> lookup, string name, float spawnTime) {

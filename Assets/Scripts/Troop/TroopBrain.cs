@@ -105,6 +105,7 @@ public class TroopBrain : MonoBehaviour, IArmored {
     /// </summary>
     public void Initialize(TroopPool pool, LayerMask targetLayerMask, float dir, Faction faction, int upgradeLevel,
         float enemyHealthMultiplier, float enemyDamageMultiplier) {
+        SpawnGeneration++;
         myPool = pool;
         myFaction = faction;
         combatHalted = false;
@@ -165,6 +166,9 @@ public class TroopBrain : MonoBehaviour, IArmored {
 
     public bool IsAlive => state != TroopState.Dead && gameObject.activeInHierarchy &&
                            healthComponent != null && !healthComponent.IsDead;
+
+    /// <summary>Incremented on every pool activation so summon caps ignore recycled units.</summary>
+    public int SpawnGeneration { get; private set; }
 
     /// <summary>Kills the unit through the normal death path (animation, VFX, events, pool return).</summary>
     public void Kill() {

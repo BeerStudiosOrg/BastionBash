@@ -27,8 +27,10 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     [SerializeField] private Transform staffOrb;
 
     [Header("Summon & Siege Tuning")]
+    public const int MaxLivingSkeletons = 8;
     [SerializeField] private float castAnimationDuration = 1.0f;
     [SerializeField] private int skeletonsToSummon = 4;
+    [SerializeField] private int maxLivingSkeletons = MaxLivingSkeletons;
     [SerializeField] private float summonRadius = 2f;
     [SerializeField] private float stopPositionX = BattlefieldBounds.DefaultBossStopX;
     [SerializeField] private float engageRange = 2.65f;
@@ -43,7 +45,24 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     public UnitHealth HealthComponent => healthComponent;
 
     private TroopPool skeletonPool;
+    private readonly System.Collections.Generic.List<(TroopBrain unit, int generation)> livingSummons = new System.Collections.Generic.List<(TroopBrain, int)>(MaxLivingSkeletons);
     private IState currentState;
+
+    public int LivingSummonCount {
+        get {
+            PruneLivingSummons();
+            return livingSummons.Count;
+        }
+    }
+
+    private void PruneLivingSummons() {
+        for (int i = livingSummons.Count - 1; i >= 0; i--) {
+            var entry = livingSummons[i];
+            if (entry.unit == null || !entry.unit.IsAlive || entry.unit.SpawnGeneration != entry.generation) {
+                livingSummons.RemoveAt(i);
+            }
+        }
+    }
     private ContactFilter2D enemyFilter;
     private readonly Collider2D[] siegeHitResults = new Collider2D[32];
     private Coroutine activeRoutine;
@@ -132,7 +151,7 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, -1f, nativeFacesLeft: true);
 
         if (healthComponent != null) {
-            int maxHp = bossData != null ? bossData.MaxHealth : 1000;
+            int maxHp = bossData != null ? bossData.MaxHealth : 2800;
             healthComponent.Initialize(maxHp);
         }
         if (sortingGroup != null) {
@@ -301,13 +320,16 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     }
 
     public void ExecuteSummon() {
-        float angleStep = 360f / skeletonsToSummon;
+        PruneLivingSummons();
+        int cap = Mathf.Max(0, maxLivingSkeletons);
+        int spawnCount = Mathf.Clamp(cap - livingSummons.Count, 0, Mathf.Max(0, skeletonsToSummon));
 
-        if (skeletonPool != null) {
+        if (skeletonPool != null && spawnCount > 0) {
+            float angleStep = 360f / spawnCount;
             BattlefieldBounds.GetLaneXBounds(out float minX, out float maxX);
             BattlefieldBounds.GetLaneYBounds(out float minY, out float maxY);
 
-            for (int i = 0; i < skeletonsToSummon; i++) {
+            for (int i = 0; i < spawnCount; i++) {
                 TroopBrain skeleton = skeletonPool.Get();
                 if (skeleton == null) continue;
 
@@ -326,6 +348,7 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
                 skeleton.transform.position = spawnPos;
                 skeleton.gameObject.SetActive(true);
                 skeleton.Initialize(skeletonPool, enemyLayer, -1f, Faction.Enemy);
+                livingSummons.Add((skeleton, skeleton.SpawnGeneration));
                 // Spec §2: pop summoned skeleton Scale Y: 0.2 -> 1.15 -> 1.0 out of cyan-purple portal!
                 if (CombatVFXManager.Instance != null) {
                     CombatVFXManager.Instance.StartCoroutine(SkeletonEmergencePop(skeleton.transform));

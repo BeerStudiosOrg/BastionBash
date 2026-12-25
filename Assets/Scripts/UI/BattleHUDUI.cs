@@ -25,6 +25,7 @@ public class BattleHUDUI : MonoBehaviour {
     [SerializeField] private Image playerCaveFill;
     [SerializeField] private SmoothHealthBar playerCaveSmoothBar;
     [SerializeField] private TextMeshProUGUI playerCaveHpText;
+    [SerializeField] private Sprite starTickSprite;
 
     [Header("Enemy Stronghold Health HUD")]
     [SerializeField] private GameObject enemyTargetPanel;
@@ -65,12 +66,14 @@ public class BattleHUDUI : MonoBehaviour {
     private int lastFoesShown = -1;
     private bool lastBossAliveShown;
     private CanvasGroup hudCanvasGroup;
+    private bool starTicksCreated;
 
     private void Awake() {
         if (hudContainer != null) {
             hudCanvasGroup = hudContainer.GetComponent<CanvasGroup>();
             if (hudCanvasGroup == null) hudCanvasGroup = hudContainer.AddComponent<CanvasGroup>();
         }
+        EnsureStarThresholdTicks();
         if (alertBannerObject != null) alertBannerObject.SetActive(false);
         if (bossHpBannerObject != null) bossHpBannerObject.SetActive(false);
         if (bossIntroBannerObject != null) bossIntroBannerObject.SetActive(false);
@@ -78,6 +81,66 @@ public class BattleHUDUI : MonoBehaviour {
 
         if (pauseButton != null) pauseButton.onClick.AddListener(OnPauseClicked);
         if (speedButton != null) speedButton.onClick.AddListener(OnSpeedClicked);
+    }
+
+    private void EnsureStarThresholdTicks() {
+        if (starTicksCreated || playerCaveFill == null) return;
+        Transform barTrack = playerCaveFill.transform.parent;
+        if (barTrack == null) return;
+        starTicksCreated = true;
+
+        Transform existing = barTrack.Find("StarThresholdTicks");
+        if (existing != null) return;
+
+        var fillRt = playerCaveFill.rectTransform;
+        var overlayGo = new GameObject("StarThresholdTicks", typeof(RectTransform));
+        overlayGo.layer = barTrack.gameObject.layer;
+        var overlayRt = overlayGo.GetComponent<RectTransform>();
+        overlayRt.SetParent(barTrack, false);
+        overlayRt.anchorMin = fillRt.anchorMin;
+        overlayRt.anchorMax = fillRt.anchorMax;
+        overlayRt.anchoredPosition = fillRt.anchoredPosition;
+        overlayRt.sizeDelta = fillRt.sizeDelta;
+        overlayRt.SetAsLastSibling();
+
+        CreateStarTick(overlayRt, "TwoStarTick_50", CampaignBalance.TwoStarHealthRatio);
+        CreateStarTick(overlayRt, "ThreeStarTick_80", CampaignBalance.ThreeStarHealthRatio);
+    }
+
+    private void CreateStarTick(RectTransform parent, string tickName, float ratio) {
+        var tickGo = new GameObject(tickName, typeof(RectTransform), typeof(Image), typeof(Outline));
+        tickGo.layer = parent.gameObject.layer;
+        var rt = tickGo.GetComponent<RectTransform>();
+        rt.SetParent(parent, false);
+        rt.anchorMin = new Vector2(ratio, 0f);
+        rt.anchorMax = new Vector2(ratio, 1f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = new Vector2(4f, 6f);
+
+        var img = tickGo.GetComponent<Image>();
+        img.color = UIStyleTokens.StarEarned;
+        img.raycastTarget = false;
+
+        var outline = tickGo.GetComponent<Outline>();
+        outline.effectColor = UIStyleTokens.OutlineEspresso;
+        outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+        if (starTickSprite != null) {
+            var starGo = new GameObject("StarIcon", typeof(RectTransform), typeof(Image));
+            starGo.layer = parent.gameObject.layer;
+            var sRt = starGo.GetComponent<RectTransform>();
+            sRt.SetParent(rt, false);
+            sRt.anchorMin = new Vector2(0.5f, 1f);
+            sRt.anchorMax = new Vector2(0.5f, 1f);
+            sRt.pivot = new Vector2(0.5f, 0.5f);
+            sRt.anchoredPosition = new Vector2(0f, 6f);
+            sRt.sizeDelta = new Vector2(18f, 18f);
+            var sImg = starGo.GetComponent<Image>();
+            sImg.sprite = starTickSprite;
+            sImg.preserveAspect = true;
+            sImg.raycastTarget = false;
+        }
     }
 
     private void OnEnable() {
