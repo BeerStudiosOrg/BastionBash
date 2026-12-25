@@ -145,6 +145,7 @@ public class MainMenuUI : MonoBehaviour {
         EventBus.Unsubscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
         SettingsManager.OnAudioMuteChanged -= HandleAudioMuteChanged;
         if (monetizationManager != null) monetizationManager.StoreStateUpdated -= HandleStoreStateUpdated;
+        CloseStarMilestonesPopup();
     }
 
     private void HandleStoreStateUpdated() => RefreshUI(false);
@@ -312,7 +313,10 @@ public class MainMenuUI : MonoBehaviour {
         var overlay = new GameObject("StarMilestonesPopup", typeof(RectTransform), typeof(Image), typeof(Button));
         overlay.layer = menuPanel.layer;
         var overlayRt = overlay.GetComponent<RectTransform>();
-        overlayRt.SetParent(menuPanel.transform, false);
+        // Parent directly to the root Canvas (outside SafeArea) so the dim scrim spans edge-to-edge across camera-cutout gutters.
+        Canvas rootCanvas = menuPanel.GetComponentInParent<Canvas>();
+        Transform overlayParent = rootCanvas != null ? rootCanvas.transform : menuPanel.transform;
+        overlayRt.SetParent(overlayParent, false);
         StretchFull(overlayRt);
         overlay.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.10f, 0.78f);
         overlay.GetComponent<Button>().onClick.AddListener(CloseStarMilestonesPopup);
@@ -322,7 +326,7 @@ public class MainMenuUI : MonoBehaviour {
         var cardRt = card.rectTransform;
         cardRt.anchorMin = new Vector2(0.5f, 0.5f);
         cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-        cardRt.anchoredPosition = new Vector2(0f, -12f);
+        cardRt.anchoredPosition = new Vector2(0f, 12f);
         cardRt.sizeDelta = new Vector2(744f, 560f);
         card.gameObject.AddComponent<UIPanelAnimator>();
 
@@ -515,13 +519,13 @@ public class MainMenuUI : MonoBehaviour {
         if (nextUnlockTeaserObj != null || menuPanel == null) return;
         TMP_FontAsset hFont = headingFont != null ? headingFont : (totalStarsText != null ? totalStarsText.font : TMP_Settings.defaultFontAsset);
 
-        // Rounded parchment capsule pill matching Gold/Stars pills; exact ArmoryShopBtn width (376) with >=16px gap below (-353 -> -371 = 18px).
+        // Rounded parchment capsule pill matching Gold/Stars pills; shifted up to stay clear of the bottom AdMob 320x50 banner on wide/notched screens.
         var pill = MakeSlicedImage("NextUnlockTeaser", menuPanel.transform, pillSprite, Color.white);
         var rt = pill.rectTransform;
         rt.anchorMin = new Vector2(0.5f, 0.5f);
         rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(0f, -397f);
-        rt.sizeDelta = new Vector2(376f, 52f);
+        rt.anchoredPosition = new Vector2(0f, -320f);
+        rt.sizeDelta = new Vector2(376f, 48f);
 
         nextUnlockTeaserIcon = CreateIcon("TeaserIcon", pill.transform, starFilledSprite, new Vector2(28f, 0f), new Vector2(32f, 32f));
         nextUnlockTeaserIcon.rectTransform.anchorMin = new Vector2(0f, 0.5f);
@@ -576,7 +580,7 @@ public class MainMenuUI : MonoBehaviour {
         var rt = note.rectTransform;
         rt.anchorMin = new Vector2(0.5f, 0.5f);
         rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(540f, 12f);
+        rt.anchoredPosition = new Vector2(540f, 76f);
         rt.sizeDelta = new Vector2(304f, 154f);
 
         var title = CreateRuntimeTMP("NoteTitle", note.transform, hFont, null, "BOSS SACRIFICE", 18f, new Color32(0xA4, 0x28, 0x20, 0xFF), TextAlignmentOptions.Center);
