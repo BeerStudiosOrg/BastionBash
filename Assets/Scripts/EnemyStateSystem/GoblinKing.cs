@@ -298,14 +298,19 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         const float windupDur = 0.30f;
         float blastHold = Mathf.Max(0.25f, hornAnimationDuration - windupDur);
 
+        var hornSr = weaponWarHorn != null ? weaponWarHorn.GetComponent<SpriteRenderer>() : null;
+        int baseHornOrder = hornSr != null ? hornSr.sortingOrder : 2;
+
         void ResetHornPose() {
             if (weaponWarHorn != null) { weaponWarHorn.localPosition = baseHornPos; weaponWarHorn.localRotation = baseHornRot; }
+            if (hornSr != null) hornSr.sortingOrder = baseHornOrder;
             if (weaponCleaver != null) weaponCleaver.localRotation = baseCleaverRot;
             if (headCrown != null) headCrown.localRotation = baseHeadRot;
         }
 
-        // Phase 1: Windup (0.30s) — windup flash, drop cleaver low, raise horn to mouth, tilt head +15 deg
+        // Phase 1: Windup (0.30s) — windup flash, drop cleaver low, raise horn to mouth in front of torso/head, tilt head +15 deg
         hitFlash?.PlayWindupFlash(windupDur, SpriteHitFlash.BossWindupRedColor);
+        if (hornSr != null) hornSr.sortingOrder = 7;
         float t = 0f;
         while (t < windupDur) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
@@ -315,10 +320,10 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
             float u = Mathf.Clamp01(t / windupDur);
             if (weaponCleaver != null) weaponCleaver.localRotation = baseCleaverRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -55f, u));
             if (weaponWarHorn != null) {
-                weaponWarHorn.localPosition = Vector3.Lerp(baseHornPos, baseHornPos + new Vector3(-0.35f, 0.55f, 0f), u);
-                weaponWarHorn.localRotation = baseHornRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, 35f, u));
+                weaponWarHorn.localPosition = Vector3.Lerp(baseHornPos, baseHornPos + new Vector3(-0.62f, 0.36f, 0f), u);
+                weaponWarHorn.localRotation = baseHornRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, 22f, u));
             }
-            if (headCrown != null) headCrown.localRotation = baseHeadRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, 15f, u));
+            if (headCrown != null) headCrown.localRotation = baseHeadRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, 12f, u));
             yield return null;
         }
 

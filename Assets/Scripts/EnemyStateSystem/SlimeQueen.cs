@@ -411,7 +411,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
                 facePart.localPosition = baseFaceLocalPos + Vector3.up * ((stretch - 0.5f) * 0.14f);
             }
             if (crownPart != null) {
-                float targetY = baseCrownLocalPos.y + (stretch - 0.5f) * 0.24f;
+                float targetY = baseCrownLocalPos.y + (stretch - 0.5f) * 0.14f;
                 crownLagY = Mathf.SmoothDamp(crownLagY, targetY, ref crownVelY, 0.06f);
                 crownPart.localPosition = new Vector3(baseCrownLocalPos.x, crownLagY, baseCrownLocalPos.z);
             }

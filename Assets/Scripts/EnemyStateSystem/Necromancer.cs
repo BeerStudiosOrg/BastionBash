@@ -71,7 +71,7 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     private Transform facingTransform;
     private Vector3 baseFacingScale = Vector3.one;
     private Vector3 baseStaffPos;
-    private Vector3 baseOrbPos;
+    private Vector3 baseOrbScale = Vector3.one;
     private float hoverPhase;
     private float siegeTimer;
     private bool battleActive;
@@ -90,7 +90,7 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         ResolveParts();
 
         if (staffHand != null) baseStaffPos = staffHand.localPosition;
-        if (staffOrb != null) baseOrbPos = staffOrb.localPosition;
+        if (staffOrb != null) baseOrbScale = staffOrb.localScale;
 
         enemyFilter = new ContactFilter2D { useLayerMask = true, useTriggers = false };
         enemyFilter.SetLayerMask(enemyLayer);
@@ -101,6 +101,7 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         if (cloakBody == null) cloakBody = visualsTransform.Find("Cloak_Body");
         if (staffHand == null) staffHand = visualsTransform.Find("Staff_Hand");
         if (staffOrb == null) staffOrb = visualsTransform.Find("Staff_Orb");
+        if (staffOrb == null && staffHand != null) staffOrb = staffHand.Find("Staff_Orb");
     }
 
     private void OnEnable() => SubscribeEvents();
@@ -254,7 +255,8 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
             if (cloakBody != null) cloakBody.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(hoverPhase * 0.8f) * 3f);
         }
         if (staffOrb != null) {
-            staffOrb.localPosition = baseOrbPos + Vector3.up * (Mathf.Sin(hoverPhase * 2.1f) * 0.07f);
+            float pulse = 1f + Mathf.Sin(hoverPhase * 2.1f) * 0.06f;
+            staffOrb.localScale = baseOrbScale * pulse;
         }
 
         currentState?.Update();

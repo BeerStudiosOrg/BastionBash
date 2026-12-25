@@ -107,7 +107,7 @@ public static class SiegeFrontBossArtSetup {
         ti.filterMode = FilterMode.Bilinear;
         ti.mipmapEnabled = false;
         ti.alphaIsTransparency = true;
-        ti.textureCompression = TextureImporterCompression.Uncompressed;
+        ti.textureCompression = TextureImporterCompression.Compressed;
         ti.SaveAndReimport();
 
         return AssetDatabase.LoadAssetAtPath<Sprite>(path);
@@ -198,20 +198,20 @@ public static class SiegeFrontBossArtSetup {
 
     private static void BuildSlimeQueen(Sprite shadow, Material flashMat) {
         string prefabPath = "Assets/Prefabs/Enemy/Boss/SlimeQueen.prefab";
-        var body = ImportPart("SlimeQueen", "Body_Main.png", new Vector2(0.50f, 0.05f));
-        var face = ImportPart("SlimeQueen", "Face.png", new Vector2(0.50f, 0.50f));
-        var crown = ImportPart("SlimeQueen", "Crown.png", new Vector2(0.50f, 0.10f));
-        var cape = ImportPart("SlimeQueen", "Cape_Back.png", new Vector2(0.12f, 0.82f));
-        var scepter = ImportPart("SlimeQueen", "Scepter_Hand.png", new Vector2(0.54f, 0.36f));
+        var body = ImportPart("SlimeQueen", "Body_Main.png", new Vector2(0.5000f, 0.1946f));
+        var face = ImportPart("SlimeQueen", "Face.png", new Vector2(0.5000f, 0.5000f));
+        var crown = ImportPart("SlimeQueen", "Crown.png", new Vector2(0.5000f, 0.2917f));
+        var cape = ImportPart("SlimeQueen", "Cape_Back.png", new Vector2(0.4957f, 0.7153f));
+        var scepter = ImportPart("SlimeQueen", "Scepter_Hand.png", new Vector2(0.5000f, 0.3716f));
 
         var root = PrefabUtility.LoadPrefabContents(prefabPath);
         try {
             Transform vr = ResetBossVisualRoot(root, shadow, new Vector2(1.45f, 0.56f), 2.18f, 1.95f, new Vector2(1.62f, 1.75f), new Vector2(0f, 0.88f), flashMat, out Transform shTr);
-            var tCape = AddPart(vr, "Cape_Back", cape, new Vector2(0.62f, 1.16f), 0f, -1, flashMat);
+            var tCape = AddPart(vr, "Cape_Back", cape, new Vector2(0.04f, 1.02f), 0f, -1, flashMat);
             var tBody = AddPart(vr, "Body_Main", body, new Vector2(0f, 0f), 0f, 1, flashMat);
-            var tFace = AddPart(vr, "Face", face, new Vector2(-0.10f, 0.72f), 0f, 2, flashMat);
-            var tCrown = AddPart(vr, "Crown", crown, new Vector2(0.02f, 1.32f), -6f, 3, flashMat);
-            var tScepter = AddPart(vr, "Scepter_Hand", scepter, new Vector2(-0.78f, 0.50f), -12f, 4, flashMat);
+            var tFace = AddPart(vr, "Face", face, new Vector2(-0.14f, 0.60f), 0f, 2, flashMat);
+            var tCrown = AddPart(vr, "Crown", crown, new Vector2(-0.02f, 1.00f), 6f, 3, flashMat);
+            var tScepter = AddPart(vr, "Scepter_Hand", scepter, new Vector2(-0.74f, 0.44f), 10f, 4, flashMat);
 
             var sq = root.GetComponent<SlimeQueen>();
             var so = new SerializedObject(sq);
@@ -233,28 +233,28 @@ public static class SiegeFrontBossArtSetup {
 
     private static void BuildGoblinKing(Sprite shadow, Material flashMat) {
         string prefabPath = "Assets/Prefabs/Enemy/Boss/GoblinKing.prefab";
-        var cape = ImportPart("GoblinKing", "Cape_Back.png", new Vector2(0.12f, 0.84f));
-        var torso = ImportPart("GoblinKing", "Body_Torso.png", new Vector2(0.50f, 0.05f));
-        var head = ImportPart("GoblinKing", "Head_Crown.png", new Vector2(0.46f, 0.12f));
-        var pFront = ImportPart("GoblinKing", "Pauldron_Front.png", new Vector2(0.50f, 0.50f));
-        var pBack = ImportPart("GoblinKing", "Pauldron_Back.png", new Vector2(0.50f, 0.50f));
-        var cleaver = ImportPart("GoblinKing", "Weapon_Cleaver.png", new Vector2(0.68f, 0.40f));
-        var horn = ImportPart("GoblinKing", "Weapon_WarHorn.png", new Vector2(0.46f, 0.32f));
-        var fFront = ImportPart("GoblinKing", "Foot_Front.png", new Vector2(0.50f, 0.78f));
-        var fBack = ImportPart("GoblinKing", "Foot_Back.png", new Vector2(0.50f, 0.78f));
+        var cape = ImportPart("GoblinKing", "Cape_Back.png", new Vector2(0.4954f, 0.7703f));
+        var torso = ImportPart("GoblinKing", "Body_Torso.png", new Vector2(0.5000f, 0.2297f));
+        var head = ImportPart("GoblinKing", "Head_Crown.png", new Vector2(0.5000f, 0.1818f));
+        var pFront = ImportPart("GoblinKing", "Pauldron_Front.png", new Vector2(0.5000f, 0.4949f));
+        var pBack = ImportPart("GoblinKing", "Pauldron_Back.png", new Vector2(0.5000f, 0.4800f));
+        var cleaver = ImportPart("GoblinKing", "Weapon_Cleaver.png", new Vector2(0.6768f, 0.5000f));
+        var horn = ImportPart("GoblinKing", "Weapon_WarHorn.png", new Vector2(0.4531f, 0.4630f));
+        var fFront = ImportPart("GoblinKing", "Foot_Front.png", new Vector2(0.5000f, 0.6538f));
+        var fBack = ImportPart("GoblinKing", "Foot_Back.png", new Vector2(0.5000f, 0.6538f));
 
         var root = PrefabUtility.LoadPrefabContents(prefabPath);
         try {
-            Transform vr = ResetBossVisualRoot(root, shadow, new Vector2(1.38f, 0.54f), 2.28f, 1.95f, new Vector2(1.52f, 2.02f), new Vector2(0f, 1.01f), flashMat, out _);
-            var tCape = AddPart(vr, "Cape_Back", cape, new Vector2(0.34f, 1.16f), 0f, -2, flashMat);
-            var tFootBack = AddPart(vr, "Foot_Back", fBack, new Vector2(0.28f, 0.24f), 0f, -1, flashMat);
-            var tFootFront = AddPart(vr, "Foot_Front", fFront, new Vector2(-0.26f, 0.24f), 0f, 0, flashMat);
-            AddPart(vr, "Pauldron_Back", pBack, new Vector2(0.54f, 0.76f), 0f, 1, flashMat);
-            var tHorn = AddPart(vr, "Weapon_WarHorn", horn, new Vector2(0.74f, 0.60f), 0f, 2, flashMat);
-            var tTorso = AddPart(vr, "Body_Torso", torso, new Vector2(0f, 0.16f), 0f, 3, flashMat);
-            AddPart(vr, "Pauldron_Front", pFront, new Vector2(-0.54f, 0.78f), 0f, 4, flashMat);
-            var tHead = AddPart(vr, "Head_Crown", head, new Vector2(-0.02f, 0.84f), 0f, 5, flashMat);
-            var tCleaver = AddPart(vr, "Weapon_Cleaver", cleaver, new Vector2(-0.68f, 0.48f), 6f, 6, flashMat);
+            Transform vr = ResetBossVisualRoot(root, shadow, new Vector2(1.38f, 0.54f), 2.52f, 1.95f, new Vector2(1.52f, 2.02f), new Vector2(0f, 1.01f), flashMat, out _);
+            var tCape = AddPart(vr, "Cape_Back", cape, new Vector2(0.06f, 1.12f), 0f, -2, flashMat);
+            var tFootBack = AddPart(vr, "Foot_Back", fBack, new Vector2(0.25f, 0.22f), 0f, -1, flashMat);
+            var tFootFront = AddPart(vr, "Foot_Front", fFront, new Vector2(-0.25f, 0.22f), 0f, 0, flashMat);
+            AddPart(vr, "Pauldron_Back", pBack, new Vector2(0.48f, 0.78f), 0f, 1, flashMat);
+            var tHorn = AddPart(vr, "Weapon_WarHorn", horn, new Vector2(0.74f, 0.70f), -12f, 2, flashMat);
+            var tTorso = AddPart(vr, "Body_Torso", torso, new Vector2(0f, 0.14f), 0f, 3, flashMat);
+            AddPart(vr, "Pauldron_Front", pFront, new Vector2(-0.48f, 0.78f), 0f, 4, flashMat);
+            var tHead = AddPart(vr, "Head_Crown", head, new Vector2(-0.02f, 0.90f), 0f, 5, flashMat);
+            var tCleaver = AddPart(vr, "Weapon_Cleaver", cleaver, new Vector2(-0.60f, 0.56f), 16f, 6, flashMat);
 
             var gk = root.GetComponent<GoblinKing>();
             var so = new SerializedObject(gk);
@@ -277,25 +277,27 @@ public static class SiegeFrontBossArtSetup {
 
     private static void BuildNecromancer(Sprite shadow, Material flashMat) {
         string prefabPath = "Assets/Prefabs/Enemy/Boss/Necromancer.prefab";
-        var cloak = ImportPart("Necromancer", "Cloak_Body.png", new Vector2(0.50f, 0.08f));
-        var hoodBack = ImportPart("Necromancer", "Hood_Back.png", new Vector2(0.42f, 0.08f));
-        var hoodFront = ImportPart("Necromancer", "Hood_Front.png", new Vector2(0.50f, 0.12f));
-        var skull = ImportPart("Necromancer", "Skull_Head.png", new Vector2(0.50f, 0.15f));
-        var mantle = ImportPart("Necromancer", "Mantle_Shoulders.png", new Vector2(0.50f, 0.40f));
-        var staff = ImportPart("Necromancer", "Staff_Hand.png", new Vector2(0.51f, 0.39f));
-        var orb = ImportPart("Necromancer", "Staff_Orb.png", new Vector2(0.50f, 0.50f));
+        var cloak = ImportPart("Necromancer", "Cloak_Body.png", new Vector2(0.5000f, 0.1798f));
+        var hoodBack = ImportPart("Necromancer", "Hood_Back.png", new Vector2(0.4474f, 0.2286f));
+        var hoodFront = ImportPart("Necromancer", "Hood_Front.png", new Vector2(0.5000f, 0.2222f));
+        var skull = ImportPart("Necromancer", "Skull_Head.png", new Vector2(0.5000f, 0.2268f));
+        var mantle = ImportPart("Necromancer", "Mantle_Shoulders.png", new Vector2(0.5032f, 0.4474f));
+        var staff = ImportPart("Necromancer", "Staff_Hand.png", new Vector2(0.5000f, 0.4779f));
+        var orb = ImportPart("Necromancer", "Staff_Orb.png", new Vector2(0.5000f, 0.5000f));
 
         var root = PrefabUtility.LoadPrefabContents(prefabPath);
         try {
             Transform vr = ResetBossVisualRoot(root, shadow, new Vector2(1.25f, 0.48f), 2.50f, 1.95f, new Vector2(1.42f, 2.25f), new Vector2(0f, 1.12f), flashMat, out _);
-            vr.localPosition = new Vector3(0f, 0.22f, 0f); // Hovering cleanly above detached shadow!
-            var tCloak = AddPart(vr, "Cloak_Body", cloak, new Vector2(0f, 0f), 0f, 1, flashMat);
-            AddPart(vr, "Hood_Back", hoodBack, new Vector2(0.10f, 1.02f), 0f, 2, flashMat);
-            AddPart(vr, "Mantle_Shoulders", mantle, new Vector2(-0.02f, 1.14f), 0f, 3, flashMat);
-            AddPart(vr, "Skull_Head", skull, new Vector2(-0.06f, 1.18f), 0f, 4, flashMat);
-            AddPart(vr, "Hood_Front", hoodFront, new Vector2(-0.06f, 1.14f), 0f, 5, flashMat);
-            var tStaff = AddPart(vr, "Staff_Hand", staff, new Vector2(-0.62f, 0.72f), 0f, 6, flashMat);
-            var tOrb = AddPart(vr, "Staff_Orb", orb, new Vector2(-0.64f, 1.52f), 0f, 7, flashMat);
+            vr.localPosition = new Vector3(0f, 0.22f, 0f);
+            // Offset parts down -0.18 so cloak hem meets the ground shadow cleanly while hovering!
+            AddPart(vr, "Hood_Back", hoodBack, new Vector2(0.08f, 1.00f), 0f, 0, flashMat);
+            var tCloak = AddPart(vr, "Cloak_Body", cloak, new Vector2(0f, -0.22f), 0f, 1, flashMat);
+            AddPart(vr, "Mantle_Shoulders", mantle, new Vector2(-0.02f, 0.92f), 0f, 3, flashMat);
+            AddPart(vr, "Skull_Head", skull, new Vector2(-0.04f, 1.02f), 0f, 4, flashMat);
+            AddPart(vr, "Hood_Front", hoodFront, new Vector2(-0.04f, 0.96f), 0f, 5, flashMat);
+            var tStaff = AddPart(vr, "Staff_Hand", staff, new Vector2(-0.56f, 0.54f), 0f, 6, flashMat);
+            // Parent Staff_Orb inside Staff_Hand cradle so it never detaches during thrust or cast!
+            var tOrb = AddPart(tStaff, "Staff_Orb", orb, new Vector2(0f, 0.78f), 0f, 7, flashMat);
 
             var nc = root.GetComponent<Necromancer>();
             var so = new SerializedObject(nc);
@@ -314,26 +316,26 @@ public static class SiegeFrontBossArtSetup {
 
     private static void BuildBoneTitan(Sprite shadow, Material flashMat) {
         string prefabPath = "Assets/Prefabs/Enemy/Boss/BoneTitan.prefab";
-        var torso = ImportPart("BoneTitan", "Torso_Ribs.png", new Vector2(0.50f, 0.05f));
-        var head = ImportPart("BoneTitan", "Head_Helm.png", new Vector2(0.49f, 0.12f));
-        var pFront = ImportPart("BoneTitan", "Pauldron_Front.png", new Vector2(0.50f, 0.45f));
-        var pBack = ImportPart("BoneTitan", "Pauldron_Back.png", new Vector2(0.50f, 0.45f));
-        var fFront = ImportPart("BoneTitan", "Foot_Front.png", new Vector2(0.50f, 0.78f));
-        var fBack = ImportPart("BoneTitan", "Foot_Back.png", new Vector2(0.50f, 0.78f));
-        var handBack = ImportPart("BoneTitan", "Hand_Back.png", new Vector2(0.50f, 0.50f));
-        var axe = ImportPart("BoneTitan", "Weapon_GiantAxe.png", new Vector2(0.63f, 0.34f));
+        var torso = ImportPart("BoneTitan", "Torso_Ribs.png", new Vector2(0.5000f, 0.2057f));
+        var head = ImportPart("BoneTitan", "Head_Helm.png", new Vector2(0.5000f, 0.1809f));
+        var pFront = ImportPart("BoneTitan", "Pauldron_Front.png", new Vector2(0.5000f, 0.4327f));
+        var pBack = ImportPart("BoneTitan", "Pauldron_Back.png", new Vector2(0.5000f, 0.4200f));
+        var fFront = ImportPart("BoneTitan", "Foot_Front.png", new Vector2(0.5000f, 0.6667f));
+        var fBack = ImportPart("BoneTitan", "Foot_Back.png", new Vector2(0.5000f, 0.6667f));
+        var handBack = ImportPart("BoneTitan", "Hand_Back.png", new Vector2(0.5000f, 0.5000f));
+        var axe = ImportPart("BoneTitan", "Weapon_GiantAxe.png", new Vector2(0.4914f, 0.3849f));
 
         var root = PrefabUtility.LoadPrefabContents(prefabPath);
         try {
-            Transform vr = ResetBossVisualRoot(root, shadow, new Vector2(1.75f, 0.65f), 2.95f, 2.30f, new Vector2(1.80f, 2.70f), new Vector2(0f, 1.35f), flashMat, out _);
-            var tFootBack = AddPart(vr, "Foot_Back", fBack, new Vector2(0.34f, 0.36f), 0f, -1, flashMat);
-            var tFootFront = AddPart(vr, "Foot_Front", fFront, new Vector2(-0.34f, 0.36f), 0f, 0, flashMat);
-            AddPart(vr, "Pauldron_Back", pBack, new Vector2(0.68f, 1.22f), 0f, 1, flashMat);
-            AddPart(vr, "Hand_Back", handBack, new Vector2(0.76f, 0.76f), 0f, 2, flashMat);
-            var tTorso = AddPart(vr, "Torso_Ribs", torso, new Vector2(0f, 0.26f), 0f, 3, flashMat);
-            AddPart(vr, "Pauldron_Front", pFront, new Vector2(-0.68f, 1.24f), 0f, 4, flashMat);
-            var tHead = AddPart(vr, "Head_Helm", head, new Vector2(-0.02f, 1.44f), 0f, 5, flashMat);
-            var tAxe = AddPart(vr, "Weapon_GiantAxe", axe, new Vector2(-0.86f, 0.84f), 8f, 6, flashMat);
+            Transform vr = ResetBossVisualRoot(root, shadow, new Vector2(1.75f, 0.65f), 3.08f, 2.30f, new Vector2(1.80f, 2.70f), new Vector2(0f, 1.35f), flashMat, out _);
+            var tFootBack = AddPart(vr, "Foot_Back", fBack, new Vector2(0.30f, 0.26f), 0f, -1, flashMat);
+            var tFootFront = AddPart(vr, "Foot_Front", fFront, new Vector2(-0.30f, 0.26f), 0f, 0, flashMat);
+            AddPart(vr, "Pauldron_Back", pBack, new Vector2(0.62f, 1.16f), 0f, 1, flashMat);
+            AddPart(vr, "Hand_Back", handBack, new Vector2(0.64f, 0.76f), 0f, 2, flashMat);
+            var tTorso = AddPart(vr, "Torso_Ribs", torso, new Vector2(0f, 0.22f), 0f, 3, flashMat);
+            AddPart(vr, "Pauldron_Front", pFront, new Vector2(-0.62f, 1.16f), 0f, 4, flashMat);
+            var tHead = AddPart(vr, "Head_Helm", head, new Vector2(-0.02f, 1.32f), 0f, 5, flashMat);
+            var tAxe = AddPart(vr, "Weapon_GiantAxe", axe, new Vector2(-0.84f, 0.74f), 20f, 6, flashMat);
 
             var bt = root.GetComponent<BoneTitan>();
             var so = new SerializedObject(bt);
