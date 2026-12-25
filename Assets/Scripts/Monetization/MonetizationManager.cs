@@ -87,6 +87,9 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     public bool CanUseRewardedEnergy => !rewardedEnergyUsedThisWave;
     public bool CanUseRewardedDoubleGold => !rewardedGoldUsedThisVictory;
 
+    private bool deferredInitStarted;
+    private Coroutine deferredSdkInitRoutine;
+
     private void Awake() {
         Initialize(IsRemoveAdsActive);
         if (simulatedAdOverlay != null) simulatedAdOverlay.SetActive(false);
@@ -95,9 +98,34 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
         }
     }
 
-    public void Initialize(bool alreadyPurchased) {
-        if (alreadyPurchased) {
-            HideBanner();
+    private void Start() {
+        if (!deferredInitStarted) {
+            if (SplashIntroController.IsAnySplashPlaying) {
+                deferredSdkInitRoutine = StartCoroutine(WaitForSplashThenInitSdks());
+            } else {
+                StartDeferredSdks();
+            }
+        }
+    }
+
+    private IEnumerator WaitForSplashThenInitSdks() {
+        // Wait until splash finishes so AdMob WebView / GMS focus switch cannot interrupt startup playback.
+        float safetyTimer = 0f;
+        while (SplashIntroController.IsAnySplashPlaying && safetyTimer < 10f) {
+            safetyTimer += Time.unscaledDeltaTime;
+            yield return null;
+        }
+        deferredSdkInitRoutine = null;
+        StartDeferredSdks();
+    }
+
+    /// <summary>Initializes AdMob and Unity IAP once the animated splash intro has exited.</summary>
+    public void StartDeferredSdks() {
+        if (deferredInitStarted) return;
+        deferredInitStarted = true;
+        if (deferredSdkInitRoutine != null) {
+            StopCoroutine(deferredSdkInitRoutine);
+            deferredSdkInitRoutine = null;
         }
 #if ADMOB_SDK
         if (!Application.isEditor) {
@@ -109,6 +137,13 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
             InitializeIap();
         }
 #endif
+    }
+
+    public void Initialize(bool alreadyPurchased) {
+        if (alreadyPurchased) {
+            HideBanner();
+        }
+        // AdMob WebView & IAP initialization are deferred to StartDeferredSdks() after the splash intro finishes.
     }
 
     public void ResetWaveAdLimits() {

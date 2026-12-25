@@ -56,7 +56,7 @@ public class QuitUI : MonoBehaviour {
 
     public void HandleBackNavigation() {
         if (splashIntro != null && splashIntro.IsPlaying) {
-            splashIntro.Skip();
+            if (splashIntro.CanSkip) splashIntro.Skip();
             return;
         }
 

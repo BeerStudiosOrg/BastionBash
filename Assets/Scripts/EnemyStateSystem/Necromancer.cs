@@ -20,15 +20,18 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     [Header("Targeting")]
     public LayerMask enemyLayer;
 
-    [Header("Visual Hierarchy")]
+    [Header("Modular Visual Hierarchy (§2)")]
     public Transform visualsTransform;
+    [SerializeField] private Transform cloakBody;
+    [SerializeField] private Transform staffHand;
+    [SerializeField] private Transform staffOrb;
 
     [Header("Summon & Siege Tuning")]
-    [SerializeField] private float castAnimationDuration = 2.0f;
+    [SerializeField] private float castAnimationDuration = 1.0f;
     [SerializeField] private int skeletonsToSummon = 4;
     [SerializeField] private float summonRadius = 2f;
     [SerializeField] private float stopPositionX = BattlefieldBounds.DefaultBossStopX;
-    [SerializeField] private float engageRange = 2.25f;
+    [SerializeField] private float engageRange = 2.65f;
     [SerializeField] private float siegeInterval = 2.0f;
     [SerializeField] private int siegeDamage = 40;
 
@@ -44,9 +47,13 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     private ContactFilter2D enemyFilter;
     private readonly Collider2D[] siegeHitResults = new Collider2D[32];
     private Coroutine activeRoutine;
+    private Coroutine thrustRoutine;
     private Collider2D bodyCollider;
     private Transform facingTransform;
     private Vector3 baseFacingScale = Vector3.one;
+    private Vector3 baseStaffPos;
+    private Vector3 baseOrbPos;
+    private float hoverPhase;
     private float siegeTimer;
     private bool battleActive;
     private bool registeredEvents;
@@ -61,14 +68,23 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         visualsTransform = BossCombatHelper.ResolveAbilityVisualTransform(transform, visualsTransform);
         facingTransform = BossCombatHelper.ResolveFacingTransform(transform, visualsTransform);
         baseFacingScale = BossCombatHelper.CaptureAbsScale(facingTransform);
+        ResolveParts();
+
+        if (staffHand != null) baseStaffPos = staffHand.localPosition;
+        if (staffOrb != null) baseOrbPos = staffOrb.localPosition;
 
         enemyFilter = new ContactFilter2D { useLayerMask = true, useTriggers = false };
         enemyFilter.SetLayerMask(enemyLayer);
     }
 
-    private void OnEnable() {
-        SubscribeEvents();
+    private void ResolveParts() {
+        if (visualsTransform == null) return;
+        if (cloakBody == null) cloakBody = visualsTransform.Find("Cloak_Body");
+        if (staffHand == null) staffHand = visualsTransform.Find("Staff_Hand");
+        if (staffOrb == null) staffOrb = visualsTransform.Find("Staff_Orb");
     }
+
+    private void OnEnable() => SubscribeEvents();
 
     private void SubscribeEvents() {
         if (registeredEvents) return;
@@ -93,19 +109,19 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         battleActive = (evt.state == GameState.WavePlaying);
         if (evt.state != GameState.WavePlaying && evt.state != GameState.WavePaused) {
-            if (activeRoutine != null) {
-                StopCoroutine(activeRoutine);
-                activeRoutine = null;
-            }
+            StopActiveCoroutines();
             SetMovingAnimation(false);
             currentState?.Exit();
             currentState = null;
         }
     }
 
-    private void HandleDamaged() {
-        hitFlash?.PlayFlash();
+    private void StopActiveCoroutines() {
+        if (activeRoutine != null) { StopCoroutine(activeRoutine); activeRoutine = null; }
+        if (thrustRoutine != null) { StopCoroutine(thrustRoutine); thrustRoutine = null; }
     }
+
+    private void HandleDamaged() { }
 
     public void InitializeBoss(TroopPool skellyPool) {
         skeletonPool = skellyPool;
@@ -113,13 +129,12 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         siegeTimer = 0.15f;
         enemyFilter.SetLayerMask(enemyLayer);
         if (bodyCollider != null) bodyCollider.enabled = true;
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, -1f);
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, -1f, nativeFacesLeft: true);
 
         if (healthComponent != null) {
             int maxHp = bossData != null ? bossData.MaxHealth : 1000;
             healthComponent.Initialize(maxHp);
         }
-
         if (sortingGroup != null) {
             sortingGroup.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100f) + 5;
         }
@@ -150,7 +165,7 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         if (BossCombatHelper.FindBestCombatTarget(transform.position, engageRange, enemyFilter, siegeHitResults, out Collider2D targetCol, out _, out _)) {
             facing = BossCombatHelper.ComputeFacingSignTowards(transform.position, targetCol, -1f);
         }
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing);
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing, nativeFacesLeft: true);
     }
 
     public void TickCombatAttack(float deltaTime) {
@@ -159,34 +174,50 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         }
 
         float facing = BossCombatHelper.ComputeFacingSignTowards(transform.position, primaryTarget, -1f);
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing);
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing, nativeFacesLeft: true);
 
         if (siegeTimer > 0f) return;
 
         siegeTimer = siegeInterval;
         BossCombatHelper.ExecuteDirectionalCleave(
-            transform.position,
-            primaryTarget,
-            0.55f,
-            1.75f,
-            facing,
-            enemyFilter,
-            siegeHitResults,
-            siegeDamage,
-            DamageType.Blunt
+            transform.position, primaryTarget, 0.55f, 1.75f, facing,
+            enemyFilter, siegeHitResults, siegeDamage, DamageType.Blunt
         );
 
         if (animator != null) animator.SetTrigger(AnimAttack);
+        if (thrustRoutine != null) StopCoroutine(thrustRoutine);
+        thrustRoutine = StartCoroutine(StaffThrustRoutine());
+
         Vector3 hitPt = primaryTarget != null ? (Vector3)primaryTarget.ClosestPoint(transform.position) : transform.position + Vector3.right * (facing * 1.3f);
+        Vector3 orbOrigin = staffOrb != null ? staffOrb.position : transform.position + Vector3.up * 1.25f;
         EventBus.Publish(new UnitAttackedEvent {
             attackerFaction = Faction.Enemy,
             damageType = DamageType.Blunt,
-            worldPosition = transform.position + Vector3.up * 0.85f,
+            worldPosition = orbOrigin,
             targetPosition = hitPt + Vector3.up * 0.45f,
             isRanged = true,
             isBoss = true,
             unitName = bossData != null ? bossData.BossName : "Necromancer"
         });
+    }
+
+    private IEnumerator StaffThrustRoutine() {
+        if (staffHand == null) { thrustRoutine = null; yield break; }
+        float t = 0f;
+        Vector3 thrust = baseStaffPos + new Vector3(-0.26f, 0.08f, 0f);
+        while (t < 0.09f) {
+            t += Time.deltaTime;
+            staffHand.localPosition = Vector3.Lerp(baseStaffPos, thrust, Mathf.Clamp01(t / 0.09f));
+            yield return null;
+        }
+        t = 0f;
+        while (t < 0.16f) {
+            t += Time.deltaTime;
+            staffHand.localPosition = Vector3.Lerp(thrust, baseStaffPos, Mathf.Clamp01(t / 0.16f));
+            yield return null;
+        }
+        staffHand.localPosition = baseStaffPos;
+        thrustRoutine = null;
     }
 
     public void TickSiegeAttack(float deltaTime) => TickCombatAttack(deltaTime);
@@ -196,6 +227,17 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         if (siegeTimer > 0f && activeRoutine == null) {
             siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime);
         }
+
+        // Spec §2: continuous sine-wave vertical float (±0.08 wu) + ±3 deg cloak sway + independent orb bob
+        hoverPhase += Time.deltaTime * 2.6f;
+        if (activeRoutine == null && visualsTransform != null) {
+            visualsTransform.localPosition = new Vector3(0f, 0.22f + Mathf.Sin(hoverPhase) * 0.08f, 0f);
+            if (cloakBody != null) cloakBody.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(hoverPhase * 0.8f) * 3f);
+        }
+        if (staffOrb != null) {
+            staffOrb.localPosition = baseOrbPos + Vector3.up * (Mathf.Sin(hoverPhase * 2.1f) * 0.07f);
+        }
+
         currentState?.Update();
     }
 
@@ -205,9 +247,7 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         currentState?.Enter();
     }
 
-    public IState GetSpecialAbilityState() {
-        return new BossSummonState(this);
-    }
+    public IState GetSpecialAbilityState() => new BossSummonState(this);
 
     public void ExecuteCastAnimation(Action onCastComplete) {
         if (activeRoutine != null) StopCoroutine(activeRoutine);
@@ -217,41 +257,47 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     private IEnumerator CastRoutine(Action onCastComplete) {
         if (animator != null) animator.SetTrigger(AnimAttack);
 
+        const float windupDur = 0.40f;
+        // Spec §2: cyan-white windup flash, raise Staff_Hand straight upward, rapid vertical bob
+        hitFlash?.PlayWindupFlash(windupDur, SpriteHitFlash.NecroWindupCyanColor);
         EventBus.Publish(new SpecialAbilityTriggeredEvent {
             abilityKey = "boss_summon",
-            worldPosition = transform.position + Vector3.up * 0.8f,
+            worldPosition = transform.position + Vector3.up * 1.1f,
             radius = summonRadius,
             shakeCamera = false,
-            duration = castAnimationDuration
+            duration = windupDur
         });
 
         float elapsed = 0f;
-        Vector3 baseScale = visualsTransform != null ? visualsTransform.localScale : Vector3.one;
-        while (elapsed < castAnimationDuration) {
+        while (elapsed < windupDur) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                if (visualsTransform != null) {
-                    visualsTransform.localPosition = Vector3.zero;
-                    visualsTransform.localScale = baseScale;
-                }
+                if (staffHand != null) staffHand.localPosition = baseStaffPos;
                 activeRoutine = null;
                 yield break;
             }
             elapsed += Time.deltaTime;
+            float u = Mathf.Clamp01(elapsed / windupDur);
+            if (staffHand != null) staffHand.localPosition = baseStaffPos + Vector3.up * (0.42f * u);
             if (visualsTransform != null) {
-                float bob = Mathf.Sin(elapsed * 8f) * 0.08f;
-                visualsTransform.localPosition = new Vector3(0f, Mathf.Abs(bob), 0f);
-                visualsTransform.localScale = baseScale * (1f + bob * 0.5f);
+                visualsTransform.localPosition = new Vector3(0f, 0.22f + Mathf.Sin(elapsed * 28f) * 0.11f, 0f);
             }
             yield return null;
         }
 
-        if (visualsTransform != null) {
-            visualsTransform.localPosition = Vector3.zero;
-            visualsTransform.localScale = baseScale;
-        }
-        activeRoutine = null;
-        if (!battleActive || (healthComponent != null && healthComponent.IsDead)) yield break;
         onCastComplete?.Invoke();
+
+        float recover = Mathf.Max(0.2f, castAnimationDuration - windupDur);
+        float t = 0f;
+        while (t < recover) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) break;
+            t += Time.deltaTime;
+            if (staffHand != null) {
+                staffHand.localPosition = Vector3.Lerp(baseStaffPos + Vector3.up * 0.42f, baseStaffPos, Mathf.Clamp01(t / recover));
+            }
+            yield return null;
+        }
+        if (staffHand != null) staffHand.localPosition = baseStaffPos;
+        activeRoutine = null;
     }
 
     public void ExecuteSummon() {
@@ -280,12 +326,16 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
                 skeleton.transform.position = spawnPos;
                 skeleton.gameObject.SetActive(true);
                 skeleton.Initialize(skeletonPool, enemyLayer, -1f, Faction.Enemy);
+                // Spec §2: pop summoned skeleton Scale Y: 0.2 -> 1.15 -> 1.0 out of cyan-purple portal!
+                if (CombatVFXManager.Instance != null) {
+                    CombatVFXManager.Instance.StartCoroutine(SkeletonEmergencePop(skeleton.transform));
+                }
                 EventBus.Publish(new SpecialAbilityTriggeredEvent {
                     abilityKey = "boss_summon_portal",
                     worldPosition = spawnPos,
                     radius = 0.9f,
                     shakeCamera = false,
-                    duration = 0.55f
+                    duration = 0.95f
                 });
             }
         }
@@ -293,10 +343,31 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         ChangeState(new BossMoveState(this));
     }
 
+    private static IEnumerator SkeletonEmergencePop(Transform skel) {
+        if (skel == null) yield break;
+        Vector3 target = Vector3.one;
+        float t = 0f;
+        while (t < 0.16f && skel != null && skel.gameObject.activeInHierarchy) {
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / 0.16f);
+            skel.localScale = new Vector3(1f, Mathf.Lerp(0.2f, 1.15f, u), 1f);
+            yield return null;
+        }
+        t = 0f;
+        while (t < 0.10f && skel != null && skel.gameObject.activeInHierarchy) {
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / 0.10f);
+            skel.localScale = new Vector3(1f, Mathf.Lerp(1.15f, 1.0f, u), 1f);
+            yield return null;
+        }
+        if (skel != null) skel.localScale = target;
+    }
+
     private void HandleDeath() {
         if (!battleActive && !gameObject.activeInHierarchy) return;
         battleActive = false;
         if (bodyCollider != null) bodyCollider.enabled = false;
+        StopActiveCoroutines();
 
         if (animator != null) {
             animator.SetBool(AnimIsMoving, false);
@@ -322,19 +393,13 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     public void ForceDespawn() {
         battleActive = false;
         if (bodyCollider != null) bodyCollider.enabled = false;
-        if (activeRoutine != null) {
-            StopCoroutine(activeRoutine);
-            activeRoutine = null;
-        }
+        StopActiveCoroutines();
         Destroy(gameObject);
     }
 
     private void OnDisable() {
         UnsubscribeEvents();
-        if (activeRoutine != null) {
-            StopCoroutine(activeRoutine);
-            activeRoutine = null;
-        }
+        StopActiveCoroutines();
         StopAllCoroutines();
     }
 }

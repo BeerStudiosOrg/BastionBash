@@ -174,6 +174,7 @@ public class TroopCombat : MonoBehaviour {
                 ? (Vector3)currentTargetCollider.ClosestPoint(transform.position)
                 : transform.position;
             bool targetIsCave = currentTargetCollider != null && currentTargetCollider.TryGetComponent<CaveBase>(out _);
+            SpriteHitFlash targetFlash = currentTargetCollider != null ? currentTargetCollider.GetComponent<SpriteHitFlash>() : null;
             Faction targetFaction = attackerFaction == Faction.Player ? Faction.Enemy : Faction.Player;
 
             currentTarget.DamageTaken(finalDamage);
@@ -195,7 +196,8 @@ public class TroopCombat : MonoBehaviour {
                 damage = finalDamage,
                 multiplier = multiplier,
                 damageType = myDamageType,
-                isCave = targetIsCave
+                isCave = targetIsCave,
+                targetHitFlash = targetFlash
             });
         }
     }

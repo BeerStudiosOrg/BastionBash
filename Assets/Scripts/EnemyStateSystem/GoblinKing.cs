@@ -18,18 +18,23 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
     [SerializeField] private SpriteHitFlash hitFlash;
 
     [Header("Targeting")]
-    [Tooltip("The layer containing the player's troops")]
     public LayerMask enemyLayer;
-    [Tooltip("The layer containing the enemy troops (to apply the buff)")]
     public LayerMask allyLayer;
 
-    [Header("Visual Hierarchy")]
+    [Header("Modular Visual Hierarchy (§2)")]
     public Transform visualsTransform;
+    [SerializeField] private Transform bodyTorso;
+    [SerializeField] private Transform headCrown;
+    [SerializeField] private Transform capeBack;
+    [SerializeField] private Transform weaponCleaver;
+    [SerializeField] private Transform weaponWarHorn;
+    [SerializeField] private Transform footFront;
+    [SerializeField] private Transform footBack;
 
     [Header("Horn & Siege Tuning")]
-    [SerializeField] private float hornAnimationDuration = 1.5f;
+    [SerializeField] private float hornAnimationDuration = 0.85f;
     [SerializeField] private float buffDuration = 4f;
-    [SerializeField] private float buffPercentage = 30f; // 30% speed increase
+    [SerializeField] private float buffPercentage = 30f;
     [SerializeField] private float stopPositionX = BattlefieldBounds.DefaultBossStopX;
     [SerializeField] private float engageRange = 2.25f;
     [SerializeField] private float siegeInterval = 1.8f;
@@ -50,10 +55,18 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
     private readonly Collider2D[] buffHitResults = new Collider2D[24];
     private readonly Collider2D[] siegeHitResults = new Collider2D[32];
     private Coroutine activeRoutine;
+    private Coroutine cleaveRoutine;
     private Collider2D bodyCollider;
     private Transform facingTransform;
     private Vector3 baseFacingScale = Vector3.one;
+    private Vector3 baseFootFrontPos, baseFootBackPos, baseHornPos;
+    private Quaternion baseHornRot = Quaternion.identity;
+    private Quaternion baseCleaverRot = Quaternion.identity;
+    private Quaternion baseHeadRot = Quaternion.identity;
+    private float walkPhase;
+    private bool isMovingFlag;
     private float siegeTimer;
+    private float lastFacingSign = -1f;
     private bool battleActive;
     private bool registeredEvents;
 
@@ -67,6 +80,13 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         visualsTransform = BossCombatHelper.ResolveAbilityVisualTransform(transform, visualsTransform);
         facingTransform = BossCombatHelper.ResolveFacingTransform(transform, visualsTransform);
         baseFacingScale = BossCombatHelper.CaptureAbsScale(facingTransform);
+        ResolveParts();
+
+        if (footFront != null) baseFootFrontPos = footFront.localPosition;
+        if (footBack != null) baseFootBackPos = footBack.localPosition;
+        if (weaponWarHorn != null) { baseHornPos = weaponWarHorn.localPosition; baseHornRot = weaponWarHorn.localRotation; }
+        if (weaponCleaver != null) baseCleaverRot = weaponCleaver.localRotation;
+        if (headCrown != null) baseHeadRot = headCrown.localRotation;
 
         allyFilter = new ContactFilter2D { useLayerMask = true, useTriggers = false };
         allyFilter.SetLayerMask(allyLayer);
@@ -74,9 +94,18 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         enemyFilter.SetLayerMask(enemyLayer);
     }
 
-    private void OnEnable() {
-        SubscribeEvents();
+    private void ResolveParts() {
+        if (visualsTransform == null) return;
+        if (bodyTorso == null) bodyTorso = visualsTransform.Find("Body_Torso");
+        if (headCrown == null) headCrown = visualsTransform.Find("Head_Crown");
+        if (capeBack == null) capeBack = visualsTransform.Find("Cape_Back");
+        if (weaponCleaver == null) weaponCleaver = visualsTransform.Find("Weapon_Cleaver");
+        if (weaponWarHorn == null) weaponWarHorn = visualsTransform.Find("Weapon_WarHorn");
+        if (footFront == null) footFront = visualsTransform.Find("Foot_Front");
+        if (footBack == null) footBack = visualsTransform.Find("Foot_Back");
     }
+
+    private void OnEnable() => SubscribeEvents();
 
     private void SubscribeEvents() {
         if (registeredEvents) return;
@@ -101,34 +130,34 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         battleActive = (evt.state == GameState.WavePlaying);
         if (evt.state != GameState.WavePlaying && evt.state != GameState.WavePaused) {
-            if (activeRoutine != null) {
-                StopCoroutine(activeRoutine);
-                activeRoutine = null;
-            }
+            StopActiveCoroutines();
             SetMovingAnimation(false);
             currentState?.Exit();
             currentState = null;
         }
     }
 
-    private void HandleDamaged() {
-        hitFlash?.PlayFlash();
+    private void StopActiveCoroutines() {
+        if (activeRoutine != null) { StopCoroutine(activeRoutine); activeRoutine = null; }
+        if (cleaveRoutine != null) { StopCoroutine(cleaveRoutine); cleaveRoutine = null; }
     }
+
+    private void HandleDamaged() { }
 
     public void InitializeBoss(TroopPool goblinRunnerPool) {
         runnerPool = goblinRunnerPool;
         battleActive = true;
         siegeTimer = 0.15f;
+        lastFacingSign = -1f;
         allyFilter.SetLayerMask(allyLayer);
         enemyFilter.SetLayerMask(enemyLayer);
         if (bodyCollider != null) bodyCollider.enabled = true;
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, -1f);
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, -1f, nativeFacesLeft: true);
 
         if (healthComponent != null) {
             int maxHp = bossData != null ? bossData.MaxHealth : 1200;
             healthComponent.Initialize(maxHp);
         }
-
         if (sortingGroup != null) {
             sortingGroup.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100f) + 5;
         }
@@ -147,6 +176,7 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
     }
 
     public void SetMovingAnimation(bool isMoving) {
+        isMovingFlag = isMoving;
         if (animator != null) animator.SetBool(AnimIsMoving, isMoving);
     }
 
@@ -159,7 +189,8 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         if (BossCombatHelper.FindBestCombatTarget(transform.position, engageRange, enemyFilter, siegeHitResults, out Collider2D targetCol, out _, out _)) {
             facing = BossCombatHelper.ComputeFacingSignTowards(transform.position, targetCol, -1f);
         }
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing);
+        lastFacingSign = facing;
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing, nativeFacesLeft: true);
     }
 
     public void TickCombatAttack(float deltaTime) {
@@ -168,24 +199,21 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         }
 
         float facing = BossCombatHelper.ComputeFacingSignTowards(transform.position, primaryTarget, -1f);
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing);
+        lastFacingSign = facing;
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing, nativeFacesLeft: true);
 
         if (siegeTimer > 0f) return;
 
         siegeTimer = siegeInterval;
         BossCombatHelper.ExecuteDirectionalCleave(
-            transform.position,
-            primaryTarget,
-            0.55f,
-            1.75f,
-            facing,
-            enemyFilter,
-            siegeHitResults,
-            siegeDamage,
-            DamageType.Slashing
+            transform.position, primaryTarget, 0.55f, 1.75f, facing,
+            enemyFilter, siegeHitResults, siegeDamage, DamageType.Slashing
         );
 
         if (animator != null) animator.SetTrigger(AnimAttack);
+        if (cleaveRoutine != null) StopCoroutine(cleaveRoutine);
+        cleaveRoutine = StartCoroutine(CleaverSwingRoutine());
+
         Vector3 hitPt = primaryTarget != null ? (Vector3)primaryTarget.ClosestPoint(transform.position) : transform.position + Vector3.right * (facing * 1.2f);
         EventBus.Publish(new UnitAttackedEvent {
             attackerFaction = Faction.Enemy,
@@ -198,6 +226,31 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         });
     }
 
+    private IEnumerator CleaverSwingRoutine() {
+        // Native left-facing rig: -Z winds back RIGHT, +Z chops forward LEFT
+        if (weaponCleaver == null) { cleaveRoutine = null; yield break; }
+        float t = 0f;
+        while (t < 0.14f) {
+            t += Time.deltaTime;
+            weaponCleaver.localRotation = baseCleaverRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -45f, Mathf.Clamp01(t / 0.14f)));
+            yield return null;
+        }
+        t = 0f;
+        while (t < 0.07f) {
+            t += Time.deltaTime;
+            weaponCleaver.localRotation = baseCleaverRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(-45f, 95f, Mathf.Clamp01(t / 0.07f)));
+            yield return null;
+        }
+        t = 0f;
+        while (t < 0.16f) {
+            t += Time.deltaTime;
+            weaponCleaver.localRotation = baseCleaverRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(95f, 0f, Mathf.Clamp01(t / 0.16f)));
+            yield return null;
+        }
+        weaponCleaver.localRotation = baseCleaverRot;
+        cleaveRoutine = null;
+    }
+
     public void TickSiegeAttack(float deltaTime) => TickCombatAttack(deltaTime);
 
     private void Update() {
@@ -205,6 +258,24 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         if (siegeTimer > 0f && activeRoutine == null) {
             siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime);
         }
+
+        if (activeRoutine == null) {
+            float spd = isMovingFlag ? 7.5f : 2.6f;
+            walkPhase += Time.deltaTime * spd;
+            float w = Mathf.Sin(walkPhase);
+            if (isMovingFlag) {
+                if (footFront != null) footFront.localPosition = baseFootFrontPos + Vector3.up * Mathf.Max(0f, w * 0.14f);
+                if (footBack != null) footBack.localPosition = baseFootBackPos + Vector3.up * Mathf.Max(0f, -w * 0.14f);
+                if (bodyTorso != null) bodyTorso.localRotation = Quaternion.Euler(0f, 0f, w * 4f);
+                if (headCrown != null) headCrown.localRotation = baseHeadRot * Quaternion.Euler(0f, 0f, w * 2.5f);
+            } else {
+                if (footFront != null) footFront.localPosition = baseFootFrontPos;
+                if (footBack != null) footBack.localPosition = baseFootBackPos;
+                if (bodyTorso != null) bodyTorso.localRotation = Quaternion.Euler(0f, 0f, w * 1.2f);
+            }
+            if (capeBack != null) capeBack.localRotation = Quaternion.Euler(0f, 0f, w * (isMovingFlag ? 10f : 4f));
+        }
+
         currentState?.Update();
     }
 
@@ -214,9 +285,7 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         currentState?.Enter();
     }
 
-    public IState GetSpecialAbilityState() {
-        return new BossHornState(this);
-    }
+    public IState GetSpecialAbilityState() => new BossHornState(this);
 
     public void ExecuteHornAnimation(Action onHornComplete) {
         if (activeRoutine != null) StopCoroutine(activeRoutine);
@@ -226,33 +295,53 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
     private IEnumerator HornRoutine(Action onHornComplete) {
         if (animator != null) animator.SetTrigger(AnimAttack);
 
-        EventBus.Publish(new SpecialAbilityTriggeredEvent {
-            abilityKey = "boss_horn",
-            worldPosition = transform.position + Vector3.up * 0.8f,
-            radius = buffRadius,
-            shakeCamera = true
-        });
+        const float windupDur = 0.30f;
+        float blastHold = Mathf.Max(0.25f, hornAnimationDuration - windupDur);
 
-        float elapsed = 0f;
-        Vector3 baseScale = visualsTransform != null ? visualsTransform.localScale : Vector3.one;
-        while (elapsed < hornAnimationDuration) {
+        void ResetHornPose() {
+            if (weaponWarHorn != null) { weaponWarHorn.localPosition = baseHornPos; weaponWarHorn.localRotation = baseHornRot; }
+            if (weaponCleaver != null) weaponCleaver.localRotation = baseCleaverRot;
+            if (headCrown != null) headCrown.localRotation = baseHeadRot;
+        }
+
+        // Phase 1: Windup (0.30s) — windup flash, drop cleaver low, raise horn to mouth, tilt head +15 deg
+        hitFlash?.PlayWindupFlash(windupDur, SpriteHitFlash.BossWindupRedColor);
+        float t = 0f;
+        while (t < windupDur) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                if (visualsTransform != null) visualsTransform.localScale = baseScale;
-                activeRoutine = null;
-                yield break;
+                ResetHornPose(); activeRoutine = null; yield break;
             }
-            elapsed += Time.deltaTime;
-            if (visualsTransform != null) {
-                float pulse = 1f + Mathf.Sin(elapsed * 14f) * 0.08f;
-                visualsTransform.localScale = baseScale * pulse;
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / windupDur);
+            if (weaponCleaver != null) weaponCleaver.localRotation = baseCleaverRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -55f, u));
+            if (weaponWarHorn != null) {
+                weaponWarHorn.localPosition = Vector3.Lerp(baseHornPos, baseHornPos + new Vector3(-0.35f, 0.55f, 0f), u);
+                weaponWarHorn.localRotation = baseHornRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, 35f, u));
             }
+            if (headCrown != null) headCrown.localRotation = baseHeadRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, 15f, u));
             yield return null;
         }
 
-        if (visualsTransform != null) visualsTransform.localScale = baseScale;
-        activeRoutine = null;
-        if (!battleActive || (healthComponent != null && healthComponent.IsDead)) yield break;
+        // Phase 2: Blast — emit 3 staggered VFX_Horn_WaveRing + golden ground ring matching buffRadius
+        EventBus.Publish(new SpecialAbilityTriggeredEvent {
+            abilityKey = "boss_horn",
+            worldPosition = transform.position + new Vector3(lastFacingSign * 0.4f, 0.95f, 0f),
+            radius = buffRadius,
+            shakeCamera = true
+        });
         onHornComplete?.Invoke();
+
+        t = 0f;
+        while (t < blastHold) {
+            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
+                ResetHornPose(); activeRoutine = null; yield break;
+            }
+            t += Time.deltaTime;
+            yield return null;
+        }
+
+        ResetHornPose();
+        activeRoutine = null;
     }
 
     public void ExecuteHornBuffAndSpawn() {
@@ -278,10 +367,9 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
             }
         }
 
-        // Sync newly spawned/activated runner transforms before immediate OverlapCircle buff check.
         Physics2D.SyncTransforms();
 
-        // 2. Apply AoE Speed Buff to Allies
+        // 2. Apply AoE Speed Buff (+30% for 4.0s) + 2 looping upward VFX_SpeedBuff_Chevron sprites per ally!
         int count = Physics2D.OverlapCircle(transform.position, buffRadius, allyFilter, buffHitResults);
         for (int i = 0; i < count; i++) {
             if (buffHitResults[i].TryGetComponent(out TroopBrain allyBrain) &&
@@ -289,13 +377,7 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
                 allyBrain.MovementSpeed != null) {
                 StatModifier speedBuff = new StatModifier(buffPercentage, ModifierType.PercentageMultiplier);
                 statusManager.ApplyEffect(allyBrain.MovementSpeed, speedBuff, buffDuration);
-                EventBus.Publish(new SpecialAbilityTriggeredEvent {
-                    abilityKey = "boss_horn_buff",
-                    worldPosition = allyBrain.transform.position + Vector3.up * 0.35f,
-                    radius = 0.8f,
-                    shakeCamera = false,
-                    duration = 0.85f
-                });
+                CombatVFXManager.Instance?.SpawnBuffChevrons(allyBrain.transform, buffDuration);
             }
         }
 
@@ -306,6 +388,7 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         if (!battleActive && !gameObject.activeInHierarchy) return;
         battleActive = false;
         if (bodyCollider != null) bodyCollider.enabled = false;
+        StopActiveCoroutines();
 
         if (animator != null) {
             animator.SetBool(AnimIsMoving, false);
@@ -331,19 +414,13 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
     public void ForceDespawn() {
         battleActive = false;
         if (bodyCollider != null) bodyCollider.enabled = false;
-        if (activeRoutine != null) {
-            StopCoroutine(activeRoutine);
-            activeRoutine = null;
-        }
+        StopActiveCoroutines();
         Destroy(gameObject);
     }
 
     private void OnDisable() {
         UnsubscribeEvents();
-        if (activeRoutine != null) {
-            StopCoroutine(activeRoutine);
-            activeRoutine = null;
-        }
+        StopActiveCoroutines();
         StopAllCoroutines();
     }
 }

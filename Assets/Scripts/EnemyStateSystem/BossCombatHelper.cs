@@ -25,9 +25,10 @@ public static class BossCombatHelper {
         );
     }
 
-    public static void ApplyFacing(Transform facingTransform, Vector3 absScale, float facingSign) {
+    public static void ApplyFacing(Transform facingTransform, Vector3 absScale, float facingSign, bool nativeFacesLeft = false) {
         if (facingTransform == null) return;
         float sign = facingSign >= 0f ? 1f : -1f;
+        if (nativeFacesLeft) sign = -sign;
         facingTransform.localScale = new Vector3(absScale.x * sign, absScale.y, absScale.z);
     }
 
@@ -167,6 +168,7 @@ public static class BossCombatHelper {
 
         Vector3 hitPos = (Vector3)col.ClosestPoint(origin);
         bool isCave = col.TryGetComponent<CaveBase>(out _);
+        SpriteHitFlash targetFlash = col.GetComponent<SpriteHitFlash>();
 
         damageable.DamageTaken(finalDamage);
         EventBus.Publish(new UnitDamagedEvent {
@@ -175,7 +177,8 @@ public static class BossCombatHelper {
             damage = finalDamage,
             multiplier = multiplier,
             damageType = damageType,
-            isCave = isCave
+            isCave = isCave,
+            targetHitFlash = targetFlash
         });
     }
 }

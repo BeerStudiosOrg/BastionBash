@@ -150,7 +150,7 @@ public class CaveBase : MonoBehaviour {
         });
 
         float elapsed = 0f;
-        const float duration = 2.0f;
+        const float duration = 1.2f;
         Color pulseTarget = new Color(0.95f, 0.25f, 0.85f, 1f);
 
         while (elapsed < duration) {

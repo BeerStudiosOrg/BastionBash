@@ -9583,6 +9583,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SiegeFront.Runtime::SpriteHitFlash
   flashColor: {r: 1, g: 0.38, b: 0.38, a: 1}
   flashDuration: 0.12
+  flashMaterial: {fileID: 2100000, guid: 886a016b67935514a91c6698187e0f3d, type: 2}
 --- !u!114 &443002343
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9619,6 +9620,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SiegeFront.Runtime::FortressDamageVisuals
   crackOverlay: {fileID: 1558913144}
   smokeParticles: {fileID: 704828385}
+  smokePuffSprite: {fileID: 21300000, guid: d571f1232927b084ab9b5f8d254831fb, type: 3}
 --- !u!1 &456753539
 GameObject:
   m_ObjectHideFlags: 0
@@ -23756,6 +23758,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SiegeFront.Runtime::SpriteHitFlash
   flashColor: {r: 1, g: 0.38, b: 0.38, a: 1}
   flashDuration: 0.12
+  flashMaterial: {fileID: 2100000, guid: 886a016b67935514a91c6698187e0f3d, type: 2}
 --- !u!114 &845203908
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23792,6 +23795,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SiegeFront.Runtime::FortressDamageVisuals
   crackOverlay: {fileID: 247572280}
   smokeParticles: {fileID: 1983862283}
+  smokePuffSprite: {fileID: 21300000, guid: d571f1232927b084ab9b5f8d254831fb, type: 3}
 --- !u!1 &850209735
 GameObject:
   m_ObjectHideFlags: 0
@@ -29338,8 +29342,10 @@ MonoBehaviour:
   splashAudioClip: {fileID: 8300000, guid: 94139a77b2f5d144ea43fa65a037809b, type: 3}
   monetizationManager: {fileID: 174939237}
   gameManager: {fileID: 1790829329}
+  minSkipProgress: 0.5
   fadeOutDuration: 0.25
   prepareTimeoutSeconds: 5.5
+  frameStallTimeoutSeconds: 1.5
   maxWaitSeconds: 8
 --- !u!82 &1152372499
 AudioSource:
@@ -34904,7 +34910,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: 886a016b67935514a91c6698187e0f3d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -36361,21 +36367,47 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: SiegeFront.Runtime::CombatVFXManager
   cameraShake: {fileID: 519420033}
-  slashArcSprite: {fileID: 21300000, guid: 61e9b6457e60ef84d818c9c95cefd5b5, type: 3}
-  doubleSlashSprite: {fileID: 21300000, guid: 86712ca630042b14195cfbad4de1ef05, type: 3}
-  pierceThrustSprite: {fileID: 21300000, guid: abb1f98ca602c2c499f3611e8413e51b, type: 3}
-  impactStarSprite: {fileID: 21300000, guid: 57c288e5939147348a3a43f84aac826d, type: 3}
-  shockwaveRingSprite: {fileID: 21300000, guid: 453ca76e6ff74bf49bf15aa5ac34be83, type: 3}
-  telegraphRingSprite: {fileID: 21300000, guid: 59b81b93de5af1345821f1e999613a98, type: 3}
-  arrowSprite: {fileID: 21300000, guid: 84c6dd2b7bcb4ad459cb1d5174d12456, type: 3}
-  boltSprite: {fileID: 21300000, guid: a9b3d2d82971a5447a17f3bcbf0626ff, type: 3}
-  goblinDartSprite: {fileID: 21300000, guid: f7b6db29eced42a44974789142ebe2f3, type: 3}
-  skullOrbSprite: {fileID: 21300000, guid: 4e1f14d2f143a154c995c1797818570a, type: 3}
-  slimeSplatSprite: {fileID: 21300000, guid: 140d2d4bb994b0e4bb7e9d6dc4852c0c, type: 3}
-  runeCircleSprite: {fileID: 21300000, guid: b40ba6e130bb7c245a2910af3c32b299, type: 3}
-  dustPuffSprite: {fileID: 21300000, guid: f0c05d9ffd754cd4091d74e9d9c33dad, type: 3}
-  buffAuraSprite: {fileID: 21300000, guid: cea6fbb72195d024d86beca30b957839, type: 3}
-  craterCrackSprite: {fileID: 21300000, guid: f0b1ed79e2e32ac42a935b990f01dbfd, type: 3}
+  slashArcFrames:
+  - {fileID: -937137388, guid: 61e9b6457e60ef84d818c9c95cefd5b5, type: 3}
+  - {fileID: 415476242, guid: 61e9b6457e60ef84d818c9c95cefd5b5, type: 3}
+  - {fileID: 2060454232, guid: 61e9b6457e60ef84d818c9c95cefd5b5, type: 3}
+  - {fileID: 109976580, guid: 61e9b6457e60ef84d818c9c95cefd5b5, type: 3}
+  bluntImpactFrames:
+  - {fileID: -1629036386, guid: 16ac763a5c95a3b45b732e488068e886, type: 3}
+  - {fileID: -1644030498, guid: 16ac763a5c95a3b45b732e488068e886, type: 3}
+  - {fileID: 1103078884, guid: 16ac763a5c95a3b45b732e488068e886, type: 3}
+  - {fileID: -1224101926, guid: 16ac763a5c95a3b45b732e488068e886, type: 3}
+  pierceThrustFrames:
+  - {fileID: 886669201, guid: abb1f98ca602c2c499f3611e8413e51b, type: 3}
+  - {fileID: -29510739, guid: abb1f98ca602c2c499f3611e8413e51b, type: 3}
+  - {fileID: -2014345078, guid: abb1f98ca602c2c499f3611e8413e51b, type: 3}
+  - {fileID: 1428478856, guid: abb1f98ca602c2c499f3611e8413e51b, type: 3}
+  spearLanceFrames:
+  - {fileID: 1231291896, guid: 28f385751ec993943b927253626bcf32, type: 3}
+  - {fileID: -753969880, guid: 28f385751ec993943b927253626bcf32, type: 3}
+  - {fileID: -2001331625, guid: 28f385751ec993943b927253626bcf32, type: 3}
+  - {fileID: -1103952027, guid: 28f385751ec993943b927253626bcf32, type: 3}
+  critStarburstSprite: {fileID: 21300000, guid: 9fbefc6831751bb4d931381ba4448153, type: 3}
+  resistClinkSprite: {fileID: 21300000, guid: d3d83715422c49543b989335d2de630e, type: 3}
+  overpenStreakSprite: {fileID: 21300000, guid: 69253ec587187fb479354956a8a5ab46, type: 3}
+  hornWaveRingSprite: {fileID: 21300000, guid: 40ee77586733d334fb943fbbb975d0d0, type: 3}
+  speedBuffChevronSprite: {fileID: 21300000, guid: 955dc835385912f48b9a947fa083776d, type: 3}
+  necroPortalSprite: {fileID: 21300000, guid: 7cd928254e16822479cf3968041e9ba9, type: 3}
+  crackedEarthSprite: {fileID: 21300000, guid: cbc0bb0bfb412814d983cae42735f723, type: 3}
+  dustPuffSprite: {fileID: 21300000, guid: e4cc6ed279f656b42a890832c2bc0602, type: 3}
+  smokePuffSprite: {fileID: 21300000, guid: d571f1232927b084ab9b5f8d254831fb, type: 3}
+  slimeDropSprite: {fileID: 21300000, guid: a8bae5fcc90f81f46a39cae71ff597e5, type: 3}
+  woodSplinterSprite: {fileID: 21300000, guid: cacd48928c6d85c41abb63d48129e32e, type: 3}
+  rockChipSprite: {fileID: 21300000, guid: 5aec3d146eb31af489301a74b42b89e5, type: 3}
+  sparkNeedleSprite: {fileID: 21300000, guid: 07f5d875dcadef44aa35b755060f806a, type: 3}
+  arrowAllySprite: {fileID: 21300000, guid: 62500692da6aaad4a9decfcf17a1f426, type: 3}
+  arrowEnemySprite: {fileID: 21300000, guid: 7ee34560559a5cd4b8a5d672119b0120, type: 3}
+  boltCrossbowSprite: {fileID: 21300000, guid: f4065478bd3572a4183532bc166ab2ab, type: 3}
+  necroOrbSprite: {fileID: 21300000, guid: 11f3b9c423329264d9c5a079e07fb453, type: 3}
+  telegraphCircleBorderSprite: {fileID: 21300000, guid: 18fac73549119f745b36099041e61abe, type: 3}
+  telegraphCircleFillSprite: {fileID: 21300000, guid: 57a574284b0bc6f4b853d9cea9d3d2de, type: 3}
+  telegraphBoxBorderSprite: {fileID: 21300000, guid: ffa635e754df88d40b8e8eeb828b704d, type: 3}
+  telegraphBoxFillSprite: {fileID: 21300000, guid: 9c85c8c0c0ae8e849817ba12f14cb5c7, type: 3}
 --- !u!1 &1467722554
 GameObject:
   m_ObjectHideFlags: 0
@@ -53860,6 +53892,9 @@ MonoBehaviour:
   sfxHitSlash: {fileID: 8300000, guid: a270b783f72c10349bce31df598ff79f, type: 3}
   sfxHitBlunt: {fileID: 8300000, guid: 0b322078ebe9d1849aa48d1afe87eb18, type: 3}
   sfxHitPierce: {fileID: 8300000, guid: 9edec940e3f67804bbfaa23aaf7f5961, type: 3}
+  sfxResistClink: {fileID: 8300000, guid: acee27089d60df44aa61c5fd8f47ec1b, type: 3}
+  sfxCritCrunch: {fileID: 8300000, guid: f2c2ae632f8dac24eb225c2f8f1d2202, type: 3}
+  sfxOverpenZip: {fileID: 8300000, guid: 449db2e450a7b1b4eb77308a8e00b6d0, type: 3}
   sfxUnitDeath: {fileID: 8300000, guid: 0f9c77c83ed2ce745a3acdaa027f5a2c, type: 3}
   sfxBossSlam: {fileID: 8300000, guid: f974083fa9bf13f42bc69db36b3d329e, type: 3}
   sfxBossHorn: {fileID: 8300000, guid: 6b0ee76bf373a5146ab13e31d8f87978, type: 3}
@@ -55738,7 +55773,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: 886a016b67935514a91c6698187e0f3d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

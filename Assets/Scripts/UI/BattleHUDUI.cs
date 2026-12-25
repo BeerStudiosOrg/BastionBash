@@ -348,9 +348,9 @@ public class BattleHUDUI : MonoBehaviour {
     }
 
     private IEnumerator BossIntroRoutine(string bossNameUpper) {
-        bossIntroNameText.text = $"{bossNameUpper} APPROACHES!";
+        bossIntroNameText.text = $"{bossNameUpper} APPEARS!";
         bossIntroBannerObject.SetActive(true);
-        yield return new WaitForSecondsRealtime(2.6f);
+        yield return new WaitForSecondsRealtime(1.2f);
         if (bossIntroBannerObject != null) bossIntroBannerObject.SetActive(false);
         bossIntroCoroutine = null;
     }

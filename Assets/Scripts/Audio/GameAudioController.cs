@@ -14,6 +14,9 @@ public class GameAudioController : MonoBehaviour {
     [SerializeField] private AudioClip sfxHitSlash;
     [SerializeField] private AudioClip sfxHitBlunt;
     [SerializeField] private AudioClip sfxHitPierce;
+    [SerializeField] private AudioClip sfxResistClink;
+    [SerializeField] private AudioClip sfxCritCrunch;
+    [SerializeField] private AudioClip sfxOverpenZip;
     [SerializeField] private AudioClip sfxUnitDeath;
     [SerializeField] private AudioClip sfxBossSlam;
     [SerializeField] private AudioClip sfxBossHorn;
@@ -22,10 +25,17 @@ public class GameAudioController : MonoBehaviour {
     [SerializeField] private AudioClip sfxVictory;
     [SerializeField] private AudioClip sfxDefeat;
 
-    private float lastHitSfxTime;
+    // Per-category 0.05s cooldown gating per production spec §5.3
+    private float lastSlashSfxTime;
+    private float lastBluntSfxTime;
+    private float lastPierceSfxTime;
+    private float lastResistSfxTime;
+    private float lastCritSfxTime;
+    private float lastOverpenSfxTime;
     private float lastDeathSfxTime;
     private float lastSpawnSfxTime;
-    private const int PitchedPoolSize = 8;
+
+    private const int PitchedPoolSize = 10;
     private readonly System.Collections.Generic.List<AudioSource> pitchedSfxPool = new System.Collections.Generic.List<AudioSource>(PitchedPoolSize);
     private int pitchedPoolCursor;
 
@@ -48,6 +58,7 @@ public class GameAudioController : MonoBehaviour {
         EventBus.Subscribe<UIClickEvent>(HandleUiClick);
         EventBus.Subscribe<UnitSpawnedEvent>(HandleUnitSpawned);
         EventBus.Subscribe<UnitAttackedEvent>(HandleUnitAttacked);
+        EventBus.Subscribe<UnitDamagedEvent>(HandleUnitDamaged);
         EventBus.Subscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Subscribe<SpecialAbilityTriggeredEvent>(HandleSpecialAbility);
         EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
@@ -58,6 +69,7 @@ public class GameAudioController : MonoBehaviour {
         EventBus.Unsubscribe<UIClickEvent>(HandleUiClick);
         EventBus.Unsubscribe<UnitSpawnedEvent>(HandleUnitSpawned);
         EventBus.Unsubscribe<UnitAttackedEvent>(HandleUnitAttacked);
+        EventBus.Unsubscribe<UnitDamagedEvent>(HandleUnitDamaged);
         EventBus.Unsubscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Unsubscribe<SpecialAbilityTriggeredEvent>(HandleSpecialAbility);
         EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
@@ -94,15 +106,41 @@ public class GameAudioController : MonoBehaviour {
     }
 
     private void HandleUnitAttacked(UnitAttackedEvent evt) {
-        if (Time.unscaledTime - lastHitSfxTime < 0.055f) return;
-        lastHitSfxTime = Time.unscaledTime;
+        float now = Time.unscaledTime;
+        switch (evt.damageType) {
+            case DamageType.Blunt:
+                if (now - lastBluntSfxTime < 0.05f) return;
+                lastBluntSfxTime = now;
+                PlaySfx(sfxHitBlunt, 0.5f, Random.Range(0.92f, 1.08f));
+                break;
+            case DamageType.Piercing:
+                if (now - lastPierceSfxTime < 0.05f) return;
+                lastPierceSfxTime = now;
+                PlaySfx(sfxHitPierce, 0.5f, Random.Range(0.92f, 1.08f));
+                break;
+            default:
+                if (now - lastSlashSfxTime < 0.05f) return;
+                lastSlashSfxTime = now;
+                PlaySfx(sfxHitSlash, 0.5f, Random.Range(0.92f, 1.08f));
+                break;
+        }
+    }
 
-        AudioClip clip = evt.damageType switch {
-            DamageType.Blunt => sfxHitBlunt,
-            DamageType.Piercing => sfxHitPierce,
-            _ => sfxHitSlash
-        };
-        PlaySfx(clip, 0.5f, Random.Range(0.92f, 1.08f));
+    private void HandleUnitDamaged(UnitDamagedEvent evt) {
+        float now = Time.unscaledTime;
+        if (evt.multiplier > 1.1f) {
+            if (now - lastCritSfxTime < 0.05f) return;
+            lastCritSfxTime = now;
+            if (sfxCritCrunch != null) PlaySfx(sfxCritCrunch, 0.55f, Random.Range(1.00f, 1.12f));
+        } else if (evt.damageType == DamageType.Piercing && evt.multiplier > 0.78f && evt.multiplier < 0.85f) {
+            if (now - lastOverpenSfxTime < 0.05f) return;
+            lastOverpenSfxTime = now;
+            if (sfxOverpenZip != null) PlaySfx(sfxOverpenZip, 0.42f, Random.Range(0.95f, 1.08f));
+        } else if (evt.multiplier < 0.9f) {
+            if (now - lastResistSfxTime < 0.05f) return;
+            lastResistSfxTime = now;
+            if (sfxResistClink != null) PlaySfx(sfxResistClink, 0.45f, Random.Range(1.12f, 1.26f));
+        }
     }
 
     private void HandleUnitDied(UnitDiedEvent evt) {
@@ -123,6 +161,11 @@ public class GameAudioController : MonoBehaviour {
             "cave_destroyed" => sfxCaveExplosion,
             _ => sfxBossSlam
         };
+        if (evt.abilityKey == "boss_slam_telegraph" || evt.abilityKey == "boss_stomp_telegraph" ||
+            evt.abilityKey == "boss_cleave_telegraph" || evt.abilityKey == "boss_horn_buff" ||
+            evt.abilityKey == "boss_summon_portal") {
+            return;
+        }
         PlaySfx(clip, 0.85f, 1f);
     }
 
@@ -184,4 +227,3 @@ public class GameAudioController : MonoBehaviour {
         return recycled;
     }
 }
-

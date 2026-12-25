@@ -1,4 +1,3 @@
-using System.Collections;
 using MyLib.Settings;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -6,15 +5,24 @@ using UnityEngine.UI;
 using UnityEngine.Video;
 
 /// <summary>
-/// Plays the BeerStudios custom animated intro once per app launch full-screen above the main menu.
-/// Supports tap-to-skip, Back-button skip, audio mute setting, and safe fallback timeout.
+/// Plays the BeerStudios custom animated intro immediately on app launch (from Awake, zero delay)
+/// full-screen above the main menu. Uses a realtime Update() state machine with stall/timeout
+/// fail-safes, focus-regain resume, and skip gated until 50% of the animation has played.
 /// </summary>
-public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
+public class SplashIntroController : MonoBehaviour, IPointerDownHandler, IPointerClickHandler {
     private static bool hasPlayedThisSession;
     public static bool IsAnySplashPlaying { get; private set; }
 
     /// <summary>Set by automated PlayMode tests so scenes boot straight into MainMenu without waiting on video playback.</summary>
     public static bool SuppressForTests { get; set; }
+
+    private enum SplashPhase {
+        Idle,
+        Preparing,
+        Playing,
+        FadingOut,
+        Done
+    }
 
     [Header("Overlay & Video")]
     [SerializeField] private GameObject overlayRoot;
@@ -29,17 +37,45 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
     [SerializeField] private GameManager gameManager;
 
     [Header("Timing")]
+    [Range(0f, 1f)]
+    [SerializeField] private float minSkipProgress = 0.50f;
     [SerializeField] private float fadeOutDuration = 0.25f;
     [SerializeField] private float prepareTimeoutSeconds = 5.5f;
+    [SerializeField] private float frameStallTimeoutSeconds = 1.5f;
     [SerializeField] private float maxWaitSeconds = 8.0f;
 
     private RenderTexture renderTexture;
+    private SplashPhase phase = SplashPhase.Idle;
     private bool isPlaying;
-    private bool isClosing;
-    private bool videoCompletedOrErrored;
     private bool videoPrepared;
+    private bool videoCompletedOrErrored;
+    private bool appHasFocus = true;
+
+    private float startRealtime;
+    private float videoStartRealtime;
+    private float fadeStartRealtime;
+    private float lastFrameAdvanceRealtime;
+    private long lastObservedFrame = -1;
 
     public bool IsPlaying => isPlaying;
+    public float MinSkipProgress => minSkipProgress;
+
+    public float MinSkipSeconds {
+        get {
+            double len = splashClip != null && splashClip.length > 0.1 ? splashClip.length : 3.4d;
+            return (float)(len * Mathf.Clamp01(minSkipProgress));
+        }
+    }
+
+    public bool CanSkip {
+        get {
+            if (!isPlaying || phase != SplashPhase.Playing || !videoPrepared) return false;
+            float threshold = MinSkipSeconds;
+            float playedByClock = Time.realtimeSinceStartup - videoStartRealtime;
+            double playedByVideo = videoPlayer != null ? videoPlayer.time : 0d;
+            return playedByClock >= threshold || playedByVideo >= threshold;
+        }
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSessionFlag() {
@@ -54,6 +90,7 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
         if (SuppressForTests || Application.isBatchMode || hasPlayedThisSession || splashClip == null || videoPlayer == null) {
             isPlaying = false;
             IsAnySplashPlaying = false;
+            phase = SplashPhase.Done;
             if (overlayRoot != null) overlayRoot.SetActive(false);
             return;
         }
@@ -61,7 +98,12 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
         hasPlayedThisSession = true;
         isPlaying = true;
         IsAnySplashPlaying = true;
-        isClosing = false;
+        phase = SplashPhase.Preparing;
+        startRealtime = Time.realtimeSinceStartup;
+        videoPrepared = false;
+        videoCompletedOrErrored = false;
+        lastObservedFrame = -1;
+
         monetizationManager?.HideBanner();
         overlayRoot.SetActive(true);
         overlayRoot.transform.SetAsLastSibling();
@@ -70,7 +112,11 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
             canvasGroup.blocksRaycasts = true;
             canvasGroup.interactable = true;
         }
+        if (videoSurface != null) {
+            videoSurface.enabled = false;
+        }
 
+        // Start playback immediately in Awake() with zero initial delay.
         StartPlayback();
     }
 
@@ -105,6 +151,7 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
         videoPlayer.renderMode = VideoRenderMode.RenderTexture;
         videoPlayer.targetTexture = renderTexture;
         videoPlayer.skipOnDrop = true;
+        videoPlayer.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime;
 
         bool muted = SettingsManager.IsAudioMuted;
         if (splashAudioClip != null && audioSource != null) {
@@ -127,22 +174,32 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
             videoPlayer.SetDirectAudioMute(0, muted);
         }
 
+        UnsubscribeVideoCallbacks();
         videoPlayer.prepareCompleted += HandlePrepareCompleted;
         videoPlayer.loopPointReached += HandleLoopPointReached;
         videoPlayer.errorReceived += HandleErrorReceived;
 
+        startRealtime = Time.realtimeSinceStartup;
         videoPlayer.Prepare();
-        StartCoroutine(PlaybackGuardRoutine());
     }
 
-    private void HandlePrepareCompleted(VideoPlayer source) {
+    private void BeginPlaying(VideoPlayer source) {
+        if (phase != SplashPhase.Preparing || videoCompletedOrErrored) return;
         videoPrepared = true;
-        if (isClosing) return;
+        phase = SplashPhase.Playing;
+        videoStartRealtime = Time.realtimeSinceStartup;
+        lastFrameAdvanceRealtime = videoStartRealtime;
+        lastObservedFrame = source != null ? source.frame : -1;
+
         if (videoSurface != null) videoSurface.enabled = true;
-        source.Play();
+        if (source != null) source.Play();
         if (splashAudioClip != null && audioSource != null && !SettingsManager.IsAudioMuted) {
             audioSource.Play();
         }
+    }
+
+    private void HandlePrepareCompleted(VideoPlayer source) {
+        BeginPlaying(source);
     }
 
     private void HandleLoopPointReached(VideoPlayer source) {
@@ -154,50 +211,123 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
         videoCompletedOrErrored = true;
     }
 
+    private void OnApplicationFocus(bool hasFocus) {
+        appHasFocus = hasFocus;
+        if (!hasFocus || !isPlaying) return;
+
+        lastFrameAdvanceRealtime = Time.realtimeSinceStartup;
+        if (phase == SplashPhase.Playing && videoPlayer != null && videoPrepared && !videoPlayer.isPlaying) {
+            videoPlayer.Play();
+            if (splashAudioClip != null && audioSource != null && !SettingsManager.IsAudioMuted &&
+                !audioSource.isPlaying && audioSource.clip != null && audioSource.time < audioSource.clip.length - 0.05f) {
+                audioSource.UnPause();
+            }
+        }
+    }
+
+    public void OnPointerDown(PointerEventData eventData) {
+        if (CanSkip) BeginFadeOut();
+    }
+
     public void OnPointerClick(PointerEventData eventData) {
-        Skip();
+        if (CanSkip) BeginFadeOut();
     }
 
     public void Skip() {
-        if (!isPlaying || isClosing) return;
-        videoCompletedOrErrored = true;
+        // Only allow skipping after 50% of the splash animation has played.
+        if (!CanSkip) return;
+        BeginFadeOut();
     }
 
-    private IEnumerator PlaybackGuardRoutine() {
-        float elapsed = 0f;
+    private void BeginFadeOut() {
+        if (phase == SplashPhase.FadingOut || phase == SplashPhase.Done) return;
+        phase = SplashPhase.FadingOut;
+        fadeStartRealtime = Time.realtimeSinceStartup;
+        videoCompletedOrErrored = true;
+
+        if (audioSource != null && audioSource.isPlaying) {
+            audioSource.Stop();
+        }
+        // Hold current decoded frame cleanly while fading instead of synchronous Stop() during fade.
+        if (videoPlayer != null && videoPlayer.isPlaying) {
+            videoPlayer.Pause();
+        }
+    }
+
+    private void Update() {
+        if (!isPlaying) return;
+
+        float now = Time.realtimeSinceStartup;
+        float totalElapsed = now - startRealtime;
         float hardLimit = Mathf.Max(maxWaitSeconds, splashClip != null ? (float)splashClip.length + 2.5f : maxWaitSeconds);
 
-        while (!videoCompletedOrErrored && elapsed < hardLimit) {
-            // If prepare stalls on an exotic codec, bail out cleanly after prepareTimeoutSeconds.
-            if (!videoPrepared && elapsed > prepareTimeoutSeconds) {
-                Debug.LogWarning("[SplashIntroController] Video prepare timed out, skipping intro.");
+        switch (phase) {
+            case SplashPhase.Preparing:
+                // Fallback poll in case Android misses the prepareCompleted callback.
+                if (videoPlayer != null && videoPlayer.isPrepared) {
+                    BeginPlaying(videoPlayer);
+                    break;
+                }
+                if (videoCompletedOrErrored || totalElapsed >= prepareTimeoutSeconds || totalElapsed >= hardLimit) {
+                    if (!videoPrepared && totalElapsed >= prepareTimeoutSeconds) {
+                        Debug.LogWarning("[SplashIntroController] Video prepare timed out, skipping intro.");
+                    }
+                    BeginFadeOut();
+                }
                 break;
-            }
-            elapsed += Time.unscaledDeltaTime;
-            yield return null;
-        }
 
-        isClosing = true;
-        float fade = 0f;
-        while (fade < fadeOutDuration && canvasGroup != null) {
-            fade += Time.unscaledDeltaTime;
-            canvasGroup.alpha = 1f - Mathf.Clamp01(fade / Mathf.Max(0.01f, fadeOutDuration));
-            yield return null;
-        }
+            case SplashPhase.Playing:
+                if (videoCompletedOrErrored || totalElapsed >= hardLimit) {
+                    BeginFadeOut();
+                    break;
+                }
+                if (videoPlayer != null) {
+                    long f = videoPlayer.frame;
+                    if (f != lastObservedFrame && f >= 0) {
+                        lastObservedFrame = f;
+                        lastFrameAdvanceRealtime = now;
+                    }
+                    float playedDur = now - videoStartRealtime;
+                    if (splashClip != null && splashClip.length > 0.1 && playedDur >= (float)splashClip.length + 0.15f) {
+                        BeginFadeOut();
+                        break;
+                    }
+                    if (appHasFocus && playedDur > 0.5f && now - lastFrameAdvanceRealtime >= frameStallTimeoutSeconds) {
+                        Debug.LogWarning("[SplashIntroController] Video frame stalled, fading out intro.");
+                        BeginFadeOut();
+                    }
+                }
+                break;
 
-        CleanupAndHide();
+            case SplashPhase.FadingOut:
+                float fadeDur = Mathf.Max(0.05f, fadeOutDuration);
+                float t = Mathf.Clamp01((now - fadeStartRealtime) / fadeDur);
+                if (canvasGroup != null) {
+                    canvasGroup.alpha = 1f - t;
+                }
+                if (t >= 1f) {
+                    CleanupAndHide();
+                }
+                break;
+        }
+    }
+
+    private void UnsubscribeVideoCallbacks() {
+        if (videoPlayer == null) return;
+        videoPlayer.prepareCompleted -= HandlePrepareCompleted;
+        videoPlayer.loopPointReached -= HandleLoopPointReached;
+        videoPlayer.errorReceived -= HandleErrorReceived;
     }
 
     private void CleanupAndHide() {
+        if (phase == SplashPhase.Done) return;
         isPlaying = false;
         IsAnySplashPlaying = false;
-        isClosing = true;
+        phase = SplashPhase.Done;
 
+        UnsubscribeVideoCallbacks();
         if (videoPlayer != null) {
-            videoPlayer.prepareCompleted -= HandlePrepareCompleted;
-            videoPlayer.loopPointReached -= HandleLoopPointReached;
-            videoPlayer.errorReceived -= HandleErrorReceived;
-            if (videoPlayer.isPlaying) videoPlayer.Stop();
+            if (videoPlayer.isPlaying || videoPlayer.isPaused) videoPlayer.Stop();
             videoPlayer.targetTexture = null;
         }
 
@@ -207,6 +337,7 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
 
         if (videoSurface != null) {
             videoSurface.texture = null;
+            videoSurface.enabled = false;
         }
 
         if (renderTexture != null) {
@@ -221,6 +352,9 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
             canvasGroup.interactable = false;
         }
         if (overlayRoot != null) overlayRoot.SetActive(false);
+
+        // Start deferred AdMob/IAP SDK init now that splash playback is complete.
+        monetizationManager?.StartDeferredSdks();
         if (gameManager == null || gameManager.CurrentState == GameState.MainMenu) {
             monetizationManager?.ShowBanner();
         }
@@ -228,10 +362,8 @@ public class SplashIntroController : MonoBehaviour, IPointerClickHandler {
 
     private void OnDestroy() {
         if (isPlaying) IsAnySplashPlaying = false;
+        UnsubscribeVideoCallbacks();
         if (videoPlayer != null) {
-            videoPlayer.prepareCompleted -= HandlePrepareCompleted;
-            videoPlayer.loopPointReached -= HandleLoopPointReached;
-            videoPlayer.errorReceived -= HandleErrorReceived;
             videoPlayer.targetTexture = null;
         }
         if (renderTexture != null) {

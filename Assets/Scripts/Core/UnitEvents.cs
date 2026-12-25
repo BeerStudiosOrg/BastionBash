@@ -42,6 +42,8 @@ public struct UnitDamagedEvent : IEvent {
     public float multiplier;
     public DamageType damageType;
     public bool isCave;
+    public bool isStrongholdTarget => isCave;
+    public SpriteHitFlash targetHitFlash;
 }
 
 public struct SpecialAbilityTriggeredEvent : IEvent {

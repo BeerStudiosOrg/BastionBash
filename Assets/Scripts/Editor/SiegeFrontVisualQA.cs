@@ -134,7 +134,7 @@ public static class SiegeFrontVisualQA {
                 var vr = b.transform.Find("VisualRoot");
                 if (vr != null) {
                     var ls = vr.localScale;
-                    vr.localScale = new Vector3(-Mathf.Abs(ls.x), ls.y, ls.z); // marching LEFT toward Player!
+                    vr.localScale = new Vector3(Mathf.Abs(ls.x), ls.y, ls.z); // natively left-facing bosses marching LEFT toward Player!
                 }
                 tempLineup.Add(b);
             }

@@ -18,14 +18,19 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
     [SerializeField] private SpriteHitFlash hitFlash;
     public LayerMask enemyLayer;
 
-    [Header("Visual Hierarchy")]
+    [Header("Modular Visual Hierarchy (§2)")]
     public Transform visualsTransform;
     public Transform shadowTransform;
+    [SerializeField] private Transform bodyMain;
+    [SerializeField] private Transform facePart;
+    [SerializeField] private Transform crownPart;
+    [SerializeField] private Transform capeBack;
+    [SerializeField] private Transform scepterHand;
 
     [Header("Jump & Siege Tuning")]
-    public float jumpHeight = 3f;
-    public float jumpDuration = 1f;
-    public float squishAmount = 0.5f;
+    public float jumpHeight = 2.8f;
+    public float jumpDuration = 0.50f;
+    public float squishAmount = 0.65f;
     [SerializeField] private float stopPositionX = BattlefieldBounds.DefaultBossStopX;
     [SerializeField] private float engageRange = 2.25f;
     [SerializeField] private float siegeInterval = 2.0f;
@@ -45,9 +50,19 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
     private ContactFilter2D enemyFilter;
     private readonly Collider2D[] slamHitResults = new Collider2D[32];
     private Coroutine activeRoutine;
+    private Coroutine meleeSwingRoutine;
     private Collider2D bodyCollider;
     private Transform facingTransform;
     private Vector3 baseFacingScale = Vector3.one;
+    private Vector3 baseBodyScale = Vector3.one;
+    private Vector3 baseFaceLocalPos;
+    private Vector3 baseCrownLocalPos;
+    private Vector3 baseShadowScale = Vector3.one;
+    private Vector3 baseShadowLocalPos;
+    private float crownLagY;
+    private float crownVelY;
+    private float hopPhase;
+    private bool isMovingFlag;
     private float siegeTimer;
     private bool battleActive;
     private bool registeredEvents;
@@ -63,13 +78,32 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         facingTransform = BossCombatHelper.ResolveFacingTransform(transform, visualsTransform);
         baseFacingScale = BossCombatHelper.CaptureAbsScale(facingTransform);
 
+        ResolveParts();
+        if (bodyMain != null) baseBodyScale = bodyMain.localScale;
+        if (facePart != null) baseFaceLocalPos = facePart.localPosition;
+        if (crownPart != null) {
+            baseCrownLocalPos = crownPart.localPosition;
+            crownLagY = baseCrownLocalPos.y;
+        }
+        if (shadowTransform != null) {
+            baseShadowScale = shadowTransform.localScale;
+            baseShadowLocalPos = shadowTransform.localPosition;
+        }
+
         enemyFilter = new ContactFilter2D { useLayerMask = true, useTriggers = false };
         enemyFilter.SetLayerMask(enemyLayer);
     }
 
-    private void OnEnable() {
-        SubscribeEvents();
+    private void ResolveParts() {
+        if (visualsTransform == null) return;
+        if (bodyMain == null) bodyMain = visualsTransform.Find("Body_Main");
+        if (facePart == null) facePart = visualsTransform.Find("Face");
+        if (crownPart == null) crownPart = visualsTransform.Find("Crown");
+        if (capeBack == null) capeBack = visualsTransform.Find("Cape_Back");
+        if (scepterHand == null) scepterHand = visualsTransform.Find("Scepter_Hand");
     }
+
+    private void OnEnable() => SubscribeEvents();
 
     private void SubscribeEvents() {
         if (registeredEvents) return;
@@ -94,23 +128,23 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         battleActive = (evt.state == GameState.WavePlaying);
         if (evt.state != GameState.WavePlaying && evt.state != GameState.WavePaused) {
-            if (activeRoutine != null) {
-                StopCoroutine(activeRoutine);
-                activeRoutine = null;
-            }
+            StopActiveCoroutines();
             SetMovingAnimation(false);
             currentState?.Exit();
             currentState = null;
         }
     }
 
-    private void HandleDamaged() {
-        hitFlash?.PlayFlash();
+    private void StopActiveCoroutines() {
+        if (activeRoutine != null) { StopCoroutine(activeRoutine); activeRoutine = null; }
+        if (meleeSwingRoutine != null) { StopCoroutine(meleeSwingRoutine); meleeSwingRoutine = null; }
     }
 
-    public IState GetSpecialAbilityState() {
-        return new BossJumpState(this);
+    private void HandleDamaged() {
+        // Tiered flash driven from UnitDamagedEvent; fallback for direct damage
     }
+
+    public IState GetSpecialAbilityState() => new BossJumpState(this);
 
     public void InitializeBoss(TroopPool slimePool) {
         smallSlimePool = slimePool;
@@ -118,13 +152,13 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         siegeTimer = 0.15f;
         enemyFilter.SetLayerMask(enemyLayer);
         if (bodyCollider != null) bodyCollider.enabled = true;
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, -1f);
+        // Native left-facing modular sprite!
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, -1f, nativeFacesLeft: true);
 
         if (healthComponent != null) {
             int maxHp = bossData != null ? bossData.MaxHealth : 1500;
             healthComponent.Initialize(maxHp);
         }
-
         if (sortingGroup != null) {
             sortingGroup.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100f) + 5;
         }
@@ -143,6 +177,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
     }
 
     public void SetMovingAnimation(bool isMoving) {
+        isMovingFlag = isMoving;
         if (animator != null) animator.SetBool(AnimIsMoving, isMoving);
     }
 
@@ -155,7 +190,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         if (BossCombatHelper.FindBestCombatTarget(transform.position, engageRange, enemyFilter, slamHitResults, out Collider2D targetCol, out _, out _)) {
             facing = BossCombatHelper.ComputeFacingSignTowards(transform.position, targetCol, -1f);
         }
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing);
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing, nativeFacesLeft: true);
     }
 
     public void TickCombatAttack(float deltaTime) {
@@ -164,24 +199,20 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         }
 
         float facing = BossCombatHelper.ComputeFacingSignTowards(transform.position, primaryTarget, -1f);
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing);
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, facing, nativeFacesLeft: true);
 
         if (siegeTimer > 0f) return;
 
         siegeTimer = siegeInterval;
         BossCombatHelper.ExecuteDirectionalCleave(
-            transform.position,
-            primaryTarget,
-            0.55f,
-            1.75f,
-            facing,
-            enemyFilter,
-            slamHitResults,
-            siegeDamage,
-            DamageType.Blunt
+            transform.position, primaryTarget, 0.55f, 1.75f, facing,
+            enemyFilter, slamHitResults, siegeDamage, DamageType.Blunt
         );
 
         if (animator != null) animator.SetTrigger(AnimAttack);
+        if (meleeSwingRoutine != null) StopCoroutine(meleeSwingRoutine);
+        meleeSwingRoutine = StartCoroutine(ScepterCleaveRoutine());
+
         Vector3 hitPt = primaryTarget != null ? (Vector3)primaryTarget.ClosestPoint(transform.position) : transform.position + Vector3.right * (facing * 1.1f);
         EventBus.Publish(new UnitAttackedEvent {
             attackerFaction = Faction.Enemy,
@@ -192,6 +223,38 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
             isBoss = true,
             unitName = bossData != null ? bossData.BossName : "Slime Queen"
         });
+    }
+
+    private IEnumerator ScepterCleaveRoutine() {
+        // Native left-facing rig: -Z winds back RIGHT, +Z chops forward LEFT
+        if (scepterHand == null) { meleeSwingRoutine = null; yield break; }
+        float t = 0f;
+        while (t < 0.12f) {
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / 0.12f);
+            scepterHand.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-12f, -52f, u));
+            if (bodyMain != null) bodyMain.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -4f, u));
+            yield return null;
+        }
+        t = 0f;
+        while (t < 0.08f) {
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / 0.08f);
+            scepterHand.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-52f, 88f, u));
+            if (bodyMain != null) bodyMain.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-4f, 6f, u));
+            yield return null;
+        }
+        t = 0f;
+        while (t < 0.18f) {
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / 0.18f);
+            scepterHand.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(88f, -12f, u));
+            if (bodyMain != null) bodyMain.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(6f, 0f, u));
+            yield return null;
+        }
+        scepterHand.localRotation = Quaternion.Euler(0f, 0f, -12f);
+        if (bodyMain != null) bodyMain.localRotation = Quaternion.identity;
+        meleeSwingRoutine = null;
     }
 
     public void TickSiegeAttack(float deltaTime) => TickCombatAttack(deltaTime);
@@ -211,140 +274,117 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
             yield break;
         }
 
-        Vector3 originalVisualScale = visualsTransform.localScale;
-        Vector3 originalShadowScale = shadowTransform != null ? shadowTransform.localScale : Vector3.one;
-        Vector3 originalShadowLocalPos = shadowTransform != null ? shadowTransform.localPosition : Vector3.zero;
-        bool shadowIsChild = shadowTransform != null && shadowTransform.IsChildOf(visualsTransform);
+        const float windupDur = 0.35f;
+        const float leapDur = 0.50f;
+        const float recoverDur = 0.22f;
 
-        void ResetAbilityTransforms() {
+        void ResetParts() {
             visualsTransform.localPosition = Vector3.zero;
-            visualsTransform.localScale = originalVisualScale;
+            if (bodyMain != null) bodyMain.localScale = baseBodyScale;
+            if (facePart != null) facePart.localPosition = baseFaceLocalPos;
             if (shadowTransform != null) {
-                shadowTransform.localPosition = originalShadowLocalPos;
-                shadowTransform.localScale = originalShadowScale;
+                shadowTransform.localPosition = baseShadowLocalPos;
+                shadowTransform.localScale = baseShadowScale;
             }
         }
 
-        // Phase 1: Anticipation (Squish Down) + telegraph landing warning ring on floor
+        // Phase 1: Windup (0.35s) — windup pulse flash + squash (1.35, 0.65) + face shift down + filling Telegraph_Circle
+        hitFlash?.PlayWindupFlash(windupDur, SpriteHitFlash.BossWindupRedColor);
         EventBus.Publish(new SpecialAbilityTriggeredEvent {
             abilityKey = "boss_slam_telegraph",
             worldPosition = transform.position,
             radius = jumpAoERadius,
             shakeCamera = false,
-            duration = jumpDuration + 0.22f
+            duration = windupDur + leapDur
         });
-        float time = 0f;
-        while (time < 0.2f) {
-            if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                ResetAbilityTransforms();
-                activeRoutine = null;
-                yield break;
-            }
-            time += Time.deltaTime;
-            float t = time / 0.2f;
-            visualsTransform.localScale = Vector3.Lerp(
-                originalVisualScale,
-                new Vector3(originalVisualScale.x * 1.35f, originalVisualScale.y * squishAmount, originalVisualScale.z),
-                t
-            );
-            yield return null;
-        }
 
-        // Phase 2: The Leap
-        time = 0f;
-        float halfDuration = jumpDuration * 0.5f;
-        while (time < halfDuration) {
+        float t = 0f;
+        while (t < windupDur) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                ResetAbilityTransforms();
-                activeRoutine = null;
-                yield break;
+                ResetParts(); activeRoutine = null; yield break;
             }
-            time += Time.deltaTime;
-            float t = Mathf.Clamp01(time / halfDuration);
-            float easedT = 1f - Mathf.Pow(1f - t, 2f);
-            float yOffset = Mathf.Lerp(0f, jumpHeight, easedT);
-
-            visualsTransform.localPosition = new Vector3(0f, yOffset, 0f);
-            visualsTransform.localScale = Vector3.Lerp(
-                new Vector3(originalVisualScale.x * 1.35f, originalVisualScale.y * squishAmount, originalVisualScale.z),
-                originalVisualScale * 1.15f,
-                easedT
-            );
-            if (shadowTransform != null) {
-                shadowTransform.localScale = Vector3.Lerp(originalShadowScale, originalShadowScale * 0.45f, easedT);
-                if (shadowIsChild) {
-                    shadowTransform.localPosition = originalShadowLocalPos - new Vector3(0f, yOffset / Mathf.Max(0.01f, Mathf.Abs(visualsTransform.localScale.y)), 0f);
-                }
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / windupDur);
+            if (bodyMain != null) {
+                bodyMain.localScale = new Vector3(
+                    Mathf.Lerp(baseBodyScale.x, baseBodyScale.x * 1.35f, u),
+                    Mathf.Lerp(baseBodyScale.y, baseBodyScale.y * squishAmount, u),
+                    baseBodyScale.z);
+            }
+            if (facePart != null) {
+                facePart.localPosition = baseFaceLocalPos + Vector3.down * (0.20f * u);
             }
             yield return null;
         }
 
-        // Phase 3: The Fall
-        time = 0f;
-        while (time < halfDuration) {
+        // Phase 2: Parabolic Leap (0.50s) — stretch (0.85, 1.25), ground shadow pinned & shrinks to 50%
+        t = 0f;
+        while (t < leapDur) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                ResetAbilityTransforms();
-                activeRoutine = null;
-                yield break;
+                ResetParts(); activeRoutine = null; yield break;
             }
-            time += Time.deltaTime;
-            float t = Mathf.Clamp01(time / halfDuration);
-            float easedT = t * t;
-            float yOffset = Mathf.Lerp(jumpHeight, 0f, easedT);
-
-            visualsTransform.localPosition = new Vector3(0f, yOffset, 0f);
-            visualsTransform.localScale = Vector3.Lerp(
-                originalVisualScale * 1.15f,
-                new Vector3(originalVisualScale.x * 0.92f, originalVisualScale.y * 1.2f, originalVisualScale.z),
-                easedT
-            );
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / leapDur);
+            float yOff = 4f * jumpHeight * u * (1f - u);
+            visualsTransform.localPosition = new Vector3(0f, yOff, 0f);
+            float arcNorm = Mathf.Clamp01(yOff / Mathf.Max(0.1f, jumpHeight));
+            if (bodyMain != null) {
+                bodyMain.localScale = new Vector3(
+                    Mathf.Lerp(baseBodyScale.x * 1.0f, baseBodyScale.x * 0.85f, arcNorm),
+                    Mathf.Lerp(baseBodyScale.y * 1.0f, baseBodyScale.y * 1.25f, arcNorm),
+                    baseBodyScale.z);
+            }
+            if (facePart != null) {
+                facePart.localPosition = baseFaceLocalPos + Vector3.up * (0.14f * arcNorm);
+            }
             if (shadowTransform != null) {
-                shadowTransform.localScale = Vector3.Lerp(originalShadowScale * 0.45f, originalShadowScale, easedT);
-                if (shadowIsChild) {
-                    shadowTransform.localPosition = originalShadowLocalPos - new Vector3(0f, yOffset / Mathf.Max(0.01f, Mathf.Abs(visualsTransform.localScale.y)), 0f);
-                }
+                shadowTransform.localScale = Vector3.Lerp(baseShadowScale, baseShadowScale * 0.50f, arcNorm);
             }
             yield return null;
         }
 
         visualsTransform.localPosition = Vector3.zero;
         if (shadowTransform != null) {
-            shadowTransform.localPosition = originalShadowLocalPos;
-            shadowTransform.localScale = originalShadowScale;
+            shadowTransform.localPosition = baseShadowLocalPos;
+            shadowTransform.localScale = baseShadowScale;
         }
-
         if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-            ResetAbilityTransforms();
-            activeRoutine = null;
-            yield break;
+            ResetParts(); activeRoutine = null; yield break;
         }
 
+        // Phase 3: Impact — snap (1.45, 0.55) + VFX + camera shake + AoE damage
+        if (bodyMain != null) {
+            bodyMain.localScale = new Vector3(baseBodyScale.x * 1.45f, baseBodyScale.y * 0.55f, baseBodyScale.z);
+        }
         EventBus.Publish(new SpecialAbilityTriggeredEvent {
-            abilityKey = "boss_slam",
+            abilityKey = "boss_slime_slam",
             worldPosition = transform.position,
             radius = jumpAoERadius,
             shakeCamera = true
         });
         onSlamCallback?.Invoke();
 
-        // Phase 4: Impact Recovery
-        time = 0f;
-        while (time < 0.15f) {
+        // Spring back over 0.22s
+        t = 0f;
+        while (t < recoverDur) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                ResetAbilityTransforms();
-                activeRoutine = null;
-                yield break;
+                ResetParts(); activeRoutine = null; yield break;
             }
-            time += Time.deltaTime;
-            visualsTransform.localScale = Vector3.Lerp(
-                new Vector3(originalVisualScale.x * 1.35f, originalVisualScale.y * squishAmount, originalVisualScale.z),
-                originalVisualScale,
-                Mathf.Clamp01(time / 0.15f)
-            );
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / recoverDur);
+            float ease = 1f - Mathf.Pow(1f - u, 3f);
+            if (bodyMain != null) {
+                bodyMain.localScale = Vector3.Lerp(
+                    new Vector3(baseBodyScale.x * 1.45f, baseBodyScale.y * 0.55f, baseBodyScale.z),
+                    baseBodyScale, ease);
+            }
+            if (facePart != null) {
+                facePart.localPosition = Vector3.Lerp(baseFaceLocalPos + Vector3.down * 0.18f, baseFaceLocalPos, ease);
+            }
             yield return null;
         }
 
-        ResetAbilityTransforms();
+        ResetParts();
         activeRoutine = null;
         onComplete?.Invoke();
     }
@@ -354,6 +394,32 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         if (siegeTimer > 0f && activeRoutine == null) {
             siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime);
         }
+
+        // Sine-driven bouncy idle/march cycle with damped Crown lag (0.06s) per §2
+        if (activeRoutine == null && bodyMain != null) {
+            float speed = isMovingFlag ? 7.0f : 3.2f;
+            hopPhase += Time.deltaTime * speed;
+            float s = Mathf.Sin(hopPhase);
+            float stretch = (s + 1f) * 0.5f;
+            bodyMain.localScale = new Vector3(
+                Mathf.Lerp(baseBodyScale.x * 1.12f, baseBodyScale.x * 0.90f, stretch),
+                Mathf.Lerp(baseBodyScale.y * 0.88f, baseBodyScale.y * 1.14f, stretch),
+                baseBodyScale.z);
+            float hopY = isMovingFlag ? Mathf.Abs(Mathf.Sin(hopPhase * 0.5f)) * 0.18f : 0f;
+            visualsTransform.localPosition = new Vector3(0f, hopY, 0f);
+            if (facePart != null) {
+                facePart.localPosition = baseFaceLocalPos + Vector3.up * ((stretch - 0.5f) * 0.14f);
+            }
+            if (crownPart != null) {
+                float targetY = baseCrownLocalPos.y + (stretch - 0.5f) * 0.24f;
+                crownLagY = Mathf.SmoothDamp(crownLagY, targetY, ref crownVelY, 0.06f);
+                crownPart.localPosition = new Vector3(baseCrownLocalPos.x, crownLagY, baseCrownLocalPos.z);
+            }
+            if (capeBack != null) {
+                capeBack.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(hopPhase * 0.7f) * (isMovingFlag ? 9f : 4f));
+            }
+        }
+
         currentState?.Update();
     }
 
@@ -371,30 +437,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         for (int i = 0; i < count; i++) {
             Collider2D col = slamHitResults[i];
             if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) continue;
-            if (!col.TryGetComponent(out IDamageable damageable) ||
-                (damageable is UnityEngine.Object unityObj && unityObj == null) ||
-                !damageable.IsTargetable) continue;
-
-            int finalDamage = rawDamage;
-            float multiplier = 1f;
-            if (damageable is IArmored armoredTarget) {
-                finalDamage = CombatCalculator.CalculateDamage(rawDamage, damageType, armoredTarget.Armor, out multiplier);
-            }
-
-            bool isCave = col.TryGetComponent<CaveBase>(out _);
-            Vector3 popupPos = isCave
-                ? (Vector3)col.ClosestPoint(transform.position) + Vector3.up * 0.7f
-                : col.transform.position + Vector3.up * 0.7f;
-
-            damageable.DamageTaken(finalDamage);
-            EventBus.Publish(new UnitDamagedEvent {
-                targetFaction = Faction.Player,
-                worldPosition = popupPos,
-                damage = finalDamage,
-                multiplier = multiplier,
-                damageType = damageType,
-                isCave = isCave
-            });
+            BossCombatHelper.ApplyCalculatedDamageToCollider(transform.position, col, rawDamage, damageType);
         }
     }
 
@@ -408,6 +451,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         if (!battleActive && !gameObject.activeInHierarchy) return;
         battleActive = false;
         if (bodyCollider != null) bodyCollider.enabled = false;
+        StopActiveCoroutines();
 
         if (animator != null) {
             animator.SetBool(AnimIsMoving, false);
@@ -421,6 +465,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         BattlefieldBounds.GetLaneXBounds(out float minX, out float maxX);
         BattlefieldBounds.GetLaneYBounds(out float minY, out float maxY);
 
+        // Spawn 10 small slimes immediately (so WaveWin wait & tests stay deterministic) + parabolic burst VFX!
         if (smallSlimePool != null) {
             for (int i = 0; i < slimesToSpawn; i++) {
                 TroopBrain smallSlime = smallSlimePool.Get();
@@ -441,6 +486,10 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
                 smallSlime.transform.position = spawnPos;
                 smallSlime.gameObject.SetActive(true);
                 smallSlime.Initialize(smallSlimePool, enemyLayer, -1f, Faction.Enemy);
+                // Short parabolic hop from boss center out to spawnPos
+                if (CombatVFXManager.Instance != null) {
+                    CombatVFXManager.Instance.StartCoroutine(SlimePopHop(smallSlime.transform, transform.position, spawnPos));
+                }
             }
         }
 
@@ -460,22 +509,31 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         Destroy(gameObject);
     }
 
+    private static IEnumerator SlimePopHop(Transform slime, Vector3 start, Vector3 end) {
+        if (slime == null) yield break;
+        const float dur = 0.28f;
+        float t = 0f;
+        while (t < dur && slime != null && slime.gameObject.activeInHierarchy) {
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / dur);
+            Vector3 p = Vector3.Lerp(start, end, u);
+            p.y += 4f * 0.65f * u * (1f - u);
+            slime.position = p;
+            yield return null;
+        }
+        if (slime != null && slime.gameObject.activeInHierarchy) slime.position = end;
+    }
+
     public void ForceDespawn() {
         battleActive = false;
         if (bodyCollider != null) bodyCollider.enabled = false;
-        if (activeRoutine != null) {
-            StopCoroutine(activeRoutine);
-            activeRoutine = null;
-        }
+        StopActiveCoroutines();
         Destroy(gameObject);
     }
 
     private void OnDisable() {
         UnsubscribeEvents();
-        if (activeRoutine != null) {
-            StopCoroutine(activeRoutine);
-            activeRoutine = null;
-        }
+        StopActiveCoroutines();
         StopAllCoroutines();
     }
 }

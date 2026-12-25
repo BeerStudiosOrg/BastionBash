@@ -1,42 +1,51 @@
+using System;
 using System.IO;
+using System.Linq;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.U2D.Sprites;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Configures all 15 Combat VFX sprites and wires them onto CombatVFXManager and DamagePopupManager
-/// in GameScene.unity with zero null references.
+/// Configures all 4 horizontal 4-frame VFX flipbook strips (using ISpriteEditorDataProvider
+/// with capability checks), all 21 single-sprite VFX/particles/projectiles/telegraphs,
+/// wires CombatVFXManager, FortressDamageVisuals, DamagePopupManager, and the 3 combat accent
+/// AudioClips onto GameAudioController in GameScene.unity.
 /// </summary>
 public static class SiegeFrontVFXSetup {
     private const string VFX = "Assets/_Assets/Sprites/VFX/";
+    private const string AudioProd = "Assets/_Assets/Audio/Production/";
+    private const float PPU = 100f;
 
     [MenuItem("Tools/SiegeFront/Apply Combat VFX Setup")]
     public static void Apply() {
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-        string[] sprites = {
-            "vfx_slash_arc.png", "vfx_double_slash.png", "vfx_pierce_thrust.png",
-            "vfx_impact_star.png", "vfx_shockwave_ring.png", "vfx_telegraph_ring.png",
-            "vfx_arrow.png", "vfx_bolt.png", "vfx_goblin_dart.png",
-            "vfx_skull_orb.png", "vfx_slime_splat.png", "vfx_rune_circle.png",
-            "vfx_dust_puff.png", "vfx_buff_aura.png", "vfx_crater_crack.png"
+        // 1. Slice 4 horizontal 4-frame flipbooks
+        var slashFrames = ConfigureAndSliceFlipbook("VFX_Slash_Arc.png", 4, 256, 256);
+        var bluntFrames = ConfigureAndSliceFlipbook("VFX_Blunt_Impact.png", 4, 256, 256);
+        var pierceFrames = ConfigureAndSliceFlipbook("VFX_Pierce_Thrust.png", 4, 256, 256);
+        var spearFrames = ConfigureAndSliceFlipbook("VFX_Spear_Lance.png", 4, 400, 160);
+
+        // 2. Configure 21 single VFX sprites (with 9-slice borders on Telegraph_Box_*)
+        string[] singles = {
+            "VFX_Crit_Starburst.png", "VFX_Resist_Clink.png", "VFX_Overpen_Streak.png",
+            "VFX_Horn_WaveRing.png", "VFX_SpeedBuff_Chevron.png", "VFX_Necro_Portal.png",
+            "VFX_CrackedEarth.png", "Part_DustPuff.png", "Part_SmokePuff.png",
+            "Part_SlimeDrop.png", "Part_WoodSplinter.png", "Part_RockChip.png",
+            "Part_SparkNeedle.png", "Proj_Arrow_Ally.png", "Proj_Arrow_Enemy.png",
+            "Proj_Bolt_Crossbow.png", "Proj_Necro_Orb.png",
+            "Telegraph_Circle_Border.png", "Telegraph_Circle_Fill.png",
+            "Telegraph_Box_Border.png", "Telegraph_Box_Fill.png"
         };
-        foreach (string s in sprites) {
-            string p = VFX + s;
-            if (!File.Exists(p)) continue;
-            var ti = AssetImporter.GetAtPath(p) as TextureImporter;
-            if (ti == null) continue;
-            ti.textureType = TextureImporterType.Sprite;
-            ti.spriteImportMode = SpriteImportMode.Single;
-            ti.spritePixelsPerUnit = 100f;
-            ti.alphaIsTransparency = true;
-            ti.mipmapEnabled = false;
-            ti.textureCompression = TextureImporterCompression.Uncompressed;
-            ti.SaveAndReimport();
+        foreach (string s in singles) {
+            bool nineSlice = s.StartsWith("Telegraph_Box_");
+            ConfigureSingleSprite(VFX + s, nineSlice ? new Vector4(24, 24, 24, 24) : Vector4.zero);
         }
 
+        // 3. Wire into GameScene.unity
         Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/GameScene.unity", OpenSceneMode.Single);
         Sprite L(string n) => AssetDatabase.LoadAssetAtPath<Sprite>(VFX + n);
 
@@ -44,21 +53,65 @@ public static class SiegeFrontVFXSetup {
             var vfx = r.GetComponentInChildren<CombatVFXManager>(true);
             if (vfx != null) {
                 var so = new SerializedObject(vfx);
-                so.FindProperty("slashArcSprite").objectReferenceValue = L("vfx_slash_arc.png");
-                so.FindProperty("doubleSlashSprite").objectReferenceValue = L("vfx_double_slash.png");
-                so.FindProperty("pierceThrustSprite").objectReferenceValue = L("vfx_pierce_thrust.png");
-                so.FindProperty("impactStarSprite").objectReferenceValue = L("vfx_impact_star.png");
-                so.FindProperty("shockwaveRingSprite").objectReferenceValue = L("vfx_shockwave_ring.png");
-                so.FindProperty("telegraphRingSprite").objectReferenceValue = L("vfx_telegraph_ring.png");
-                so.FindProperty("arrowSprite").objectReferenceValue = L("vfx_arrow.png");
-                so.FindProperty("boltSprite").objectReferenceValue = L("vfx_bolt.png");
-                so.FindProperty("goblinDartSprite").objectReferenceValue = L("vfx_goblin_dart.png");
-                so.FindProperty("skullOrbSprite").objectReferenceValue = L("vfx_skull_orb.png");
-                so.FindProperty("slimeSplatSprite").objectReferenceValue = L("vfx_slime_splat.png");
-                so.FindProperty("runeCircleSprite").objectReferenceValue = L("vfx_rune_circle.png");
-                so.FindProperty("dustPuffSprite").objectReferenceValue = L("vfx_dust_puff.png");
-                so.FindProperty("buffAuraSprite").objectReferenceValue = L("vfx_buff_aura.png");
-                so.FindProperty("craterCrackSprite").objectReferenceValue = L("vfx_crater_crack.png");
+                AssignArray(so.FindProperty("slashArcFrames"), slashFrames);
+                AssignArray(so.FindProperty("bluntImpactFrames"), bluntFrames);
+                AssignArray(so.FindProperty("pierceThrustFrames"), pierceFrames);
+                AssignArray(so.FindProperty("spearLanceFrames"), spearFrames);
+
+                so.FindProperty("critStarburstSprite").objectReferenceValue = L("VFX_Crit_Starburst.png");
+                so.FindProperty("resistClinkSprite").objectReferenceValue = L("VFX_Resist_Clink.png");
+                so.FindProperty("overpenStreakSprite").objectReferenceValue = L("VFX_Overpen_Streak.png");
+                so.FindProperty("hornWaveRingSprite").objectReferenceValue = L("VFX_Horn_WaveRing.png");
+                so.FindProperty("speedBuffChevronSprite").objectReferenceValue = L("VFX_SpeedBuff_Chevron.png");
+                so.FindProperty("necroPortalSprite").objectReferenceValue = L("VFX_Necro_Portal.png");
+                so.FindProperty("crackedEarthSprite").objectReferenceValue = L("VFX_CrackedEarth.png");
+                so.FindProperty("dustPuffSprite").objectReferenceValue = L("Part_DustPuff.png");
+                so.FindProperty("smokePuffSprite").objectReferenceValue = L("Part_SmokePuff.png");
+                so.FindProperty("slimeDropSprite").objectReferenceValue = L("Part_SlimeDrop.png");
+                so.FindProperty("woodSplinterSprite").objectReferenceValue = L("Part_WoodSplinter.png");
+                so.FindProperty("rockChipSprite").objectReferenceValue = L("Part_RockChip.png");
+                so.FindProperty("sparkNeedleSprite").objectReferenceValue = L("Part_SparkNeedle.png");
+                so.FindProperty("arrowAllySprite").objectReferenceValue = L("Proj_Arrow_Ally.png");
+                so.FindProperty("arrowEnemySprite").objectReferenceValue = L("Proj_Arrow_Enemy.png");
+                so.FindProperty("boltCrossbowSprite").objectReferenceValue = L("Proj_Bolt_Crossbow.png");
+                so.FindProperty("necroOrbSprite").objectReferenceValue = L("Proj_Necro_Orb.png");
+                so.FindProperty("telegraphCircleBorderSprite").objectReferenceValue = L("Telegraph_Circle_Border.png");
+                so.FindProperty("telegraphCircleFillSprite").objectReferenceValue = L("Telegraph_Circle_Fill.png");
+                so.FindProperty("telegraphBoxBorderSprite").objectReferenceValue = L("Telegraph_Box_Border.png");
+                so.FindProperty("telegraphBoxFillSprite").objectReferenceValue = L("Telegraph_Box_Fill.png");
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            foreach (var fdv in r.GetComponentsInChildren<FortressDamageVisuals>(true)) {
+                var so = new SerializedObject(fdv);
+                so.FindProperty("smokePuffSprite").objectReferenceValue = L("Part_SmokePuff.png");
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            var flashMat = AssetDatabase.LoadAssetAtPath<Material>(SiegeFrontBossArtSetup.FlashMatPath);
+            foreach (var hf in r.GetComponentsInChildren<SpriteHitFlash>(true)) {
+                if (flashMat != null) {
+                    var hfSo = new SerializedObject(hf);
+                    hfSo.FindProperty("flashMaterial").objectReferenceValue = flashMat;
+                    hfSo.ApplyModifiedPropertiesWithoutUndo();
+                    foreach (var sr in hf.GetComponentsInChildren<SpriteRenderer>(true)) {
+                        if (sr.name.Equals("Shadow", StringComparison.OrdinalIgnoreCase) ||
+                            (sr.transform.parent != null && sr.transform.parent.name.Contains("HealthBar")) ||
+                            sr.name.IndexOf("Crack", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                        sr.sharedMaterial = flashMat;
+                    }
+                }
+            }
+
+            var audioCtrl = r.GetComponentInChildren<GameAudioController>(true);
+            if (audioCtrl != null) {
+                var so = new SerializedObject(audioCtrl);
+                var clink = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioProd + "sfx_resist_clink.wav");
+                var crunch = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioProd + "sfx_crit_crunch.wav");
+                var zip = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioProd + "sfx_overpen_zip.wav");
+                if (clink != null) so.FindProperty("sfxResistClink").objectReferenceValue = clink;
+                if (crunch != null) so.FindProperty("sfxCritCrunch").objectReferenceValue = crunch;
+                if (zip != null) so.FindProperty("sfxOverpenZip").objectReferenceValue = zip;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 
@@ -76,10 +129,84 @@ public static class SiegeFrontVFXSetup {
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();
-        Debug.Log("[SiegeFrontVFXSetup] All 15 Combat VFX sprites and DamagePopup outline material wired!");
+        Debug.Log("[SiegeFrontVFXSetup] All 4 flipbook strips, 21 VFX sprites, smoke decals, and 3 accent SFX wired!");
     }
 
-    public static void ApplyBatchmode() {
-        Apply();
+    public static void ApplyBatchmode() => Apply();
+
+    private static void AssignArray(SerializedProperty prop, Sprite[] sprites) {
+        prop.arraySize = sprites.Length;
+        for (int i = 0; i < sprites.Length; i++) {
+            prop.GetArrayElementAtIndex(i).objectReferenceValue = sprites[i];
+        }
+    }
+
+    private static void ConfigureSingleSprite(string path, Vector4 border) {
+        if (!File.Exists(path)) {
+            Debug.LogError($"[SiegeFrontVFXSetup] Missing VFX PNG: {path}");
+            return;
+        }
+        var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (ti == null) return;
+        ti.textureType = TextureImporterType.Sprite;
+        ti.spriteImportMode = SpriteImportMode.Single;
+        ti.spritePixelsPerUnit = PPU;
+        ti.filterMode = FilterMode.Bilinear;
+        ti.alphaIsTransparency = true;
+        ti.mipmapEnabled = false;
+        ti.textureCompression = TextureImporterCompression.Uncompressed;
+        ti.spriteBorder = border;
+        ti.SaveAndReimport();
+    }
+
+    private static Sprite[] ConfigureAndSliceFlipbook(string filename, int frameCount, int frameW, int frameH) {
+        string path = VFX + filename;
+        if (!File.Exists(path)) {
+            Debug.LogError($"[SiegeFrontVFXSetup] Missing flipbook strip: {path}");
+            return Array.Empty<Sprite>();
+        }
+
+        var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (ti == null) return Array.Empty<Sprite>();
+        ti.textureType = TextureImporterType.Sprite;
+        ti.spriteImportMode = SpriteImportMode.Multiple;
+        ti.spritePixelsPerUnit = PPU;
+        ti.filterMode = FilterMode.Bilinear;
+        ti.alphaIsTransparency = true;
+        ti.mipmapEnabled = false;
+        ti.textureCompression = TextureImporterCompression.Uncompressed;
+        ti.SaveAndReimport();
+
+        var factory = new SpriteDataProviderFactories();
+        factory.Init();
+        var dataProvider = factory.GetSpriteEditorDataProviderFromObject(ti);
+        if (dataProvider == null) {
+            Debug.LogError($"[SiegeFrontVFXSetup] Could not obtain ISpriteEditorDataProvider for {path}");
+            return Array.Empty<Sprite>();
+        }
+        dataProvider.InitSpriteEditorDataProvider();
+
+        string baseName = Path.GetFileNameWithoutExtension(filename);
+        var rects = new SpriteRect[frameCount];
+        for (int i = 0; i < frameCount; i++) {
+            rects[i] = new SpriteRect {
+                name = $"{baseName}_F{i + 1}",
+                rect = new Rect(i * frameW, 0, frameW, frameH),
+                alignment = SpriteAlignment.Center,
+                pivot = new Vector2(0.5f, 0.5f),
+                spriteID = GUID.Generate()
+            };
+        }
+        dataProvider.SetSpriteRects(rects);
+        dataProvider.Apply();
+
+        var importer = dataProvider.targetObject as AssetImporter;
+        importer?.SaveAndReimport();
+
+        var loaded = AssetDatabase.LoadAllAssetsAtPath(path)
+            .OfType<Sprite>()
+            .OrderBy(s => s.name)
+            .ToArray();
+        return loaded;
     }
 }

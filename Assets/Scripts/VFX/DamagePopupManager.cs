@@ -10,7 +10,7 @@ public class DamagePopupManager : MonoBehaviour {
     [SerializeField] private Material outlinedMaterial;
 
     private static readonly string[] CachedNumbers = BuildNumberCache();
-    private static readonly string[] CachedCrits = BuildCritCache();
+    private string[] cachedCrits;
     private readonly Queue<DamagePopup> pool = new Queue<DamagePopup>(52);
     private int activeCount;
 
@@ -20,13 +20,15 @@ public class DamagePopupManager : MonoBehaviour {
         return arr;
     }
 
-    private static string[] BuildCritCache() {
+    private static string[] BuildCritCache(string suffix) {
         var arr = new string[1000];
-        for (int i = 0; i < arr.Length; i++) arr[i] = i + "!";
+        for (int i = 0; i < arr.Length; i++) arr[i] = i + suffix;
         return arr;
     }
 
     private void Awake() {
+        bool canUseTriangle = fontAsset != null && fontAsset.HasCharacter('▲', false, false);
+        cachedCrits = BuildCritCache(canUseTriangle ? "▲" : "!");
         for (int i = 0; i < initialPoolSize; i++) pool.Enqueue(CreatePopup());
     }
 
@@ -41,38 +43,48 @@ public class DamagePopupManager : MonoBehaviour {
 
         bool isPlayerHit = evt.targetFaction == Faction.Player;
         bool isCounter = evt.multiplier > 1.1f;
-        bool isResisted = evt.multiplier < 0.9f;
+        bool isOverpen = evt.damageType == DamageType.Piercing && evt.multiplier > 0.78f && evt.multiplier < 0.85f;
+        bool isResisted = !isOverpen && evt.multiplier < 0.9f;
 
         Color color;
         float scale;
         float speedY;
+        float driftX = Random.Range(-0.18f, 0.18f);
         string text;
 
         if (isCounter) {
             color = isPlayerHit ? new Color32(0xFF, 0x7A, 0x45, 0xFF) : new Color32(0xFF, 0xD2, 0x3F, 0xFF);
-            scale = 1.38f;
+            scale = 1.30f;
             speedY = 1.55f;
-            text = evt.damage >= 0 && evt.damage < CachedCrits.Length ? CachedCrits[evt.damage] : evt.damage + "!";
-        } else if (isPlayerHit) {
-            // Damage taken by player troops: soft coral-red drifting gently downward!
-            color = new Color32(0xFF, 0x7A, 0x72, 0xFF);
-            scale = isResisted ? 0.84f : 0.98f;
-            speedY = -0.78f;
+            text = (cachedCrits != null && evt.damage >= 0 && evt.damage < cachedCrits.Length)
+                ? cachedCrits[evt.damage]
+                : (evt.damage + "!");
+        } else if (isOverpen) {
+            color = new Color32(0x9A, 0xA8, 0xB8, 0xFF); // Muted Steel-Grey (§3.3)
+            scale = 0.85f;
+            speedY = 0.88f;
+            driftX = (isPlayerHit ? -0.65f : 0.65f);
             text = evt.damage >= 0 && evt.damage < CachedNumbers.Length ? CachedNumbers[evt.damage] : evt.damage.ToString();
         } else if (isResisted) {
-            color = new Color32(0xA4, 0xB4, 0xC6, 0xFF);
-            scale = 0.86f;
-            speedY = 0.95f;
+            color = new Color32(0xB8, 0xBE, 0xC4, 0xFF); // Muted Light Grey (§3.3)
+            scale = 0.85f;
+            speedY = 0.82f;
+            driftX = Random.Range(0.45f, 0.78f) * (Random.value > 0.5f ? 1f : -1f);
+            text = evt.damage >= 0 && evt.damage < CachedNumbers.Length ? CachedNumbers[evt.damage] : evt.damage.ToString();
+        } else if (isPlayerHit) {
+            color = new Color32(0xFF, 0x7A, 0x72, 0xFF);
+            scale = 1.00f;
+            speedY = -0.78f;
             text = evt.damage >= 0 && evt.damage < CachedNumbers.Length ? CachedNumbers[evt.damage] : evt.damage.ToString();
         } else {
             color = Color.white;
-            scale = 1.06f;
+            scale = 1.00f;
             speedY = 1.25f;
             text = evt.damage >= 0 && evt.damage < CachedNumbers.Length ? CachedNumbers[evt.damage] : evt.damage.ToString();
         }
 
         Vector3 jitteredPos = evt.worldPosition + new Vector3(Random.Range(-0.22f, 0.22f), Random.Range(0f, 0.16f), 0f);
-        popup.Setup(text, jitteredPos, color, scale, speedY, Random.Range(-0.22f, 0.22f), ReturnPopup);
+        popup.Setup(text, jitteredPos, color, scale, speedY, driftX, ReturnPopup);
     }
 
     private void ReturnPopup(DamagePopup popup) {

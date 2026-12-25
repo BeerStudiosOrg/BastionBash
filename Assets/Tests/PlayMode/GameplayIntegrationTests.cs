@@ -401,7 +401,7 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.Less(flanker.HealthComponent.CurrentHealth, hpBeforeTitan, "BoneTitan must detect, face, and hit flanking troop behind him");
             Transform titanVisual = titan.transform.Find("VisualRoot");
             if (titanVisual != null) {
-                Assert.Greater(titanVisual.localScale.x, 0f, "BoneTitan facing troop to his right must flip VisualRoot scale.x > 0");
+                Assert.Less(titanVisual.localScale.x, 0f, "Natively left-facing BoneTitan facing troop to his right must flip VisualRoot scale.x < 0");
             }
             titan.ForceDespawn();
             yield return null;
@@ -424,7 +424,7 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.Less(flanker.HealthComponent.CurrentHealth, hpBeforeKing, "GoblinKing must detect, face, and hit flanking troop behind him");
             Transform gkVisual = gk.transform.Find("VisualRoot");
             if (gkVisual != null) {
-                Assert.Greater(gkVisual.localScale.x, 0f, "GoblinKing facing troop to his right must flip VisualRoot scale.x > 0");
+                Assert.Less(gkVisual.localScale.x, 0f, "Natively left-facing GoblinKing facing troop to his right must flip VisualRoot scale.x < 0");
             }
             gk.ForceDespawn();
             yield return null;

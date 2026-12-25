@@ -19,11 +19,16 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
     [SerializeField] private SpriteHitFlash hitFlash;
     public LayerMask enemyLayer;
 
-    [Header("Visual Hierarchy")]
+    [Header("Modular Visual Hierarchy (§2)")]
     public Transform visualsTransform;
+    [SerializeField] private Transform torsoRibs;
+    [SerializeField] private Transform headHelm;
+    [SerializeField] private Transform footFront;
+    [SerializeField] private Transform footBack;
+    [SerializeField] private Transform weaponGiantAxe;
 
     [Header("Titan Combat Tuning")]
-    [SerializeField] private float attackAnimationDuration = 1.6f;
+    [SerializeField] private float attackAnimationDuration = 1.15f;
     [SerializeField] private float stompRadius = 4f;
     [SerializeField] private int stompDamage = 80;
     [SerializeField] private Vector2 cleaveBoxSize = new Vector2(3f, 2f);
@@ -43,9 +48,16 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
     private readonly Collider2D[] hitResults = new Collider2D[32];
     private ContactFilter2D enemyFilter;
     private Coroutine activeRoutine;
+    private Coroutine cleaveRoutine;
     private Collider2D bodyCollider;
     private Transform facingTransform;
     private Vector3 baseFacingScale = Vector3.one;
+    private Vector3 baseFootFrontPos, baseFootBackPos;
+    private Quaternion baseAxeRot = Quaternion.identity;
+    private Quaternion baseTorsoRot = Quaternion.identity;
+    private float walkPhase;
+    private int lastStepHalf;
+    private bool isMovingFlag;
     private float currentFacingSign = -1f;
     private float siegeTimer;
     private bool battleActive;
@@ -59,16 +71,30 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         if (hitFlash == null) hitFlash = GetComponent<SpriteHitFlash>();
         bodyCollider = GetComponent<Collider2D>();
 
+        visualsTransform = BossCombatHelper.ResolveAbilityVisualTransform(transform, visualsTransform);
         facingTransform = BossCombatHelper.ResolveFacingTransform(transform, visualsTransform);
         baseFacingScale = BossCombatHelper.CaptureAbsScale(facingTransform);
+        ResolveParts();
+
+        if (footFront != null) baseFootFrontPos = footFront.localPosition;
+        if (footBack != null) baseFootBackPos = footBack.localPosition;
+        if (weaponGiantAxe != null) baseAxeRot = weaponGiantAxe.localRotation;
+        if (torsoRibs != null) baseTorsoRot = torsoRibs.localRotation;
 
         enemyFilter = new ContactFilter2D { useLayerMask = true, useTriggers = false };
         enemyFilter.SetLayerMask(enemyLayer);
     }
 
-    private void OnEnable() {
-        SubscribeEvents();
+    private void ResolveParts() {
+        if (visualsTransform == null) return;
+        if (torsoRibs == null) torsoRibs = visualsTransform.Find("Torso_Ribs");
+        if (headHelm == null) headHelm = visualsTransform.Find("Head_Helm");
+        if (footFront == null) footFront = visualsTransform.Find("Foot_Front");
+        if (footBack == null) footBack = visualsTransform.Find("Foot_Back");
+        if (weaponGiantAxe == null) weaponGiantAxe = visualsTransform.Find("Weapon_GiantAxe");
     }
+
+    private void OnEnable() => SubscribeEvents();
 
     private void SubscribeEvents() {
         if (registeredEvents) return;
@@ -93,19 +119,19 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         battleActive = (evt.state == GameState.WavePlaying);
         if (evt.state != GameState.WavePlaying && evt.state != GameState.WavePaused) {
-            if (activeRoutine != null) {
-                StopCoroutine(activeRoutine);
-                activeRoutine = null;
-            }
+            StopActiveCoroutines();
             SetMovingAnimation(false);
             currentState?.Exit();
             currentState = null;
         }
     }
 
-    private void HandleDamaged() {
-        hitFlash?.PlayFlash();
+    private void StopActiveCoroutines() {
+        if (activeRoutine != null) { StopCoroutine(activeRoutine); activeRoutine = null; }
+        if (cleaveRoutine != null) { StopCoroutine(cleaveRoutine); cleaveRoutine = null; }
     }
+
+    private void HandleDamaged() { }
 
     public void InitializeBoss() {
         battleActive = true;
@@ -114,7 +140,7 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         currentFacingSign = -1f;
         enemyFilter.SetLayerMask(enemyLayer);
         if (bodyCollider != null) bodyCollider.enabled = true;
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, currentFacingSign);
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, currentFacingSign, nativeFacesLeft: true);
 
         if (bossData != null) {
             stompRadius = Mathf.Max(1f, bossData.AbilityRadius);
@@ -126,7 +152,6 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
             int maxHp = bossData != null ? bossData.MaxHealth : 3000;
             healthComponent.Initialize(maxHp);
         }
-
         if (sortingGroup != null) {
             sortingGroup.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100f) + 5;
         }
@@ -145,6 +170,7 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
     }
 
     public void SetMovingAnimation(bool isMoving) {
+        isMovingFlag = isMoving;
         if (animator != null) animator.SetBool(AnimIsMoving, isMoving);
     }
 
@@ -158,7 +184,7 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
             facing = BossCombatHelper.ComputeFacingSignTowards(transform.position, targetCol, -1f);
         }
         currentFacingSign = facing;
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, currentFacingSign);
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, currentFacingSign, nativeFacesLeft: true);
     }
 
     public void TickCombatAttack(float deltaTime) {
@@ -167,7 +193,7 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         }
 
         currentFacingSign = BossCombatHelper.ComputeFacingSignTowards(transform.position, primaryTarget, -1f);
-        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, currentFacingSign);
+        BossCombatHelper.ApplyFacing(facingTransform, baseFacingScale, currentFacingSign, nativeFacesLeft: true);
 
         if (siegeTimer > 0f) return;
 
@@ -176,10 +202,7 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         int count = Physics2D.OverlapBox(boxCenter, cleaveBoxSize, 0f, enemyFilter, hitResults);
         bool hitPrimary = false;
         for (int i = 0; i < count; i++) {
-            if (hitResults[i] == primaryTarget) {
-                hitPrimary = true;
-                break;
-            }
+            if (hitResults[i] == primaryTarget) { hitPrimary = true; break; }
         }
         DealDamageToResults(count, Mathf.RoundToInt(stompDamage * 0.75f));
         if (!hitPrimary) {
@@ -187,6 +210,9 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         }
 
         if (animator != null) animator.SetTrigger(AnimAttack);
+        if (cleaveRoutine != null) StopCoroutine(cleaveRoutine);
+        cleaveRoutine = StartCoroutine(BaseSiegeCleaveRoutine());
+
         Vector3 hitPt = primaryTarget != null ? (Vector3)primaryTarget.ClosestPoint(transform.position) : transform.position + Vector3.right * (currentFacingSign * 1.4f);
         EventBus.Publish(new UnitAttackedEvent {
             attackerFaction = Faction.Enemy,
@@ -199,6 +225,31 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         });
     }
 
+    private IEnumerator BaseSiegeCleaveRoutine() {
+        // Native left-facing rig: -Z winds back overhead RIGHT, +Z chops forward LEFT
+        if (weaponGiantAxe == null) { cleaveRoutine = null; yield break; }
+        float t = 0f;
+        while (t < 0.20f) {
+            t += Time.deltaTime;
+            weaponGiantAxe.localRotation = baseAxeRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -50f, Mathf.Clamp01(t / 0.20f)));
+            yield return null;
+        }
+        t = 0f;
+        while (t < 0.08f) {
+            t += Time.deltaTime;
+            weaponGiantAxe.localRotation = baseAxeRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(-50f, 100f, Mathf.Clamp01(t / 0.08f)));
+            yield return null;
+        }
+        t = 0f;
+        while (t < 0.22f) {
+            t += Time.deltaTime;
+            weaponGiantAxe.localRotation = baseAxeRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(100f, 0f, Mathf.Clamp01(t / 0.22f)));
+            yield return null;
+        }
+        weaponGiantAxe.localRotation = baseAxeRot;
+        cleaveRoutine = null;
+    }
+
     public void TickSiegeAttack(float deltaTime) => TickCombatAttack(deltaTime);
 
     private void Update() {
@@ -206,6 +257,21 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         if (siegeTimer > 0f && activeRoutine == null) {
             siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime);
         }
+
+        // Spec §2: slow heavy alternating boot-step with ±3 deg torso tilt + 2 Part_DustPuff on each boot plant
+        if (activeRoutine == null && isMovingFlag) {
+            walkPhase += Time.deltaTime * 4.2f;
+            float w = Mathf.Sin(walkPhase);
+            int half = Mathf.FloorToInt(walkPhase / Mathf.PI);
+            if (half != lastStepHalf) {
+                lastStepHalf = half;
+                CombatVFXManager.Instance?.SpawnDustBurst(transform.position + Vector3.down * 0.05f, 2, 0.9f, 0.34f);
+            }
+            if (footFront != null) footFront.localPosition = baseFootFrontPos + Vector3.up * Mathf.Max(0f, w * 0.16f);
+            if (footBack != null) footBack.localPosition = baseFootBackPos + Vector3.up * Mathf.Max(0f, -w * 0.16f);
+            if (torsoRibs != null) torsoRibs.localRotation = baseTorsoRot * Quaternion.Euler(0f, 0f, w * 3f);
+        }
+
         currentState?.Update();
     }
 
@@ -227,38 +293,63 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
     }
 
     private IEnumerator AttackRoutine(bool isStomp, Action onStrikeComplete, Action onRecoveryComplete) {
-        if (animator != null) {
-            animator.SetTrigger(isStomp ? AnimSpecialAlt : AnimAttack);
+        if (animator != null) animator.SetTrigger(isStomp ? AnimSpecialAlt : AnimAttack);
+
+        float windup = isStomp ? 0.50f : 0.55f;
+        void ResetTitanPose() {
+            if (torsoRibs != null) torsoRibs.localRotation = baseTorsoRot;
+            if (footFront != null) footFront.localPosition = baseFootFrontPos;
+            if (weaponGiantAxe != null) weaponGiantAxe.localRotation = baseAxeRot;
+        }
+
+        // Spec §2: crimson-white windup pulse flash + Telegraph_Circle (Stomp) / Telegraph_Box (Cleave)
+        hitFlash?.PlayWindupFlash(windup, SpriteHitFlash.BossWindupRedColor);
+        if (isStomp) {
+            EventBus.Publish(new SpecialAbilityTriggeredEvent {
+                abilityKey = "boss_stomp_telegraph",
+                worldPosition = transform.position,
+                radius = stompRadius,
+                shakeCamera = false,
+                duration = windup
+            });
+        } else {
+            Vector3 boxCenter = transform.position + Vector3.right * (currentFacingSign * cleaveBoxSize.x * 0.5f);
+            CombatVFXManager.Instance?.SpawnTelegraphBox(boxCenter + Vector3.down * 0.12f, cleaveBoxSize, currentFacingSign, windup);
         }
 
         float elapsed = 0f;
-        Vector3 baseScale = visualsTransform != null ? visualsTransform.localScale : Vector3.one;
-        float windup = attackAnimationDuration * 0.65f;
-        EventBus.Publish(new SpecialAbilityTriggeredEvent {
-            abilityKey = isStomp ? "boss_stomp_telegraph" : "boss_cleave_telegraph",
-            worldPosition = isStomp ? transform.position : transform.position + Vector3.right * (currentFacingSign * 1.35f),
-            radius = isStomp ? stompRadius : 2.2f,
-            shakeCamera = false,
-            duration = windup
-        });
         while (elapsed < windup) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                if (visualsTransform != null) visualsTransform.localScale = baseScale;
-                activeRoutine = null;
-                yield break;
+                ResetTitanPose(); activeRoutine = null; yield break;
             }
             elapsed += Time.deltaTime;
-            if (visualsTransform != null) {
-                float charge = 1f + (elapsed / windup) * 0.14f;
-                visualsTransform.localScale = baseScale * charge;
+            float u = Mathf.Clamp01(elapsed / windup);
+            if (isStomp) {
+                if (footFront != null) footFront.localPosition = baseFootFrontPos + Vector3.up * (0.65f * u);
+                if (torsoRibs != null) torsoRibs.localRotation = baseTorsoRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, 10f, u));
+            } else {
+                if (weaponGiantAxe != null) weaponGiantAxe.localRotation = baseAxeRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, -92f, u));
             }
             yield return null;
         }
 
-        if (visualsTransform != null) visualsTransform.localScale = baseScale;
         if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-            activeRoutine = null;
-            yield break;
+            ResetTitanPose(); activeRoutine = null; yield break;
+        }
+
+        // Fast impact slam (0.06s stomp / 0.07s cleave)
+        float slamDur = isStomp ? 0.06f : 0.07f;
+        elapsed = 0f;
+        while (elapsed < slamDur) {
+            elapsed += Time.deltaTime;
+            float u = Mathf.Clamp01(elapsed / slamDur);
+            if (isStomp) {
+                if (footFront != null) footFront.localPosition = Vector3.Lerp(baseFootFrontPos + Vector3.up * 0.65f, baseFootFrontPos, u);
+                if (torsoRibs != null) torsoRibs.localRotation = baseTorsoRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(10f, -4f, u));
+            } else {
+                if (weaponGiantAxe != null) weaponGiantAxe.localRotation = baseAxeRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(-92f, 110f, u));
+            }
+            yield return null;
         }
 
         EventBus.Publish(new SpecialAbilityTriggeredEvent {
@@ -267,19 +358,25 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
             radius = isStomp ? stompRadius : 2.5f,
             shakeCamera = true
         });
-
         onStrikeComplete?.Invoke();
 
-        float recover = attackAnimationDuration - windup;
-        float recoverElapsed = 0f;
-        while (recoverElapsed < recover) {
+        float recover = Mathf.Max(0.22f, attackAnimationDuration - windup - slamDur);
+        elapsed = 0f;
+        while (elapsed < recover) {
             if (!battleActive || (healthComponent != null && healthComponent.IsDead)) {
-                activeRoutine = null;
-                yield break;
+                ResetTitanPose(); activeRoutine = null; yield break;
             }
-            recoverElapsed += Time.deltaTime;
+            elapsed += Time.deltaTime;
+            float u = Mathf.Clamp01(elapsed / recover);
+            if (isStomp) {
+                if (torsoRibs != null) torsoRibs.localRotation = baseTorsoRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(-4f, 0f, u));
+            } else {
+                if (weaponGiantAxe != null) weaponGiantAxe.localRotation = baseAxeRot * Quaternion.Euler(0f, 0f, Mathf.Lerp(110f, 0f, u));
+            }
             yield return null;
         }
+
+        ResetTitanPose();
         activeRoutine = null;
         onRecoveryComplete?.Invoke();
     }
@@ -309,30 +406,7 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         for (int i = 0; i < count; i++) {
             Collider2D col = hitResults[i];
             if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) continue;
-            if (!col.TryGetComponent(out IDamageable damageable) ||
-                (damageable is UnityEngine.Object unityObj && unityObj == null) ||
-                !damageable.IsTargetable) continue;
-
-            int finalDamage = damageAmount;
-            float multiplier = 1f;
-            if (damageable is IArmored armoredTarget) {
-                finalDamage = CombatCalculator.CalculateDamage(damageAmount, DamageType.Blunt, armoredTarget.Armor, out multiplier);
-            }
-
-            bool isCave = col.TryGetComponent<CaveBase>(out _);
-            Vector3 popupPos = isCave
-                ? (Vector3)col.ClosestPoint(transform.position) + Vector3.up * 0.7f
-                : col.transform.position + Vector3.up * 0.7f;
-
-            damageable.DamageTaken(finalDamage);
-            EventBus.Publish(new UnitDamagedEvent {
-                targetFaction = Faction.Player,
-                worldPosition = popupPos,
-                damage = finalDamage,
-                multiplier = multiplier,
-                damageType = DamageType.Blunt,
-                isCave = isCave
-            });
+            BossCombatHelper.ApplyCalculatedDamageToCollider(transform.position, col, damageAmount, DamageType.Blunt);
         }
     }
 
@@ -340,6 +414,7 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         if (!battleActive && !gameObject.activeInHierarchy) return;
         battleActive = false;
         if (bodyCollider != null) bodyCollider.enabled = false;
+        StopActiveCoroutines();
 
         if (animator != null) {
             animator.SetBool(AnimIsMoving, false);
@@ -365,19 +440,13 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
     public void ForceDespawn() {
         battleActive = false;
         if (bodyCollider != null) bodyCollider.enabled = false;
-        if (activeRoutine != null) {
-            StopCoroutine(activeRoutine);
-            activeRoutine = null;
-        }
+        StopActiveCoroutines();
         Destroy(gameObject);
     }
 
     private void OnDisable() {
         UnsubscribeEvents();
-        if (activeRoutine != null) {
-            StopCoroutine(activeRoutine);
-            activeRoutine = null;
-        }
+        StopActiveCoroutines();
         StopAllCoroutines();
     }
 }
