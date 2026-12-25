@@ -68,6 +68,7 @@ crashlytics-build.properties
 QA_Reports/
 Assets/_Recovery/
 Assets/_Recovery.meta
+Docs/Reference/
 
 # OS junk files
 .DS_Store
