@@ -315,6 +315,14 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         } else {
             Vector3 boxCenter = transform.position + Vector3.right * (currentFacingSign * cleaveBoxSize.x * 0.5f);
             CombatVFXManager.Instance?.SpawnTelegraphBox(boxCenter + Vector3.down * 0.12f, cleaveBoxSize, currentFacingSign, windup);
+            EventBus.Publish(new SpecialAbilityTriggeredEvent {
+                abilityKey = "boss_cleave_telegraph",
+                worldPosition = boxCenter,
+                radius = cleaveBoxSize.x,
+                shakeCamera = false,
+                duration = windup,
+                audioOnly = true
+            });
         }
 
         float elapsed = 0f;

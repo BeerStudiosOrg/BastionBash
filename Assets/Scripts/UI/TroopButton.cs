@@ -1,13 +1,14 @@
 using MyLib.Events;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
 /// Enlarged icon-first combat troop card with energy-charge rising wipe overlay,
 /// brief golden afford flash, damage-type mini-icon socket, and crisp Lv/cost badges.
 /// </summary>
-public class TroopButton : MonoBehaviour {
+public class TroopButton : MonoBehaviour, IPointerClickHandler {
     [SerializeField] private Button myButton;
     [SerializeField] private Image cardFrameImage;
     [SerializeField] private Image costBadgeImage;
@@ -152,6 +153,13 @@ public class TroopButton : MonoBehaviour {
         if (!canAfford) {
             float progress = myData.Cost > 0 ? Mathf.Clamp01(exactEnergy / myData.Cost) : 1f;
             energyChargeWipe.fillAmount = 1f - progress; // Dark veil recedes from bottom upward as energy charges.
+        }
+    }
+
+    public void OnPointerClick(PointerEventData eventData) {
+        if (myData == null || !isActiveAndEnabled) return;
+        if (myButton != null && !myButton.interactable && currentEnergy < myData.Cost && Time.timeScale > 0f) {
+            EventBus.Publish(new EnergyDeniedEvent());
         }
     }
 

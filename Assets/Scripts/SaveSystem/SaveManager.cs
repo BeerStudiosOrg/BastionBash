@@ -40,6 +40,9 @@ public static class SaveManager {
             gold = 60,
             removeAdsPurchased = false,
             isAudioMuted = false,
+            hasAudioMixSettings = true,
+            musicVolume = 1f,
+            sfxVolume = 1f,
             unlockedTroopNames = new List<string> { "Man_Sword" },
             troopLevels = new List<TroopUpgradeEntry> {
                 new TroopUpgradeEntry { troopName = "Man_Sword", level = 1 }
@@ -128,6 +131,14 @@ public static class SaveManager {
         }
         if (data.selectedWave < 1) {
             data.selectedWave = Mathf.Clamp(data.wavesCleared + 1, 1, 40);
+        }
+        if (!data.hasAudioMixSettings) {
+            data.hasAudioMixSettings = true;
+            data.musicVolume = 1f;
+            data.sfxVolume = 1f;
+        } else {
+            data.musicVolume = Mathf.Clamp01(data.musicVolume);
+            data.sfxVolume = Mathf.Clamp01(data.sfxVolume);
         }
         if (data.gold < 0) data.gold = 0;
     }

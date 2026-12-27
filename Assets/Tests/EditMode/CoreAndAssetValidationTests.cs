@@ -108,6 +108,37 @@ namespace SiegeFront.Tests.EditMode {
             PlayerData recovered = SaveManager.Load();
             Assert.AreEqual(60, recovered.gold);
             Assert.IsTrue(recovered.unlockedTroopNames.Contains("Man_Sword"));
+
+            // Legacy save without music/sfx volume fields defaults cleanly to 1.0f, then persists explicit values (including 0f)
+            File.WriteAllText(tempSavePath, "{\"gold\":100,\"wavesCleared\":2,\"unlockedTroopNames\":[\"Man_Sword\"]}");
+            PlayerData legacy = SaveManager.Load();
+            Assert.IsTrue(legacy.hasAudioMixSettings);
+            Assert.AreEqual(1f, legacy.musicVolume, 0.001f);
+            Assert.AreEqual(1f, legacy.sfxVolume, 0.001f);
+
+            legacy.musicVolume = 0f;
+            legacy.sfxVolume = 0.42f;
+            SaveManager.Save(legacy);
+            PlayerData mixReloaded = SaveManager.Load();
+            Assert.AreEqual(0f, mixReloaded.musicVolume, 0.001f);
+            Assert.AreEqual(0.42f, mixReloaded.sfxVolume, 0.001f);
+        }
+
+        [Test]
+        public void GameAudioController_ImpactSoundPriority_MatchesAudioBriefRule61() {
+            // Priority: overpen (piercing 0.78-0.85) > resist (<0.9) > crit (>1.1) > normal damage type
+            Assert.AreEqual(ImpactSoundKind.Overpen, GameAudioController.ClassifyImpactSound(DamageType.Piercing, 0.80f));
+            Assert.AreEqual(ImpactSoundKind.Overpen, GameAudioController.ClassifyImpactSound(DamageType.Piercing, 0.78f));
+            Assert.AreEqual(ImpactSoundKind.Overpen, GameAudioController.ClassifyImpactSound(DamageType.Piercing, 0.85f));
+            Assert.AreEqual(ImpactSoundKind.Resist, GameAudioController.ClassifyImpactSound(DamageType.Slashing, 0.50f));
+            Assert.AreEqual(ImpactSoundKind.Resist, GameAudioController.ClassifyImpactSound(DamageType.Blunt, 0.75f));
+            Assert.AreEqual(ImpactSoundKind.Resist, GameAudioController.ClassifyImpactSound(DamageType.Piercing, 0.70f));
+            Assert.AreEqual(ImpactSoundKind.Crit, GameAudioController.ClassifyImpactSound(DamageType.Blunt, 1.50f));
+            Assert.AreEqual(ImpactSoundKind.Crit, GameAudioController.ClassifyImpactSound(DamageType.Slashing, 1.50f));
+            Assert.AreEqual(ImpactSoundKind.Crit, GameAudioController.ClassifyImpactSound(DamageType.Piercing, 1.25f));
+            Assert.AreEqual(ImpactSoundKind.NormalSlash, GameAudioController.ClassifyImpactSound(DamageType.Slashing, 1.0f));
+            Assert.AreEqual(ImpactSoundKind.NormalBlunt, GameAudioController.ClassifyImpactSound(DamageType.Blunt, 1.0f));
+            Assert.AreEqual(ImpactSoundKind.NormalPierce, GameAudioController.ClassifyImpactSound(DamageType.Piercing, 1.0f));
         }
 
         [Test]

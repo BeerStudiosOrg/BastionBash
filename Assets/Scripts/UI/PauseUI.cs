@@ -7,14 +7,21 @@ using UnityEngine.UI;
 public class PauseUI : MonoBehaviour {
     [SerializeField] private GameObject pausePanel;
     [SerializeField] private GameManager gameManager;
+    [SerializeField] private PlayerProfileManager profileManager;
     [SerializeField] private GameAudioController audioController;
     [SerializeField] private QuitUI quitUI;
     [SerializeField] private Button resumeButton;
     [SerializeField] private Button restartButton;
     [SerializeField] private Button soundButton;
     [SerializeField] private TextMeshProUGUI soundButtonLabel;
+    [SerializeField] private Slider musicSlider;
+    [SerializeField] private TextMeshProUGUI musicValueLabel;
+    [SerializeField] private Slider sfxSlider;
+    [SerializeField] private TextMeshProUGUI sfxValueLabel;
     [SerializeField] private Button mainMenuButton;
     [SerializeField] private Button quitButton;
+
+    private bool suppressSliderEvents;
 
     private void Awake() {
         if (pausePanel != null) pausePanel.SetActive(false);
@@ -23,6 +30,8 @@ public class PauseUI : MonoBehaviour {
         if (soundButton != null) soundButton.onClick.AddListener(OnSoundClicked);
         if (mainMenuButton != null) mainMenuButton.onClick.AddListener(OnMainMenuClicked);
         if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
+        if (musicSlider != null) musicSlider.onValueChanged.AddListener(OnMusicSliderChanged);
+        if (sfxSlider != null) sfxSlider.onValueChanged.AddListener(OnSfxSliderChanged);
     }
 
     private void OnEnable() {
@@ -36,19 +45,43 @@ public class PauseUI : MonoBehaviour {
     }
 
     private void HandleAudioMuteChanged(bool _) {
-        RefreshSoundLabel();
+        RefreshSoundControls();
     }
 
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         bool show = evt.state == GameState.WavePaused;
         if (pausePanel != null) pausePanel.SetActive(show);
-        if (show) RefreshSoundLabel();
+        if (show) RefreshSoundControls();
     }
 
-    private void RefreshSoundLabel() {
+    private void RefreshSoundControls() {
         if (soundButtonLabel != null && audioController != null) {
             soundButtonLabel.text = audioController.IsMuted ? "SOUND: OFF" : "SOUND: ON";
         }
+        suppressSliderEvents = true;
+        float mVol = profileManager != null ? profileManager.MusicVolume : 1f;
+        float sVol = profileManager != null ? profileManager.SfxVolume : 1f;
+        if (musicSlider != null) musicSlider.value = mVol;
+        if (sfxSlider != null) sfxSlider.value = sVol;
+        if (musicValueLabel != null) musicValueLabel.text = $"{Mathf.RoundToInt(mVol * 100f)}%";
+        if (sfxValueLabel != null) sfxValueLabel.text = $"{Mathf.RoundToInt(sVol * 100f)}%";
+        suppressSliderEvents = false;
+    }
+
+    private void OnMusicSliderChanged(float value) {
+        if (suppressSliderEvents) return;
+        float clamped = Mathf.Clamp01(value);
+        profileManager?.SetMusicVolume(clamped);
+        if (musicValueLabel != null) musicValueLabel.text = $"{Mathf.RoundToInt(clamped * 100f)}%";
+        audioController?.RefreshMixVolumes();
+    }
+
+    private void OnSfxSliderChanged(float value) {
+        if (suppressSliderEvents) return;
+        float clamped = Mathf.Clamp01(value);
+        profileManager?.SetSfxVolume(clamped);
+        if (sfxValueLabel != null) sfxValueLabel.text = $"{Mathf.RoundToInt(clamped * 100f)}%";
+        audioController?.RefreshMixVolumes();
     }
 
     private void OnResumeClicked() {
@@ -64,7 +97,7 @@ public class PauseUI : MonoBehaviour {
     private void OnSoundClicked() {
         audioController?.ToggleMute();
         EventBus.Publish(new UIClickEvent());
-        RefreshSoundLabel();
+        RefreshSoundControls();
     }
 
     private void OnMainMenuClicked() {
@@ -77,4 +110,3 @@ public class PauseUI : MonoBehaviour {
         quitUI?.OpenQuitDialog();
     }
 }
-

@@ -124,6 +124,10 @@ public class GameEndUI : MonoBehaviour {
         RefreshVictoryPerkAndTeaser();
         RefreshDoubleGoldButton();
         PlayStarReveal(latestReward.stars);
+        if (!string.IsNullOrEmpty(latestReward.newlyUnlockedTroopName) ||
+            !string.IsNullOrEmpty(latestReward.newlyUnlockedPerkLabel)) {
+            EventBus.Publish(new UnlockFanfareEvent());
+        }
     }
 
     private void RefreshVictoryPerkAndTeaser() {
@@ -419,7 +423,7 @@ public class GameEndUI : MonoBehaviour {
             } else {
                 star.color = UIStyleTokens.StarEarned;
             }
-            EventBus.Publish(new UIClickEvent());
+            EventBus.Publish(new StarAwardedEvent { starIndex = i });
 
             const float popDuration = 0.22f;
             float t = 0f;

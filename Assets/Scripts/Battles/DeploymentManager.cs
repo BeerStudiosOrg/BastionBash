@@ -125,6 +125,8 @@ public class DeploymentManager : MonoBehaviour {
                     battleManager.EnergyBurst(spawnEvent.Data.Cost);
                     Debug.LogWarning($"[DeploymentManager] Pool for {spawnEvent.Data.TroopName} is empty!");
                 }
+            } else {
+                EventBus.Publish(new EnergyDeniedEvent());
             }
         } else {
             Debug.LogError($"[DeploymentManager] No pool found for {spawnEvent.Data.TroopName}!");

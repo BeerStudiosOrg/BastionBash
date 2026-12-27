@@ -475,24 +475,14 @@ public static class SiegeFrontSceneBuilder {
         sfx.loop = false;
 
         var ctrl = SiegeFrontAssetBuilder.GetOrAdd<GameAudioController>(go);
-        const string audioBase = "Assets/_Assets/Audio/Placeholders/";
-        SiegeFrontAssetBuilder.SetSerializedFields(ctrl,
-            ("bgmSource", bgm),
-            ("sfxSource", sfx),
-            ("bgmBattleLoop", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "bgm_battle_loop.wav")),
-            ("sfxUiClick", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_ui_click.wav")),
-            ("sfxSpawnUnit", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_spawn_unit.wav")),
-            ("sfxHitSlash", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_hit_slash.wav")),
-            ("sfxHitBlunt", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_hit_blunt.wav")),
-            ("sfxHitPierce", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_hit_pierce.wav")),
-            ("sfxUnitDeath", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_unit_death.wav")),
-            ("sfxBossSlam", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_boss_slam.wav")),
-            ("sfxBossHorn", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_boss_horn.wav")),
-            ("sfxBossSummon", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_boss_summon.wav")),
-            ("sfxCaveExplosion", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_cave_explosion.wav")),
-            ("sfxVictory", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_victory.wav")),
-            ("sfxDefeat", AssetDatabase.LoadAssetAtPath<AudioClip>(audioBase + "sfx_defeat.wav"))
-        );
+        var ctrlSo = new SerializedObject(ctrl);
+        bool hasFinalAudio = ctrlSo.FindProperty("bgmMenu")?.objectReferenceValue != null;
+        if (!hasFinalAudio) {
+            SiegeFrontAssetBuilder.SetSerializedFields(ctrl,
+                ("bgmSource", bgm),
+                ("sfxSource", sfx)
+            );
+        }
         return ctrl;
     }
 

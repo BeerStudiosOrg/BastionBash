@@ -25,6 +25,8 @@ public class CaveBase : MonoBehaviour {
     private bool isSacrificing;
     private bool destructionSubscribed;
     private bool bossWaveMode;
+    private bool alarm50Fired;
+    private bool alarm20Fired;
 
     public UnitHealth HealthComponent => healthComponent;
     public bool IsBossWaveMode => bossWaveMode;
@@ -64,6 +66,17 @@ public class CaveBase : MonoBehaviour {
 
     private void HandleDamaged() {
         hitFlash?.PlayFlash();
+        if (CaveFaction == Faction.Player && healthComponent != null && healthComponent.MaxHealth > 0 && !healthComponent.IsDead) {
+            float ratio = (float)healthComponent.CurrentHealth / healthComponent.MaxHealth;
+            if (!alarm20Fired && ratio <= 0.20f) {
+                alarm20Fired = true;
+                alarm50Fired = true;
+                EventBus.Publish(new CitadelHealthThresholdEvent { thresholdPercent = 20 });
+            } else if (!alarm50Fired && ratio <= 0.50f) {
+                alarm50Fired = true;
+                EventBus.Publish(new CitadelHealthThresholdEvent { thresholdPercent = 50 });
+            }
+        }
     }
 
     private void HandleDestruction() {
@@ -90,6 +103,8 @@ public class CaveBase : MonoBehaviour {
         }
 
         isSacrificing = false;
+        alarm50Fired = false;
+        alarm20Fired = false;
         gameObject.SetActive(true);
         transform.localPosition = baseLocalPos;
 

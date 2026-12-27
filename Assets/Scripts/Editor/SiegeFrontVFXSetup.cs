@@ -106,13 +106,18 @@ public static class SiegeFrontVFXSetup {
             var audioCtrl = r.GetComponentInChildren<GameAudioController>(true);
             if (audioCtrl != null) {
                 var so = new SerializedObject(audioCtrl);
-                var clink = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioProd + "sfx_resist_clink.wav");
-                var crunch = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioProd + "sfx_crit_crunch.wav");
-                var zip = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioProd + "sfx_overpen_zip.wav");
-                if (clink != null) so.FindProperty("sfxResistClink").objectReferenceValue = clink;
-                if (crunch != null) so.FindProperty("sfxCritCrunch").objectReferenceValue = crunch;
-                if (zip != null) so.FindProperty("sfxOverpenZip").objectReferenceValue = zip;
-                so.ApplyModifiedPropertiesWithoutUndo();
+                var existingResist = so.FindProperty("sfxResistClinkVariants");
+                if (existingResist == null || existingResist.arraySize == 0) {
+                    var clink = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioProd + "sfx_resist_clink.wav");
+                    var crunch = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioProd + "sfx_crit_crunch.wav");
+                    var zip = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioProd + "sfx_overpen_zip.wav");
+                    if (existingResist != null && clink != null) { existingResist.arraySize = 1; existingResist.GetArrayElementAtIndex(0).objectReferenceValue = clink; }
+                    var existingCrit = so.FindProperty("sfxCritCrunchVariants");
+                    if (existingCrit != null && crunch != null) { existingCrit.arraySize = 1; existingCrit.GetArrayElementAtIndex(0).objectReferenceValue = crunch; }
+                    var existingOverpen = so.FindProperty("sfxOverpenZipVariants");
+                    if (existingOverpen != null && zip != null) { existingOverpen.arraySize = 1; existingOverpen.GetArrayElementAtIndex(0).objectReferenceValue = zip; }
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
             }
 
             var dpm = r.GetComponentInChildren<DamagePopupManager>(true);

@@ -55,6 +55,24 @@ public class PlayerProfileManager : MonoBehaviour {
     public bool RemoveAdsPurchased {
         get { EnsureInitialized(); return savedData.removeAdsPurchased; }
     }
+    public float MusicVolume {
+        get { EnsureInitialized(); return Mathf.Clamp01(savedData.musicVolume); }
+    }
+    public float SfxVolume {
+        get { EnsureInitialized(); return Mathf.Clamp01(savedData.sfxVolume); }
+    }
+    public void SetMusicVolume(float volume) {
+        EnsureInitialized();
+        savedData.hasAudioMixSettings = true;
+        savedData.musicVolume = Mathf.Clamp01(volume);
+        SaveManager.SaveAsync(savedData);
+    }
+    public void SetSfxVolume(float volume) {
+        EnsureInitialized();
+        savedData.hasAudioMixSettings = true;
+        savedData.sfxVolume = Mathf.Clamp01(volume);
+        SaveManager.SaveAsync(savedData);
+    }
     public IReadOnlyList<TroopData> AllAvailableTroops => allAvailableTroops;
     public bool TutorialSeen {
         get { EnsureInitialized(); return savedData.tutorialSeen; }
@@ -228,6 +246,7 @@ public class PlayerProfileManager : MonoBehaviour {
         savedData.unlockedTroopNames.Add(troopName);
         SetTroopLevelInternal(troopName, 1);
         SaveAndBroadcast(troopName);
+        EventBus.Publish(new UnlockFanfareEvent());
         return true;
     }
 
@@ -244,6 +263,7 @@ public class PlayerProfileManager : MonoBehaviour {
         savedData.gold -= cost;
         SetTroopLevelInternal(troopName, currentLevel + 1);
         SaveAndBroadcast(string.Empty);
+        EventBus.Publish(new UpgradePurchasedEvent());
         return true;
     }
 
@@ -258,6 +278,7 @@ public class PlayerProfileManager : MonoBehaviour {
         EnsureInitialized();
         savedData.gold += amount;
         SaveAndBroadcast(string.Empty);
+        EventBus.Publish(new GoldAwardedEvent { amount = amount });
     }
 
     public void SetRemoveAdsPurchased(bool purchased) {

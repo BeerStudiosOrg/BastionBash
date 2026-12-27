@@ -787,6 +787,7 @@ public class CombatVFXManager : MonoBehaviour {
     }
 
     private void HandleSpecialAbility(SpecialAbilityTriggeredEvent evt) {
+        if (evt.audioOnly) return;
         float dur = evt.duration > 0.05f ? evt.duration : 0.55f;
 
         switch (evt.abilityKey) {

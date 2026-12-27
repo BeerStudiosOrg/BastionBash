@@ -52,6 +52,25 @@ public struct SpecialAbilityTriggeredEvent : IEvent {
     public float radius;
     public bool shakeCamera;
     public float duration;
+    public bool audioOnly;
+}
+
+public struct CitadelHealthThresholdEvent : IEvent {
+    public int thresholdPercent; // 50 or 20
+}
+
+public struct EnergyDeniedEvent : IEvent { }
+
+public struct StarAwardedEvent : IEvent {
+    public int starIndex; // 0, 1, 2
+}
+
+public struct UnlockFanfareEvent : IEvent { }
+
+public struct UpgradePurchasedEvent : IEvent { }
+
+public struct GoldAwardedEvent : IEvent {
+    public int amount;
 }
 
 public struct WaveStartedEvent : IEvent {

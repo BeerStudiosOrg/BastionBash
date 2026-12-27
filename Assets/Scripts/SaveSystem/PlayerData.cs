@@ -13,6 +13,9 @@ public class PlayerData {
     public int gold = 60;
     public bool removeAdsPurchased;
     public bool isAudioMuted;
+    public bool hasAudioMixSettings;
+    public float musicVolume = 1f;
+    public float sfxVolume = 1f;
     public bool tutorialSeen;
     public List<string> unlockedTroopNames = new List<string>();
     public List<TroopUpgradeEntry> troopLevels = new List<TroopUpgradeEntry>();
