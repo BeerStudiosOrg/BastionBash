@@ -29,17 +29,17 @@ namespace SiegeFront.Tests.EditMode {
 
         [Test]
         public void EnemyScaling_SawtoothLocalWavePressure_MatchesSpec() {
-            // Wave 1: H=1.0, p=0.80 -> 0.80 HP; D=1.0, p_half=0.90 -> 0.90 DMG
-            Assert.AreEqual(0.80f, CampaignBalance.GetEnemyHealthMultiplier(1), 0.001f);
-            Assert.AreEqual(0.90f, CampaignBalance.GetEnemyDamageMultiplier(1), 0.001f);
+            // Wave 1: H=1.0, p=0.82 -> 0.82 HP; D=1.0, p_half=0.91 -> 0.91 DMG
+            Assert.AreEqual(0.82f, CampaignBalance.GetEnemyHealthMultiplier(1), 0.001f);
+            Assert.AreEqual(0.91f, CampaignBalance.GetEnemyDamageMultiplier(1), 0.001f);
 
-            // Worked example from spec §4.2: Wave 8 (p=1.22, p_half=1.11)
-            Assert.AreEqual(1.22f, CampaignBalance.GetLocalWavePressure(8), 0.001f);
-            Assert.AreEqual(1.11f, CampaignBalance.GetSoftenedPressure(8), 0.001f);
-            Assert.AreEqual(1.3737f, CampaignBalance.GetEnemyHealthMultiplier(8), 0.005f);
-            Assert.AreEqual(1.1955f, CampaignBalance.GetEnemyDamageMultiplier(8), 0.005f);
+            // Wave 8 sawtooth peak (p=1.06, p_half=1.03)
+            Assert.AreEqual(1.06f, CampaignBalance.GetLocalWavePressure(8), 0.001f);
+            Assert.AreEqual(1.03f, CampaignBalance.GetSoftenedPressure(8), 0.001f);
+            Assert.AreEqual(1.1639f, CampaignBalance.GetEnemyHealthMultiplier(8), 0.005f);
+            Assert.AreEqual(1.0877f, CampaignBalance.GetEnemyDamageMultiplier(8), 0.005f);
 
-            // Sawtooth dips: Wave 5 (0.85) < Wave 4 (1.12); Wave 11 (0.80) < Wave 10 (1.25)
+            // Sawtooth dips: Wave 5 (0.84) < Wave 4 (1.00); Wave 11 (0.82) < Wave 10 (1.08)
             Assert.Less(CampaignBalance.GetEnemyHealthMultiplier(5), CampaignBalance.GetEnemyHealthMultiplier(4));
             Assert.Less(CampaignBalance.GetEnemyHealthMultiplier(11), CampaignBalance.GetEnemyHealthMultiplier(10));
 
@@ -51,7 +51,7 @@ namespace SiegeFront.Tests.EditMode {
             }
 
             float maxedPlayer = TroopBrain.GetUpgradeMultiplier(PlayerProfileManager.MaxUpgradeLevel);
-            Assert.AreEqual(2.08f, maxedPlayer, 0.001f);
+            Assert.AreEqual(1.81f, maxedPlayer, 0.001f);
             Assert.Less(CampaignBalance.GetEnemyDamageMultiplier(40), maxedPlayer);
         }
 
@@ -119,12 +119,12 @@ namespace SiegeFront.Tests.EditMode {
             Assert.AreEqual(19, profile.GetUnlockWaveRequirement("Man_Crossbow"));
             Assert.AreEqual(27, profile.GetUnlockWaveRequirement("Man_StoneHammer"));
 
-            Assert.AreEqual(80, profile.GetUnlockGoldCost("Man_Knife"));
-            Assert.AreEqual(160, profile.GetUnlockGoldCost("Man_Bow"));
-            Assert.AreEqual(280, profile.GetUnlockGoldCost("Man_StoneShield"));
-            Assert.AreEqual(420, profile.GetUnlockGoldCost("Man_Spear"));
-            Assert.AreEqual(600, profile.GetUnlockGoldCost("Man_Crossbow"));
-            Assert.AreEqual(850, profile.GetUnlockGoldCost("Man_StoneHammer"));
+            Assert.AreEqual(140, profile.GetUnlockGoldCost("Man_Knife"));
+            Assert.AreEqual(300, profile.GetUnlockGoldCost("Man_Bow"));
+            Assert.AreEqual(550, profile.GetUnlockGoldCost("Man_StoneShield"));
+            Assert.AreEqual(1100, profile.GetUnlockGoldCost("Man_Spear"));
+            Assert.AreEqual(1900, profile.GetUnlockGoldCost("Man_Crossbow"));
+            Assert.AreEqual(3200, profile.GetUnlockGoldCost("Man_StoneHammer"));
 
             var bow = AssetDatabase.LoadAssetAtPath<TroopData>("Assets/ScriptableObjects/PlayerTroops/Man_Bow.asset");
             var shield = AssetDatabase.LoadAssetAtPath<TroopData>("Assets/ScriptableObjects/PlayerTroops/Man_StoneShield.asset");
@@ -161,7 +161,7 @@ namespace SiegeFront.Tests.EditMode {
             oldProfile.SetDatabase(LoadPlayerTroops());
             Assert.IsTrue(oldProfile.IsTroopUnlocked("Man_Knife"));
             Assert.AreEqual(3, oldProfile.GetTroopLevel("Man_Sword"));
-            Assert.AreEqual(270, oldProfile.GetUpgradeCost("Man_Sword"));
+            Assert.AreEqual(370, oldProfile.GetUpgradeCost("Man_Sword"));
         }
 
         [Test]
@@ -169,7 +169,7 @@ namespace SiegeFront.Tests.EditMode {
             Assert.AreEqual(800, CampaignBalance.GetEnemyStrongholdHp(1));
             Assert.AreEqual(4700, CampaignBalance.GetEnemyStrongholdHp(40));
             Assert.AreEqual(1.00f, CampaignBalance.GetWaveEnergyRegenMultiplier(1), 0.001f);
-            Assert.AreEqual(1.78f, CampaignBalance.GetWaveEnergyRegenMultiplier(40), 0.001f);
+            Assert.AreEqual(2.638f, CampaignBalance.GetWaveEnergyRegenMultiplier(40), 0.001f);
 
             // C3: No Heavy enemy spawns before t = 10s in any Chapter 4 non-boss wave (W31-39).
             for (int w = 31; w <= 39; w++) {
@@ -335,6 +335,27 @@ namespace SiegeFront.Tests.EditMode {
             StringAssert.Contains("0.75x", matrix);
             StringAssert.Contains("1.25x", matrix);
             StringAssert.Contains("energy", HowToPlayUI.BuildBodyText());
+        }
+
+        [Test]
+        public void RewardedEnergy_RemainsReusableWithinSingleWave() {
+            var go = new GameObject("MonetizationReuseTest");
+            cleanup.Add(go);
+            var mm = go.AddComponent<MonetizationManager>();
+            Assert.IsTrue(mm.CanUseRewardedEnergy);
+            bool firstOk = false, secondOk = false;
+            // Inactive GameObject takes the synchronous editor path and marks placement used.
+            go.SetActive(false);
+            mm.ShowRewardedAd("energy_surge", r => firstOk = r);
+            Assert.IsTrue(firstOk);
+            Assert.IsTrue(mm.CanUseRewardedEnergy, "energy_surge must stay reusable within the same wave");
+            mm.ShowRewardedAd("energy_surge", r => secondOk = r);
+            Assert.IsTrue(secondOk);
+            Assert.IsTrue(mm.CanUseRewardedEnergy);
+
+            // double_gold stays capped once per victory
+            mm.ShowRewardedAd("double_gold", _ => { });
+            Assert.IsFalse(mm.CanUseRewardedDoubleGold);
         }
 
         [Test]

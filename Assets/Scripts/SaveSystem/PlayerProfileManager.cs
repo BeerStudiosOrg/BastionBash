@@ -34,12 +34,12 @@ public class PlayerProfileManager : MonoBehaviour {
 
     private static readonly (string troopName, int waveMilestone, int earlyGoldCost)[] UnlockSchedule = {
         ("Man_Sword", 0, 0),
-        ("Man_Knife", 2, 80),
-        ("Man_Bow", 5, 160),
-        ("Man_StoneShield", 7, 280),
-        ("Man_Spear", 14, 420),
-        ("Man_Crossbow", 19, 600),
-        ("Man_StoneHammer", 27, 850)
+        ("Man_Knife", 2, 140),
+        ("Man_Bow", 5, 300),
+        ("Man_StoneShield", 7, 550),
+        ("Man_Spear", 14, 1100),
+        ("Man_Crossbow", 19, 1900),
+        ("Man_StoneHammer", 27, 3200)
     };
 
     public int WavesCleared {
@@ -211,10 +211,16 @@ public class PlayerProfileManager : MonoBehaviour {
         return 1;
     }
 
+    public static int GetUpgradeCostForLevel(int currentLevel) {
+        int lv = Mathf.Max(1, currentLevel);
+        int extra = lv - 1;
+        return 90 * lv + 25 * extra * extra;
+    }
+
     public int GetUpgradeCost(string troopName) {
         int currentLevel = GetTroopLevel(troopName);
         if (currentLevel >= MaxUpgradeLevel) return 0;
-        return 90 * currentLevel;
+        return GetUpgradeCostForLevel(currentLevel);
     }
 
     public int GetUnlockGoldCost(string troopName) {

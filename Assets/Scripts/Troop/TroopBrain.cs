@@ -158,7 +158,7 @@ public class TroopBrain : MonoBehaviour, IArmored {
         });
     }
 
-    public const float UpgradeBonusPerLevel = 0.12f;
+    public const float UpgradeBonusPerLevel = 0.09f;
 
     public static float GetUpgradeMultiplier(int upgradeLevel) {
         return 1f + (Mathf.Max(1, upgradeLevel) - 1) * UpgradeBonusPerLevel;

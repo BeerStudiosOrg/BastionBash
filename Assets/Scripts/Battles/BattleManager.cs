@@ -3,9 +3,9 @@ using UnityEngine;
 
 public class BattleManager : MonoBehaviour {
     [field: SerializeField] public int MaxEnergy { get; private set; } = 100;
-    [field: SerializeField] public float currentEnergy { get; private set; } = 25f;
+    [field: SerializeField] public float currentEnergy { get; private set; } = 19f;
     [field: SerializeField] public float energyRegenRate { get; private set; } = 2.5f;
-    [SerializeField] private float startingEnergy = 25f;
+    [SerializeField] private float startingEnergy = 19f;
     [Tooltip("Energy refunded to the player for every enemy unit slain during an active wave.")]
     [SerializeField] private float killBountyEnergy = CampaignBalance.KillBountyEnergy;
     [SerializeField] private PlayerProfileManager profileManager;

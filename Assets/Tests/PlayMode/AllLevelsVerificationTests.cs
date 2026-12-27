@@ -221,7 +221,7 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.IsFalse(howTo.IsOpen);
 
             // 2. Master-Detail Armory opens, selects second troop, inspects & unlocks/upgrades
-            profile.AddGold(500);
+            profile.AddGold(1100);
             shop.OpenShop();
             yield return null;
             Assert.IsTrue(shop.IsOpen);
@@ -238,7 +238,7 @@ namespace SiegeFront.Tests.PlayMode {
 
             var actionBtn = FindInScene("InspectorActionBtn")?.GetComponent<Button>();
             Assert.IsNotNull(actionBtn);
-            Assert.IsTrue(actionBtn.interactable, "Player with 500g should be able to unlock Man_Spear early");
+            Assert.IsTrue(actionBtn.interactable, "Player with 1100g+ should be able to unlock Man_Spear early");
             actionBtn.onClick.Invoke();
             yield return null;
             Assert.IsTrue(profile.IsTroopUnlocked("Man_Spear"));

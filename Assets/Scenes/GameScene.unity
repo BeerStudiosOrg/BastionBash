@@ -7501,9 +7501,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleManager
   <MaxEnergy>k__BackingField: 100
-  <currentEnergy>k__BackingField: 0
+  <currentEnergy>k__BackingField: 19
   <energyRegenRate>k__BackingField: 2.5
-  startingEnergy: 25
+  startingEnergy: 19
   killBountyEnergy: 2
   profileManager: {fileID: 911810263}
 --- !u!1 &343018307

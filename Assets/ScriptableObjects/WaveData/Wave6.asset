@@ -15,20 +15,20 @@ MonoBehaviour:
   waveNumber: 6
   spawnList:
   - Data: {fileID: 11400000, guid: fc86809e9eefef54da3cd183cc9cd71c, type: 2}
-    spawnTime: 1.5
+    spawnTime: 0.5
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 2.35
+    spawnTime: 1.3
+  - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
+    spawnTime: 4.2
   - Data: {fileID: 11400000, guid: fc86809e9eefef54da3cd183cc9cd71c, type: 2}
-    spawnTime: 5.83
+    spawnTime: 5
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 6.68
+    spawnTime: 8.2
+  - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
+    spawnTime: 11.5
   - Data: {fileID: 11400000, guid: fc86809e9eefef54da3cd183cc9cd71c, type: 2}
-    spawnTime: 11.12
+    spawnTime: 12.3
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 11.97
-  - Data: {fileID: 11400000, guid: fc86809e9eefef54da3cd183cc9cd71c, type: 2}
-    spawnTime: 15.45
-  - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 16.3
+    spawnTime: 15.8
   isBossWave: 0
   bossPrefab: {fileID: 0}

@@ -42,7 +42,6 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     [SerializeField] private Button simulatedAdSkipButton;
 
     private int wavesSinceInterstitial;
-    private bool rewardedEnergyUsedThisWave;
     private bool rewardedGoldUsedThisVictory;
     private Coroutine activeAdCoroutine;
     private Action<bool> pendingRewardCallback;
@@ -90,7 +89,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     public string AndroidBannerAdUnitId => androidBannerAdUnitId;
     public string AndroidInterstitialAdUnitId => androidInterstitialAdUnitId;
     public string AndroidRewardedAdUnitId => androidRewardedAdUnitId;
-    public bool CanUseRewardedEnergy => !rewardedEnergyUsedThisWave;
+    public bool CanUseRewardedEnergy => true; // Repeated +30 energy surge allowed per wave per balance spec §8.
     public bool CanUseRewardedDoubleGold => !rewardedGoldUsedThisVictory;
 
     private bool deferredInitStarted;
@@ -153,7 +152,6 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     }
 
     public void ResetWaveAdLimits() {
-        rewardedEnergyUsedThisWave = false;
         rewardedGoldUsedThisVictory = false;
     }
 
@@ -291,7 +289,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     }
 
     private void MarkPlacementUsed(string placementId) {
-        if (placementId == "energy_surge") rewardedEnergyUsedThisWave = true;
+        // Only double_gold is capped once per victory; energy_surge remains reusable per wave.
         if (placementId == "double_gold") rewardedGoldUsedThisVictory = true;
     }
 

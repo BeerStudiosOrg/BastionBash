@@ -84,7 +84,7 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.IsTrue(FindInScene("EnergyPanel").activeInHierarchy, "EnergyPanel must become active when wave starts");
 
             float initialEnergy = bm.currentEnergy;
-            Assert.GreaterOrEqual(initialEnergy, 25f);
+            Assert.GreaterOrEqual(initialEnergy, 19f);
             yield return new WaitForSeconds(0.25f);
             Assert.Greater(bm.currentEnergy, initialEnergy, "Energy should regenerate during WavePlaying");
 

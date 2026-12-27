@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TroopData
   troopName: Man_Bow
   troopIcon: {fileID: 21300000, guid: a1de53cfc47cc064f9345096fcbf6fae, type: 3}
-  maxHealth: 60
-  cost: 26
-  attackCooldown: 1.2
-  attackDamage: 36
+  maxHealth: 50
+  cost: 20
+  attackCooldown: 1.15
+  attackDamage: 26
   attackRange: 6
-  moveSpeed: 1.5
+  moveSpeed: 1.6
   damageType: 2
   armorType: 0
   prefab: {fileID: 8945154119976274293, guid: bf13b53f626708b45ae6c7783c801164, type: 3}

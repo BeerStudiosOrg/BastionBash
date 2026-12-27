@@ -207,9 +207,9 @@ namespace SiegeFront.Tests.PlayMode {
             gm.StartWave(1);
             yield return null;
             Assert.AreEqual(120, bm.MaxEnergy, "60-Star perk must raise Max Energy to 120");
-            Assert.AreEqual(40f, bm.currentEnergy, 0.5f, "105-Star perk must grant +15 starting energy (25 -> 40)");
+            Assert.AreEqual(34f, bm.currentEnergy, 0.5f, "105-Star perk must grant +15 starting energy (19 -> 34)");
             Assert.AreEqual(2.75f, bm.energyRegenRate, 0.01f, "35-Star perk must boost regen +10% (2.5 -> 2.75)");
-            Assert.AreEqual(Mathf.RoundToInt((900 + 25) * 1.15f), wm.PlayerCave.HealthComponent.MaxHealth, "85-Star perk must boost Citadel HP +15%");
+            Assert.AreEqual(Mathf.RoundToInt((460 + 20) * 1.15f), wm.PlayerCave.HealthComponent.MaxHealth, "85-Star perk must boost Citadel HP +15%");
 
             // 3. Star threshold ticks on PlayerHpPanel at 50% and 80%
             var tick50 = FindInScene("TwoStarTick_50")?.GetComponent<RectTransform>();

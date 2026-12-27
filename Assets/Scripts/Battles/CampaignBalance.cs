@@ -9,23 +9,23 @@ using UnityEngine;
 /// </summary>
 public static class CampaignBalance {
     // Enemy units gain HP/damage as the campaign progresses so that upgraded troops stay challenged.
-    // Wave 1 = 1.00x base, Wave 40 = ~1.70x HP / ~1.43x damage before localWavePressure.
-    public const float EnemyHealthGrowthPerWave = 0.018f;
-    public const float EnemyDamageGrowthPerWave = 0.011f;
+    // Wave 1 = 1.00x base, Wave 40 = ~1.55x HP / ~1.31x damage before localWavePressure.
+    public const float EnemyHealthGrowthPerWave = 0.014f;
+    public const float EnemyDamageGrowthPerWave = 0.008f;
 
     // 10-wave sawtooth pressure applied per chapter (index = localWave - 1).
     // Health takes full pressure; damage and spawn rate take softened half-swing.
     public static readonly float[] LocalWavePressure = {
-        0.80f, // 1: Breather / Showcase
-        0.90f, // 2: Steady Climb
-        1.00f, // 3: Tactical Twist
-        1.12f, // 4: Mid-Chapter Spike
-        0.85f, // 5: Power Fantasy (Rest)
-        1.05f, // 6: Re-Escalation
-        1.12f, // 7: Endurance Push
-        1.22f, // 8: Mini-Climax (Wall)
-        0.95f, // 9: Calm Before the Storm
-        1.25f  // 10: Boss Climax
+        0.82f, // 1: Breather / Showcase
+        0.88f, // 2: Steady Climb
+        0.94f, // 3: Tactical Twist
+        1.00f, // 4: Mid-Chapter Spike
+        0.84f, // 5: Power Fantasy (Rest)
+        0.96f, // 6: Re-Escalation
+        1.00f, // 7: Endurance Push
+        1.06f, // 8: Mini-Climax (Wall)
+        0.90f, // 9: Calm Before the Storm
+        1.08f  // 10: Boss Climax
     };
 
     public const float MinEffectiveSpawnInterval = 1.9f;
@@ -42,9 +42,9 @@ public static class CampaignBalance {
         return EnemyStrongholdBaseHp + Mathf.Max(1, waveNumber) * EnemyStrongholdHpPerWave;
     }
 
-    // Gentle per-wave energy regen scaling so Chapters 3-4 support mixed-army deployment against dense combined-arms waves.
-    // W1 = 1.00x (2.5/s), W10 = 1.18x, W20 = 1.38x, W30 = 1.58x, W40 = 1.78x (~4.45/s before star perk).
-    public const float EnergyRegenGrowthPerWave = 0.020f;
+    // Gentle per-wave energy regen scaling so Chapters 2-4 support mixed-army deployment against dense combined-arms waves.
+    // W1 = 1.00x (2.5/s), W10 = 1.38x, W20 = 1.80x, W30 = 2.22x, W40 = 2.64x (~6.60/s before star perk).
+    public const float EnergyRegenGrowthPerWave = 0.042f;
 
     public static float GetWaveEnergyRegenMultiplier(int waveNumber) {
         return 1f + Mathf.Max(0, waveNumber - 1) * EnergyRegenGrowthPerWave;

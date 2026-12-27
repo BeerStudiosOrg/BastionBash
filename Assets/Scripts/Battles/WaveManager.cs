@@ -437,7 +437,7 @@ public class WaveManager : MonoBehaviour {
         if (playerCave != null) {
             if (profileManager == null) profileManager = FindAnyObjectByType<PlayerProfileManager>();
             int stars = profileManager != null ? profileManager.TotalStars : 0;
-            int basePlayerCaveHp = 900 + waveNumber * 25;
+            int basePlayerCaveHp = 460 + waveNumber * 20;
             int playerCaveHp = Mathf.RoundToInt(basePlayerCaveHp * StarMilestoneManager.GetCitadelHpMultiplier(stars));
             playerCave.ResetCave(playerCaveHp);
         }
