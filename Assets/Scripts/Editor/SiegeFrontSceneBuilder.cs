@@ -836,7 +836,7 @@ public static class SiegeFrontSceneBuilder {
         totalStarsTmp.fontStyle = FontStyles.Bold;
         if (headingMat != null) totalStarsTmp.fontSharedMaterial = headingMat;
 
-        // Hero Game Title Crest Banner ("SIEGE FRONT")
+        // Hero Game Title Crest Banner ("BASTION BASH")
         var titleRibbon = CreatePanel("GameTitleBanner", menuPanel.transform, headerRibbon, Color.white,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -134f), new Vector2(720f, 104f), false);
         CreateIcon("TitleCrestL", titleRibbon.transform, iconSword,
@@ -844,7 +844,7 @@ public static class SiegeFrontSceneBuilder {
         CreateIcon("TitleCrestR", titleRibbon.transform, iconSword,
             new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-58f, 0f), new Vector2(62f, 62f));
 
-        var titleTmp = SiegeFrontAssetBuilder.CreateTMP("GameTitle", titleRibbon.transform, font, "SIEGE FRONT", 48f, TextAlignmentOptions.Center,
+        var titleTmp = SiegeFrontAssetBuilder.CreateTMP("GameTitle", titleRibbon.transform, font, "BASTION BASH", 48f, TextAlignmentOptions.Center,
             new Color(1f, 0.87f, 0.36f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(540f, 62f));
         titleTmp.fontStyle = FontStyles.Bold;
         if (headingMat != null) titleTmp.fontSharedMaterial = headingMat;
@@ -1269,7 +1269,7 @@ public static class SiegeFrontSceneBuilder {
         var quitMsgCard = CreatePanel("QuitMessageCard", quitPanel.transform, portraitWell, Color.white,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 14f), new Vector2(512f, 128f), false);
         var quitMsgTmp = SiegeFrontAssetBuilder.CreateTMP("QuitMessage", quitMsgCard.transform, font,
-            "Your campaign progress and upgrades are saved automatically.\n\nExit Siege Front?",
+            "Your campaign progress and upgrades are saved automatically.\n\nExit Bastion Bash?",
             19f, TextAlignmentOptions.Center, new Color(0.95f, 0.94f, 0.90f, 1f),
             Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-34f, -18f));
         if (labelMat != null) quitMsgTmp.fontSharedMaterial = labelMat;

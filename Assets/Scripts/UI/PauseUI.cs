@@ -18,6 +18,8 @@ public class PauseUI : MonoBehaviour {
     [SerializeField] private TextMeshProUGUI musicValueLabel;
     [SerializeField] private Slider sfxSlider;
     [SerializeField] private TextMeshProUGUI sfxValueLabel;
+    [SerializeField] private CanvasGroup musicRowGroup;
+    [SerializeField] private CanvasGroup sfxRowGroup;
     [SerializeField] private Button mainMenuButton;
     [SerializeField] private Button quitButton;
 
@@ -55,9 +57,14 @@ public class PauseUI : MonoBehaviour {
     }
 
     private void RefreshSoundControls() {
+        bool muted = audioController != null && audioController.IsMuted;
         if (soundButtonLabel != null && audioController != null) {
-            soundButtonLabel.text = audioController.IsMuted ? "SOUND: OFF" : "SOUND: ON";
+            soundButtonLabel.text = muted ? "SOUND: OFF" : "SOUND: ON";
         }
+        float dimAlpha = muted ? 0.48f : 1f;
+        if (musicRowGroup != null) musicRowGroup.alpha = dimAlpha;
+        if (sfxRowGroup != null) sfxRowGroup.alpha = dimAlpha;
+
         suppressSliderEvents = true;
         float mVol = profileManager != null ? profileManager.MusicVolume : 1f;
         float sVol = profileManager != null ? profileManager.SfxVolume : 1f;
