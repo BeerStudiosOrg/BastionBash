@@ -67,6 +67,17 @@ public struct BossShieldHitBlockedEvent : IEvent {
     public DamageType requiredType;
 }
 
+public struct BossShieldCountdownEvent : IEvent {
+    public bool active;
+    public int secondsRemaining;
+    public DamageType requiredType;
+}
+
+public struct BossShieldStalemateDefeatEvent : IEvent {
+    public DamageType requiredType;
+    public string bossName;
+}
+
 public struct SpecialAbilityTriggeredEvent : IEvent {
     public string abilityKey;
     public Vector3 worldPosition;

@@ -15,44 +15,44 @@ MonoBehaviour:
   waveNumber: 37
   spawnList:
   - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
-    spawnTime: 0.8
+    spawnTime: 1.5
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 2.8
+    spawnTime: 4.2
   - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
-    spawnTime: 4.8
-  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
     spawnTime: 6.8
+  - Data: {fileID: 11400000, guid: fc86809e9eefef54da3cd183cc9cd71c, type: 2}
+    spawnTime: 9.5
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 8.8
+    spawnTime: 12.2
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
-    spawnTime: 10.8
-  - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
-    spawnTime: 12.8
-  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
-    spawnTime: 14.5
-  - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
     spawnTime: 14.8
-  - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
-    spawnTime: 16.8
-  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
-    spawnTime: 18.8
   - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
-    spawnTime: 20.5
-  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
-    spawnTime: 20.8
+    spawnTime: 17.5
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 20.2
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
     spawnTime: 22.8
-  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
-    spawnTime: 24.8
-  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
-    spawnTime: 26.8
   - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
-    spawnTime: 28.8
-  - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 30.8
-  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
-    spawnTime: 32.8
+    spawnTime: 25.5
   - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
-    spawnTime: 34.8
+    spawnTime: 28.2
+  - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
+    spawnTime: 31
+  - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
+    spawnTime: 33.6
+  - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
+    spawnTime: 36.2
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 38.8
+  - Data: {fileID: 11400000, guid: fc86809e9eefef54da3cd183cc9cd71c, type: 2}
+    spawnTime: 41.4
+  - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
+    spawnTime: 44
+  - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
+    spawnTime: 46.6
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 49.2
+  - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
+    spawnTime: 51.8
   isBossWave: 0
   bossPrefab: {fileID: 0}

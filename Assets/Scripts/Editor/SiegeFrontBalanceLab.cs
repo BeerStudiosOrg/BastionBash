@@ -32,8 +32,10 @@ public static class SiegeFrontBalanceLab {
     private static int prevVSyncCount;
     private static float prevMaxDeltaTime = 0.3333333f;
     private static float prevCaptureDeltaTime;
+    private static float prevFixedDeltaTime = 0.02f;
     private static bool useCaptureMode;
     private static float activeCaptureDelta;
+    private static float activeSimTimeScale = 1f;
     private static StringBuilder log;
     private static List<Behaviour> disabledForSpeed = new List<Behaviour>();
     private static bool prevAudioPaused;
@@ -84,8 +86,9 @@ public static class SiegeFrontBalanceLab {
         jobs = null;
         IsRunning = false;
         Time.timeScale = prevTimeScale > 0f ? prevTimeScale : 1f;
-        Time.maximumDeltaTime = prevMaxDeltaTime > 0f ? prevMaxDeltaTime : 0.3333333f;
         Time.captureDeltaTime = prevCaptureDeltaTime;
+        Time.fixedDeltaTime = prevFixedDeltaTime > 0f ? prevFixedDeltaTime : 0.02f;
+        activeSimTimeScale = 1f;
         useCaptureMode = false;
         Application.targetFrameRate = prevTargetFrameRate;
         QualitySettings.vSyncCount = prevVSyncCount;
@@ -156,6 +159,7 @@ public static class SiegeFrontBalanceLab {
         prevVSyncCount = QualitySettings.vSyncCount;
         prevMaxDeltaTime = Time.maximumDeltaTime;
         prevCaptureDeltaTime = Time.captureDeltaTime;
+        prevFixedDeltaTime = Time.fixedDeltaTime;
         Application.runInBackground = true;
         Application.targetFrameRate = -1;
         QualitySettings.vSyncCount = 0;
@@ -180,7 +184,7 @@ public static class SiegeFrontBalanceLab {
         if (gm != null && gm.CurrentState == GameState.WavePlaying && (mm == null || !mm.IsFullscreenAdActive)) {
             if (useCaptureMode) {
                 if (!Mathf.Approximately(Time.captureDeltaTime, activeCaptureDelta)) Time.captureDeltaTime = activeCaptureDelta;
-                if (!Mathf.Approximately(Time.timeScale, 1f)) Time.timeScale = 1f;
+                if (!Mathf.Approximately(Time.timeScale, activeSimTimeScale)) Time.timeScale = activeSimTimeScale;
             } else if (!Mathf.Approximately(Time.timeScale, SimTimeScale)) {
                 Time.timeScale = SimTimeScale;
             }
@@ -230,21 +234,31 @@ public static class SiegeFrontBalanceLab {
 
     private static void SetTimeScaleForJob(float scale) {
         if (scale > 2.5f) {
-            // Deterministic fixed-step simulation:
-            // scale >= 25 uses 1/20s (0.05s) for rapid tuning sweeps; scale 20 uses 1/25s (0.04s) for official eval.
+            // Deterministic fixed-step simulation via captureDeltaTime + matched fixedDeltaTime (avoids 2.5x Physics2D calls/frame!).
+            // scale >= 40: capture 0.05s * timeScale 2.0 (0.10s/frame, fixedDeltaTime 0.05s) for ~3-4x faster sweeps!
+            // scale >= 25: capture 0.05s * timeScale 1.0 (0.05s/frame, fixedDeltaTime 0.05s).
             useCaptureMode = true;
-            float hz = scale >= 25f ? 20f : (scale >= 20f ? 25f : 30f);
-            activeCaptureDelta = 1f / hz;
-            SimTimeScale = 1f;
-            Time.timeScale = 1f;
-            Time.maximumDeltaTime = 0.05f;
+            if (scale >= 40f) {
+                activeCaptureDelta = 0.05f;
+                activeSimTimeScale = 2.0f;
+                SimTimeScale = 2.0f;
+                Time.fixedDeltaTime = 0.05f;
+            } else {
+                float hz = scale >= 25f ? 20f : (scale >= 20f ? 25f : 30f);
+                activeCaptureDelta = 1f / hz;
+                activeSimTimeScale = 1.0f;
+                SimTimeScale = 1.0f;
+                Time.fixedDeltaTime = activeCaptureDelta;
+            }
+            Time.timeScale = activeSimTimeScale;
             Time.captureDeltaTime = activeCaptureDelta;
         } else {
             useCaptureMode = false;
             activeCaptureDelta = 0f;
+            activeSimTimeScale = scale;
             SimTimeScale = scale;
             Time.captureDeltaTime = 0f;
-            Time.maximumDeltaTime = 0.05f;
+            Time.fixedDeltaTime = prevFixedDeltaTime > 0f ? prevFixedDeltaTime : 0.02f;
             Time.timeScale = scale;
         }
     }
@@ -353,6 +367,298 @@ public static class SiegeFrontBalanceLab {
     // ------------------------------------------------------------------
     // 1C. MULTI-SEED STATISTICAL EVAL (PASS 2 TARGET CHECK + PAR TIMES)
     // ------------------------------------------------------------------
+    // ------------------------------------------------------------------
+    // PASS 3: BASELINE / OFFICIAL 20-SEED / 20-RUN ALL-7-SPAMMERS BOSS MATRIX
+    // ------------------------------------------------------------------
+    public static void StartFastBenchmark(int wave = 20) {
+        if (!Prepare("Logs/Lab_SpeedBench.txt", 25f)) return;
+        foreach (float mode in new[] { 25f, 40f }) {
+            float m = mode;
+            jobs.Enqueue(() => {
+                SetTimeScaleForJob(m);
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var d = BuildTypicalProgressionSave(wave);
+                d.bossShieldTutorialSeen = true;
+                ResetSave(d);
+                RunSingleWave(wave, "sensible", "sensible_smart", 0.65f, BaseSeed + wave * 97, 0, wr => {
+                    log.AppendLine($"mode={m:F0} wall={sw.Elapsed.TotalSeconds:F2}s | won={wr.won} stars={wr.stars} dur={wr.duration:F2}s hp={wr.hpRatio * 100f:F1}% shields={wr.shieldBreaks}");
+                    NextJob();
+                }, jitterReaction: true);
+            });
+        }
+        NextJob();
+    }
+
+    public static void StartPass3Eval(string reportPath = "Logs/Lab_Pass3_Eval.txt", int runsPerWave = 20, float timeScale = 25f, bool includeBank100W1 = true, bool quickSearch = false, int startWave = 1, int endWave = 40) {
+        if (!Prepare(reportPath, timeScale)) return;
+        quickSearchMode = quickSearch;
+        var swAll = System.Diagnostics.Stopwatch.StartNew();
+        log.AppendLine($"=== PASS 3 MULTI-SEED EVAL ({DateTime.Now:yyyy-MM-dd HH:mm:ss}) W{startWave}-W{endWave} runs={runsPerWave} quick={quickSearch} capHz={(timeScale >= 25f ? 20 : 25)} ===");
+        DumpTuningHeader();
+        log.AppendLine("Wave Armor Mixes:");
+        for (int w = startWave; w <= endWave; w++) {
+            var wd = wm.GetWaveData(w);
+            var sc = CampaignBalance.Scout(wd);
+            string bossStr = (wd != null && wd.IsBossWave && CampaignBalance.TryGetBossScoutInfo(wd, out var bi))
+                ? $" BOSS={bi.bossName}({bi.armorType}->{bi.counterDamage})" : "";
+            log.AppendLine($"  W{w:00}: total={sc.totalEnemies,2} N={sc.unarmored,2} L={sc.light,2} H={sc.heavy,2} rec={sc.recommendedDamage}{bossStr}");
+        }
+        log.AppendLine();
+
+        var optMap = new Dictionary<int, List<WaveResult>>();
+        var senMap = new Dictionary<int, List<WaveResult>>();
+        var casMap = new Dictionary<int, List<WaveResult>>();
+        var rndMap = new Dictionary<int, List<WaveResult>>();
+        var optPlans = new Dictionary<int, string>();
+        var optPars = new float[40];
+
+        if (includeBank100W1 && startWave == 1) {
+            jobs.Enqueue(() => {
+                RunBotSeeds(1, "bank_100", "burst_100", "counter_even", 0.50f, runsPerWave, results => {
+                    int wins = results.Count(r => r.won);
+                    float avgDur = results.Average(r => r.duration);
+                    float avgHp = results.Average(r => r.hpRatio) * 100f;
+                    log.AppendLine($"[EXPLOIT bank_100 W01] win={100f * wins / runsPerWave:F1}% ({wins}/{runsPerWave}) avgDur={avgDur:F1}s avgHp={avgHp:F1}%");
+                    log.AppendLine();
+                    NextJob();
+                });
+            });
+        }
+
+        for (int w = startWave; w <= endWave; w++) {
+            int wave = w;
+            jobs.Enqueue(() => {
+                FindBestPlanForWave(wave, (bestPlan, bestUpg) => {
+                    optPlans[wave] = $"{bestPlan}@{bestUpg}";
+                    RunBotSeeds(wave, "optimal", bestPlan, bestUpg, 0.38f, runsPerWave, res => {
+                        optMap[wave] = res;
+                        var wonDurs = res.Where(r => r.won).Select(r => r.duration).OrderBy(x => x).ToList();
+                        optPars[wave - 1] = wonDurs.Count > 0 ? wonDurs[wonDurs.Count / 2] : CampaignBalance.GetParSeconds(wave);
+                        NextJob();
+                    });
+                });
+            });
+            jobs.Enqueue(() => RunBotSeeds(wave, "sensible", "sensible_smart", "counter_even", 0.65f, runsPerWave, res => { senMap[wave] = res; NextJob(); }));
+            jobs.Enqueue(() => RunBotSeeds(wave, "casual", "casual_mix", "even_all", 1.35f, runsPerWave, res => { casMap[wave] = res; NextJob(); }));
+            jobs.Enqueue(() => RunBotSeeds(wave, "random", "random", "even_all", 1.15f, runsPerWave, res => {
+                rndMap[wave] = res;
+                var o = optMap[wave]; var s = senMap[wave]; var c = casMap[wave];
+                float oW = 100f * o.Count(x => x.won) / runsPerWave;
+                float sW = 100f * s.Count(x => x.won) / runsPerWave;
+                float cW = 100f * c.Count(x => x.won) / runsPerWave;
+                float rW = 100f * res.Count(x => x.won) / runsPerWave;
+                string flag = (sW + 0.01f < rW ? " [SEN<RND!]" : "") + (oW + 0.01f < 80f ? " [OPT<80!]" : "");
+                float sHp = s.Any(x => x.won) ? 100f * s.Where(x => x.won).Average(x => x.hpRatio) : 0f;
+                float oHp = o.Any(x => x.won) ? 100f * o.Where(x => x.won).Average(x => x.hpRatio) : 0f;
+                log.AppendLine($"[LIVE {swAll.Elapsed.TotalSeconds,5:F0}s] W{wave:00}{(wave % 10 == 0 ? "*" : " ")} | Opt={oW,3:F0}%(3★:{o.Count(x => x.stars == 3),2} hp={oHp:F0}% med={optPars[wave - 1]:F0}s) Sen={sW,3:F0}%(3★:{s.Count(x => x.stars == 3),2} hp={sHp:F0}%) Cas={cW,3:F0}%(3★:{c.Count(x => x.stars == 3),2}) Rnd={rW,3:F0}%(3★:{res.Count(x => x.stars == 3),2}) | {optPlans[wave]}{flag}");
+                NextJob();
+            }));
+        }
+
+        jobs.Enqueue(() => {
+            WritePass3SummaryTable(optMap, senMap, casMap, rndMap, optPlans, optPars, runsPerWave, startWave, endWave);
+            log.AppendLine($"Elapsed wall time: {swAll.Elapsed.TotalSeconds:F1}s");
+            NextJob();
+        });
+        NextJob();
+    }
+
+    private static void WritePass3SummaryTable(
+        Dictionary<int, List<WaveResult>> opt,
+        Dictionary<int, List<WaveResult>> sen,
+        Dictionary<int, List<WaveResult>> cas,
+        Dictionary<int, List<WaveResult>> rnd,
+        Dictionary<int, string> optPlans,
+        float[] optPars,
+        int runs, int startW, int endW) {
+        log.AppendLine();
+        log.AppendLine("=== PASS 3 PER-WAVE RESULTS (Win% | 3★%) ===");
+        log.AppendLine("Wave | Opt W%  3★%  Med  | Sen W%  3★%  | Cas W%  3★%  | Rnd W%  3★%  | Par  | Plan | Notes");
+
+        int senWavesWith3Star = 0;
+        var senBelowRnd = new List<string>();
+        var optBelow80 = new List<string>();
+        var senBigDrops = new List<string>();
+        float maxSenDrop = 0f;
+        string maxSenDropWhere = "";
+
+        for (int w = startW; w <= endW; w++) {
+            var o = opt[w]; var s = sen[w]; var c = cas[w]; var r = rnd[w];
+            float oW = 100f * o.Count(x => x.won) / runs;
+            float o3 = 100f * o.Count(x => x.stars == 3) / runs;
+            float sW = 100f * s.Count(x => x.won) / runs;
+            float s3 = 100f * s.Count(x => x.stars == 3) / runs;
+            float cW = 100f * c.Count(x => x.won) / runs;
+            float c3 = 100f * c.Count(x => x.stars == 3) / runs;
+            float rW = 100f * r.Count(x => x.won) / runs;
+            float r3 = 100f * r.Count(x => x.stars == 3) / runs;
+            if (s3 > 0f) senWavesWith3Star++;
+
+            var notes = new List<string>();
+            if (sW + 0.01f < rW) { senBelowRnd.Add($"W{w:00}({sW:F0}<{rW:F0})"); notes.Add("SEN<RND"); }
+            if (oW + 0.01f < 80f) { optBelow80.Add($"W{w:00}({oW:F0}%)"); notes.Add("OPT<80"); }
+            if (w > startW && (w - 1) % 10 != 0 && sen.ContainsKey(w - 1)) {
+                float prevSW = 100f * sen[w - 1].Count(x => x.won) / runs;
+                float drop = prevSW - sW;
+                if (drop > maxSenDrop) { maxSenDrop = drop; maxSenDropWhere = $"W{w - 1}->W{w}"; }
+                if (drop > 30.01f) { senBigDrops.Add($"W{w - 1}->W{w}(-{drop:F0}pt)"); notes.Add($"DROP-{drop:F0}"); }
+            }
+            string mark = w % 10 == 0 ? "*" : " ";
+            log.AppendLine($"W{w:00}{mark} | {oW,5:F0}% {o3,4:F0}% {optPars[w - 1],4:F0}s | {sW,5:F0}% {s3,4:F0}% | {cW,5:F0}% {c3,4:F0}% | {rW,5:F0}% {r3,4:F0}% | {CampaignBalance.GetParSeconds(w),3:F0}s | {optPlans[w]} | {string.Join(",", notes)}");
+        }
+
+        if (startW == 1 && endW == 40) {
+            log.AppendLine();
+            log.AppendLine("=== TARGET CHECKLIST ===");
+            log.AppendLine($"Sen < Rnd waves ({senBelowRnd.Count}): {(senBelowRnd.Count == 0 ? "PASS" : string.Join(", ", senBelowRnd))}");
+            log.AppendLine($"Opt < 80% waves ({optBelow80.Count}): {(optBelow80.Count == 0 ? "PASS" : string.Join(", ", optBelow80))}");
+            log.AppendLine($"Sen >30pt drops ({senBigDrops.Count}): {(senBigDrops.Count == 0 ? "PASS" : string.Join(", ", senBigDrops))} (max={maxSenDrop:F1}pt at {maxSenDropWhere})");
+            log.AppendLine($"Sen 3★ waves: {senWavesWith3Star}/40 ({100f * senWavesWith3Star / 40f:F1}%, target <=30% / <=12 waves)");
+            float cas30 = 100f * cas[30].Count(x => x.won) / runs;
+            float opt40 = 100f * opt[40].Count(x => x.won) / runs;
+            float sen40 = 100f * sen[40].Count(x => x.won) / runs;
+            float cas40 = 100f * cas[40].Count(x => x.won) / runs;
+            log.AppendLine($"W30 Cas={cas30:F0}% (target >=20%)");
+            log.AppendLine($"W40 Opt={opt40:F0}% (target >=80%) | Sen={sen40:F0}% (target 20-40%) | Cas={cas40:F0}% (target <=10%)");
+            log.AppendLine();
+            log.AppendLine("Suggested WaveParSeconds:");
+            for (int row = 0; row < 4; row++) {
+                var slice = Enumerable.Range(row * 10, 10).Select(i => $"{Mathf.Max(5f, Mathf.Round(optPars[i]))}f");
+                log.AppendLine("    " + string.Join(", ", slice) + (row < 3 ? "," : ""));
+            }
+        }
+    }
+
+    public static void StartDiagnoseWave(int wave, string bot, string plan, string upgPolicy, float reactDelay, int seed) {
+        if (!Prepare("Logs/Lab_Diagnose.txt", 25f)) return;
+        var d = BuildTypicalProgressionSave(wave);
+        d.bossShieldTutorialSeen = true;
+        ResetSave(d);
+        ApplyUpgradePolicy(upgPolicy, wave);
+        bool stalemate = false;
+        void OnSt(BossShieldStalemateDefeatEvent _) => stalemate = true;
+        EventBus.Subscribe<BossShieldStalemateDefeatEvent>(OnSt);
+        log.AppendLine($"=== DIAG W{wave} bot={bot} plan={plan} upg={upgPolicy} react={reactDelay:F2} seed={seed} ===");
+        log.AppendLine($"Levels: {FormatLevels()} | Gold={pm.Gold}");
+        jobs.Enqueue(() => {
+            RunSingleWave(wave, bot, plan, reactDelay, seed, 0, wr => {
+                EventBus.Unsubscribe<BossShieldStalemateDefeatEvent>(OnSt);
+                string bInfo = wm.ActiveBossShield != null
+                    ? $"bossShieldActive={wm.ActiveBossShield.IsShieldActive} type={wm.ActiveBossShield.CurrentShieldType} shHp={wm.ActiveBossShield.CurrentShieldHp}/{wm.ActiveBossShield.MaxShieldHp} idle={wm.ActiveBossShield.StalemateIdleSeconds:F1}s nextPhase={wm.ActiveBossShield.NextPhaseIndex} bossHp={wm.ActiveBossShield.GetComponent<UnitHealth>().CurrentHealth}/{wm.ActiveBossShield.GetComponent<UnitHealth>().MaxHealth}"
+                    : "noActiveBoss";
+                log.AppendLine($"RESULT: won={wr.won} stars={wr.stars} dur={wr.duration:F1}s hp={wr.hpRatio * 100f:F1}% shieldBreaks={wr.shieldBreaks} stalemateEvent={stalemate} timedOut={wr.timedOut} | {bInfo}");
+                NextJob();
+            }, jitterReaction: true);
+        });
+        NextJob();
+    }
+
+    public static void StartWaveListEval(int[] waves, string reportPath = "Logs/Lab_Pass3_Slice.txt", int runsPerWave = 10, float timeScale = 25f, bool quickSearch = true) {
+        if (!Prepare(reportPath, timeScale)) return;
+        quickSearchMode = quickSearch;
+        var swAll = System.Diagnostics.Stopwatch.StartNew();
+        log.AppendLine($"=== PASS 3 WAVE SLICE EVAL ({DateTime.Now:yyyy-MM-dd HH:mm:ss}) waves=[{string.Join(",", waves)}] runs={runsPerWave} quick={quickSearch} ===");
+        foreach (int w in waves) {
+            int wave = w;
+            string planName = "";
+            List<WaveResult> oRes = null, sRes = null, cRes = null;
+            jobs.Enqueue(() => {
+                FindBestPlanForWave(wave, (bp, bu) => {
+                    planName = $"{bp}@{bu}";
+                    RunBotSeeds(wave, "optimal", bp, bu, 0.38f, runsPerWave, res => { oRes = res; NextJob(); });
+                });
+            });
+            jobs.Enqueue(() => RunBotSeeds(wave, "sensible", "sensible_smart", "counter_even", 0.65f, runsPerWave, res => { sRes = res; NextJob(); }));
+            jobs.Enqueue(() => RunBotSeeds(wave, "casual", "casual_mix", "even_all", 1.35f, runsPerWave, res => { cRes = res; NextJob(); }));
+            jobs.Enqueue(() => RunBotSeeds(wave, "random", "random", "even_all", 1.15f, runsPerWave, rRes => {
+                var wonDurs = oRes.Where(x => x.won).Select(x => x.duration).OrderBy(x => x).ToList();
+                float med = wonDurs.Count > 0 ? wonDurs[wonDurs.Count / 2] : 0f;
+                float oW = 100f * oRes.Count(x => x.won) / runsPerWave;
+                float sW = 100f * sRes.Count(x => x.won) / runsPerWave;
+                float cW = 100f * cRes.Count(x => x.won) / runsPerWave;
+                float rW = 100f * rRes.Count(x => x.won) / runsPerWave;
+                float oHp = oRes.Any(x => x.won) ? 100f * oRes.Where(x => x.won).Average(x => x.hpRatio) : 0f;
+                float sHp = sRes.Any(x => x.won) ? 100f * sRes.Where(x => x.won).Average(x => x.hpRatio) : 0f;
+                log.AppendLine($"[SLICE {swAll.Elapsed.TotalSeconds,4:F0}s] W{wave:00}{(wave % 10 == 0 ? "*" : " ")} | Opt={oW,3:F0}%(3★:{oRes.Count(x => x.stars == 3),2} hp={oHp:F0}% med={med:F0}s) Sen={sW,3:F0}%(3★:{sRes.Count(x => x.stars == 3),2} hp={sHp:F0}%) Cas={cW,3:F0}%(3★:{cRes.Count(x => x.stars == 3),2}) Rnd={rW,3:F0}% | {planName}");
+                NextJob();
+            }));
+        }
+        jobs.Enqueue(() => { log.AppendLine($"Elapsed: {swAll.Elapsed.TotalSeconds:F1}s"); NextJob(); });
+        NextJob();
+    }
+
+    public static void StartAllSpammersBossMatrix20(string reportPath = "Logs/Lab_Pass3_Spammers20.txt", int seedsPerCase = 20, float timeScale = 25f) {
+        if (!Prepare(reportPath, timeScale)) return;
+        log.AppendLine($"=== PASS 3 ALL 7 SPAMMERS DIRECT BOSS MATRIX ({DateTime.Now:yyyy-MM-dd HH:mm:ss}) seeds={seedsPerCase} scale={timeScale}x (real stalemate countdown) ===");
+        string[] spammers = {
+            "Man_Sword", "Man_Knife", "Man_Bow", "Man_StoneShield",
+            "Man_Spear", "Man_Crossbow", "Man_StoneHammer"
+        };
+        int[] bossWaves = { 10, 20, 30, 40 };
+        string[] modes = { "typical", "max_farm" };
+
+        foreach (int bw in bossWaves) {
+            int wave = bw;
+            foreach (string mode in modes) {
+                string saveMode = mode;
+                foreach (string sp in spammers) {
+                    string troop = sp;
+                    jobs.Enqueue(() => {
+                        RunSpammerBossCaseRealStalemate(wave, troop, saveMode, seedsPerCase, summaryLine => {
+                            log.AppendLine(summaryLine);
+                            NextJob();
+                        });
+                    });
+                }
+            }
+        }
+        NextJob();
+    }
+
+    private static void RunSpammerBossCaseRealStalemate(int wave, string troop, string saveMode, int seeds, Action<string> onDone) {
+        int wins = 0, timeouts = 0, shieldStalemates = 0, s3 = 0, s2 = 0, s1 = 0;
+        float sumDur = 0f, sumHp = 0f;
+        int i = 0;
+        bool sawStalemateEvent = false;
+        void OnStalemate(BossShieldStalemateDefeatEvent _) => sawStalemateEvent = true;
+
+        void NextSeed() {
+            if (i >= seeds) {
+                float winPct = 100f * wins / Math.Max(1, seeds);
+                onDone?.Invoke($"W{wave:00} [{saveMode,-8}] {troop,-16} | win={winPct,5:F1}% ({wins}/{seeds}) 3★={s3} 2★={s2} 1★={s1} avgDur={sumDur / seeds,5:F1}s avgHp={100f * sumHp / seeds,5:F1}% shieldDefeats={shieldStalemates} timeouts={timeouts}");
+                return;
+            }
+            int seed = BaseSeed + wave * 131 + i * 29;
+            i++;
+            sawStalemateEvent = false;
+            var d = saveMode == "max_farm" ? BuildMaxFarmedSave(wave, troop) : BuildTypicalProgressionSave(wave);
+            if (!d.unlockedTroopNames.Contains(troop)) d.unlockedTroopNames.Add(troop);
+            d.bossShieldTutorialSeen = true;
+            if (saveMode != "max_farm") {
+                int avgLv = d.troopLevels.Count > 0 ? Mathf.RoundToInt((float)d.troopLevels.Average(e => e.level)) : 1;
+                if (!d.troopLevels.Exists(e => e.troopName == troop))
+                    d.troopLevels.Add(new TroopUpgradeEntry { troopName = troop, level = Math.Max(1, avgLv) });
+            }
+            ResetSave(d);
+            EventBus.Subscribe<BossShieldStalemateDefeatEvent>(OnStalemate);
+            RunSingleWave(wave, $"spam_{troop}", $"spam_{troop}", 0.55f, seed, 0, wr => {
+                EventBus.Unsubscribe<BossShieldStalemateDefeatEvent>(OnStalemate);
+                if (wr.won) {
+                    wins++;
+                    if (wr.stars == 3) s3++;
+                    else if (wr.stars == 2) s2++;
+                    else s1++;
+                }
+                if (sawStalemateEvent) shieldStalemates++;
+                if (wr.timedOut) timeouts++;
+                sumDur += wr.duration;
+                sumHp += wr.hpRatio;
+                NextSeed();
+            }, jitterReaction: true, detectShieldStalemate: false);
+        }
+        NextSeed();
+    }
+
     public static void StartMultiSeedEval(string reportPath = "Logs/Lab_Pass2Eval.txt", int runsPerWave = 20, float timeScale = 25f, bool includeBank100W1 = true, bool quickSearch = false) {
         if (!Prepare(reportPath, timeScale)) return;
         quickSearchMode = quickSearch;
@@ -964,17 +1270,25 @@ public static class SiegeFrontBalanceLab {
         if (quickSearchMode) {
             var q = new List<(string, string)> {
                 ("sensible_smart", "counter_even"),
+                ("cheap_swarm", "counter_even"),
+                ("tempo_cheap", "counter_even"),
                 ("burst_45", "counter_even"),
                 ("one_tank_ranged", "counter_even"),
                 ("ranged_heavy", "focus_tank_dps"),
             };
-            if (wave >= 10 && wave % 10 == 0) q.Add(("boss_counter_tank", "focus_best_counter"));
+            if (wave >= 10 && wave % 10 == 0) {
+                q.Add(("boss_counter_tank", "focus_best_counter"));
+                q.Add(("boss_counter_tank", "counter_even"));
+                q.Add(("two_shield_xbow", "focus_tank_dps"));
+            }
             return q;
         }
         var list = new List<(string, string)> {
             ("sensible_smart", "counter_even"),
             ("sensible_smart", "focus_tank_dps"),
             ("sensible_smart", "focus_best_counter"),
+            ("cheap_swarm", "counter_even"),
+            ("cheap_swarm", "focus_best_counter"),
             ("counter_frontback", "counter_even"),
             ("wait_counter_hold", "counter_even"),
             ("front_first_back", "counter_even"),
@@ -1144,9 +1458,10 @@ public static class SiegeFrontBalanceLab {
             if (bm.currentEnergy >= pick.Cost) {
                 EventBus.Publish(new SpawnTroopEvent { Data = pick });
                 idx++;
-            } else {
+            } else if (dm.ActiveTroopCount == 0 && elapsed > 4f) {
+                // Only fall back to a cheaper unit when the lane is completely empty (avoid skipping StoneShield/StoneHammer forever!).
                 var aff = unlocked.Where(t => bm.currentEnergy >= t.Cost).OrderBy(t => t.Cost).FirstOrDefault();
-                if (aff != null && elapsed > 3f) {
+                if (aff != null) {
                     EventBus.Publish(new SpawnTroopEvent { Data = aff });
                     idx++;
                 }
@@ -1156,9 +1471,8 @@ public static class SiegeFrontBalanceLab {
 
         if (plan == "burst_100" || plan == "burst_60" || plan == "burst_45" || plan == "burst_40") {
             float thresh = plan == "burst_100" ? bm.MaxEnergy - 1f : (plan == "burst_60" ? 60f : (plan == "burst_45" ? 45f : 40f));
-            if (bm.currentEnergy < thresh && dm.ActiveTroopCount == 0 && idx == 0) return;
-            if (bm.currentEnergy < thresh && plan == "burst_100") return;
-            // Once burst threshold reached (or holding units alive), dump counter sequence
+            if (bm.currentEnergy < thresh && idx == 0 && (plan == "burst_100" || dm.ActiveTroopCount == 0)) return;
+            // Once burst threshold reached, dump counter sequence continuously!
             var comp = CounterListFor(wave, false);
             var td = troopByName[comp[idx % comp.Count]];
             if (bm.currentEnergy >= td.Cost) {
@@ -1168,8 +1482,8 @@ public static class SiegeFrontBalanceLab {
             return;
         }
 
-        // Fixed smart Sensible bot + Boss Colour Shield responder (Problem #4)
-        bool shieldAware = plan == "sensible_smart" || plan == "boss_counter_tank" || plan == "counter_frontback" || plan == "wait_counter_hold" || plan == "front_first_back";
+        // Fixed smart Sensible bot + Boss Colour Shield responder (Pass 3: scout-driven + cheap swarm + fixed W30 Knife plan)
+        bool shieldAware = plan == "sensible_smart" || plan == "cheap_swarm" || plan == "boss_counter_tank" || plan == "counter_frontback" || plan == "wait_counter_hold" || plan == "front_first_back";
         if (shieldAware && wm.ActiveBossShield != null && wm.ActiveBossShield.IsShieldActive) {
             DamageType req = wm.ActiveBossShield.CurrentShieldType;
             var matching = unlocked.Where(t => t.DamageType == req)
@@ -1196,6 +1510,24 @@ public static class SiegeFrontBalanceLab {
             }
         }
 
+        if (plan == "cheap_swarm") {
+            var wdSwarm = wm.GetWaveData(wave);
+            var scSwarm = CampaignBalance.Scout(wdSwarm);
+            var swarmPool = BuildCheapSwarmPool(scSwarm);
+            var pick = troopByName[swarmPool[idx % swarmPool.Count]];
+            if (bm.currentEnergy >= pick.Cost) {
+                EventBus.Publish(new SpawnTroopEvent { Data = pick });
+                idx++;
+                return;
+            }
+            var fallback = swarmPool.Select(n => troopByName[n]).Where(t => bm.currentEnergy >= t.Cost).OrderBy(t => t.Cost).FirstOrDefault();
+            if (fallback != null && dm.ActiveTroopCount == 0) {
+                EventBus.Publish(new SpawnTroopEvent { Data = fallback });
+                idx++;
+            }
+            return;
+        }
+
         if (plan == "sensible_smart") {
             var allLive = UnityEngine.Object.FindObjectsByType<TroopBrain>(FindObjectsInactive.Exclude);
             int myTanks = 0, myDps = 0;
@@ -1203,30 +1535,58 @@ public static class SiegeFrontBalanceLab {
             foreach (var tb in allLive) {
                 if (!tb.IsAlive || tb.Data == null) continue;
                 if (tb.TroopFaction == Faction.Player) {
-                    if (tb.Data.TroopName == "Man_StoneShield" || (tb.Data.AttackRange < TroopCombat.RangedAttackThreshold && !pm.IsTroopUnlocked("Man_StoneShield"))) myTanks++;
+                    if (tb.Data.TroopName == "Man_StoneShield" || tb.Data.TroopName == "Man_Sword") myTanks++;
                     else myDps++;
-                } else if (tb.transform.position.x < -1.5f) {
+                } else if (tb.transform.position.x < -1.0f) {
                     enemyDanger = true;
                 }
             }
-            var comp = CounterListFor(wave, false);
             var wd = wm.GetWaveData(wave);
             var sc = CampaignBalance.Scout(wd);
-            string tankName = pm.IsTroopUnlocked("Man_StoneShield") ? "Man_StoneShield" : "Man_Sword";
-            var dpsPool = comp.Where(n => n != tankName).Select(n => troopByName[n]).ToList();
-            if (dpsPool.Count == 0) {
-                if (sc.heavy > 0 && pm.IsTroopUnlocked("Man_StoneHammer")) dpsPool.Add(troopByName["Man_StoneHammer"]);
-                if (pm.IsTroopUnlocked("Man_Crossbow")) dpsPool.Add(troopByName["Man_Crossbow"]);
-                else if (pm.IsTroopUnlocked("Man_Spear")) dpsPool.Add(troopByName["Man_Spear"]);
-                else if (pm.IsTroopUnlocked("Man_Bow")) dpsPool.Add(troopByName["Man_Bow"]);
-                else if (pm.IsTroopUnlocked("Man_Knife")) dpsPool.Add(troopByName["Man_Knife"]);
-                else dpsPool.Add(troopByName["Man_Sword"]);
+            bool isBoss = wd != null && wd.IsBossWave;
+            float heavyRatio = sc.totalEnemies > 0 ? (float)sc.heavy / sc.totalEnemies : 0f;
+            float lightRatio = sc.totalEnemies > 0 ? (float)sc.light / sc.totalEnemies : 0f;
+            float unarmoredRatio = sc.totalEnemies > 0 ? (float)sc.unarmored / sc.totalEnemies : 0f;
+
+            // Choose cheap swarm on unarmored/balanced swarms without heavy frontline; keep StoneShield+Crossbow for heavy or Light-archer walls (W25+).
+            bool useCheapSwarm = !isBoss && heavyRatio < 0.16f && (sc.totalEnemies >= 10 || (unarmoredRatio + lightRatio) >= 0.85f)
+                && (lightRatio < 0.68f || !pm.IsTroopUnlocked("Man_Crossbow"));
+            if (useCheapSwarm) {
+                var swarmPool = BuildCheapSwarmPool(sc);
+                // Always keep at least one durable Sword (or StoneShield if heavies present) upfront before fragile Knife/Bow!
+                string frontTank = (sc.heavy > 0 && pm.IsTroopUnlocked("Man_StoneShield") && myTanks == 0)
+                    ? "Man_StoneShield"
+                    : "Man_Sword";
+                string wantName = (myTanks == 0 || (myDps >= myTanks * 2))
+                    ? frontTank
+                    : swarmPool[idx % swarmPool.Count];
+                var swTd = troopByName[wantName];
+                if (bm.currentEnergy >= swTd.Cost) {
+                    EventBus.Publish(new SpawnTroopEvent { Data = swTd });
+                    idx++;
+                    return;
+                }
+                if (myTanks + myDps == 0 && enemyDanger) {
+                    var aff = unlocked.Where(t => bm.currentEnergy >= t.Cost)
+                        .OrderByDescending(t => t.MaxHealth)
+                        .FirstOrDefault();
+                    if (aff != null) {
+                        EventBus.Publish(new SpawnTroopEvent { Data = aff });
+                        idx++;
+                    }
+                }
+                return;
             }
 
-            // Wait briefly at wave start for an opening tank+DPS pair (45e) unless under immediate threat
-            if (idx == 0 && !enemyDanger && bm.currentEnergy < 45f && pm.IsTroopUnlocked("Man_StoneShield")) return;
+            var comp = CounterListFor(wave, false);
+            string tankName = pm.IsTroopUnlocked("Man_StoneShield") ? "Man_StoneShield" : "Man_Sword";
+            var dpsPool = BuildWeightedCounterPool(sc, isBoss, wave, tankName, comp);
 
-            TroopData desired = (myTanks == 0 || (myDps >= myTanks * 3))
+            // Only pause briefly for StoneShield opening when heavy dominates or on boss wave and safe.
+            if (idx == 0 && !enemyDanger && (heavyRatio >= 0.25f || isBoss) && pm.IsTroopUnlocked("Man_StoneShield") && bm.currentEnergy < 30f) return;
+
+            int desiredDpsPerTank = 3;
+            TroopData desired = (myTanks == 0 || (myDps >= myTanks * desiredDpsPerTank))
                 ? troopByName[tankName]
                 : dpsPool[idx % dpsPool.Count];
 
@@ -1235,8 +1595,7 @@ public static class SiegeFrontBalanceLab {
                 idx++;
                 return;
             }
-            // Only emergency-deploy if enemies are actively near the citadel and no units are defending.
-            if (enemyDanger && (myTanks + myDps == 0) && bm.currentEnergy >= unlocked.Min(u => u.Cost)) {
+            if (enemyDanger && (myTanks + myDps == 0)) {
                 var emergency = unlocked.Where(u => bm.currentEnergy >= u.Cost)
                     .OrderByDescending(u => u.MaxHealth)
                     .FirstOrDefault();
@@ -1305,25 +1664,85 @@ public static class SiegeFrontBalanceLab {
         return res;
     }
 
+    private static List<string> BuildCheapSwarmPool(CampaignBalance.ScoutSummary sc) {
+        var pool = new List<string>();
+        bool hasKnife = pm.IsTroopUnlocked("Man_Knife");
+        bool hasBow = pm.IsTroopUnlocked("Man_Bow");
+        bool hasSpear = pm.IsTroopUnlocked("Man_Spear");
+        if (sc.totalEnemies <= 0) { pool.Add("Man_Sword"); return pool; }
+
+        int lightSlots = Mathf.RoundToInt(4f * sc.light / sc.totalEnemies);
+        int unarmoredSlots = Mathf.RoundToInt(4f * sc.unarmored / sc.totalEnemies);
+        if (lightSlots == 0 && sc.light > 0) lightSlots = 1;
+        if (unarmoredSlots == 0 && sc.unarmored > 0) unarmoredSlots = 1;
+
+        for (int i = 0; i < unarmoredSlots; i++) {
+            // Pair Knife with Sword early; when Bow is locked, don't flood fragile Knife into Light foes.
+            if (!hasBow && sc.light > 0) pool.Add(i % 2 == 0 ? "Man_Sword" : (hasKnife ? "Man_Knife" : "Man_Sword"));
+            else pool.Add(hasKnife && (i % 2 == 0) ? "Man_Knife" : "Man_Sword");
+        }
+        for (int i = 0; i < lightSlots; i++) {
+            if (hasBow && (i % 2 == 0)) pool.Add("Man_Bow");
+            else if (hasSpear) pool.Add("Man_Spear");
+            else if (hasBow) pool.Add("Man_Bow");
+            else pool.Add("Man_Sword");
+        }
+        if (pool.Count == 0) pool.Add("Man_Sword");
+        return pool;
+    }
+
+    private static List<TroopData> BuildWeightedCounterPool(CampaignBalance.ScoutSummary sc, bool isBoss, int wave, string tankName, List<string> comp) {
+        var dpsPool = new List<TroopData>();
+        if (isBoss) {
+            foreach (var n in BossPlanFor(wave)) {
+                if (n != tankName && troopByName.TryGetValue(n, out var td)) dpsPool.Add(td);
+            }
+            if (dpsPool.Count > 0) return dpsPool;
+        }
+        if (sc.heavy > 0 && pm.IsTroopUnlocked("Man_StoneHammer")) {
+            dpsPool.Add(troopByName["Man_StoneHammer"]);
+            if (sc.totalEnemies > 0 && (float)sc.heavy / sc.totalEnemies >= 0.30f) dpsPool.Add(troopByName["Man_StoneHammer"]);
+        }
+        if (sc.light > 0) {
+            string p1 = pm.IsTroopUnlocked("Man_Crossbow") ? "Man_Crossbow" : (pm.IsTroopUnlocked("Man_Spear") ? "Man_Spear" : (pm.IsTroopUnlocked("Man_Bow") ? "Man_Bow" : "Man_Sword"));
+            if (p1 != tankName) dpsPool.Add(troopByName[p1]);
+            if (sc.light >= sc.unarmored && pm.IsTroopUnlocked("Man_Bow") && p1 != "Man_Bow") dpsPool.Add(troopByName["Man_Bow"]);
+        }
+        if (sc.unarmored > 0) {
+            string s1 = pm.IsTroopUnlocked("Man_Knife") ? "Man_Knife" : "Man_Sword";
+            if (s1 != tankName) dpsPool.Add(troopByName[s1]);
+        }
+        foreach (var n in comp) {
+            if (n != tankName && troopByName.TryGetValue(n, out var td) && !dpsPool.Contains(td)) dpsPool.Add(td);
+        }
+        if (dpsPool.Count == 0) dpsPool.Add(troopByName["Man_Sword"]);
+        return dpsPool;
+    }
+
     private static List<string> BossPlanFor(int waveNumber) {
         var wd = AssetDatabase.LoadAssetAtPath<WaveData>($"Assets/ScriptableObjects/WaveData/Wave{waveNumber}.asset");
         var res = new List<string>();
         if (pm.IsTroopUnlocked("Man_StoneShield")) res.Add("Man_StoneShield");
         if (wd != null && CampaignBalance.TryGetBossScoutInfo(wd, out var bi)) {
             if (bi.counterDamage == DamageType.Blunt) {
-                if (pm.IsTroopUnlocked("Man_StoneHammer")) res.Add("Man_StoneHammer");
-                if (pm.IsTroopUnlocked("Man_Bow")) res.Add("Man_Bow");
-                if (pm.IsTroopUnlocked("Man_Knife")) res.Add("Man_Knife");
-                if (pm.IsTroopUnlocked("Man_Crossbow")) res.Add("Man_Crossbow");
+                if (pm.IsTroopUnlocked("Man_StoneHammer")) {
+                    res.Add("Man_StoneHammer");
+                    if (pm.IsTroopUnlocked("Man_Crossbow")) res.Add("Man_Crossbow");
+                } else {
+                    // Before Hammer (W20 Goblin King): mix Crossbow + fast Knife/Bow support so runners don't overwhelm StoneShield!
+                    if (pm.IsTroopUnlocked("Man_Knife")) res.Add("Man_Knife");
+                    if (pm.IsTroopUnlocked("Man_Bow")) res.Add("Man_Bow");
+                    if (pm.IsTroopUnlocked("Man_Crossbow")) res.Add("Man_Crossbow");
+                }
             } else if (bi.counterDamage == DamageType.Piercing) {
                 if (pm.IsTroopUnlocked("Man_Crossbow")) res.Add("Man_Crossbow");
                 else if (pm.IsTroopUnlocked("Man_Bow")) res.Add("Man_Bow");
                 if (pm.IsTroopUnlocked("Man_Spear")) res.Add("Man_Spear");
                 if (pm.IsTroopUnlocked("Man_Knife")) res.Add("Man_Knife");
             } else {
-                if (pm.IsTroopUnlocked("Man_Knife")) res.Add("Man_Knife");
-                if (pm.IsTroopUnlocked("Man_Crossbow")) res.Add("Man_Crossbow");
-                if (pm.IsTroopUnlocked("Man_Bow")) res.Add("Man_Bow");
+                // Slashing boss (e.g., Necromancer W30 Unarmored): Knife + Sword, NOT Crossbow!
+                if (pm.IsTroopUnlocked("Man_Knife")) { res.Add("Man_Knife"); res.Add("Man_Knife"); }
+                if (pm.IsTroopUnlocked("Man_Sword")) res.Add("Man_Sword");
             }
         }
         if (res.Count == 0) res.Add("Man_Sword");

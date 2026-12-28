@@ -57,12 +57,12 @@ public static class CampaignBalance {
     public const float TwoStarParMultiplier = 1.60f;
     public const int MaxStars = 3;
 
-    // Per-wave par seconds (index = waveNumber - 1), measured from Optimal bot median clear times (Balance Pass 2 final).
+    // Per-wave par seconds (index = waveNumber - 1), updated from Pass 3 Optimal bot median clear times.
     public static float[] WaveParSeconds = {
-        29f, 32f, 60f, 58f, 26f, 65f, 64f, 45f, 50f, 56f,
-        42f, 90f, 59f, 100f, 54f, 95f, 57f, 101f, 57f, 62f,
-        45f, 36f, 50f, 39f, 47f, 51f, 44f, 84f, 82f, 62f,
-        69f, 52f, 63f, 129f, 57f, 56f, 117f, 67f, 63f, 107f
+        30f, 32f, 36f, 61f, 30f, 36f, 58f, 55f, 58f, 54f,
+        33f, 41f, 46f, 47f, 50f, 73f, 74f, 77f, 38f, 61f,
+        49f, 37f, 46f, 39f, 46f, 54f, 72f, 84f, 45f, 65f,
+        101f, 52f, 49f, 44f, 57f, 45f, 45f, 65f, 56f, 106f
     };
 
     public static float GetParSeconds(int waveNumber) {
@@ -97,6 +97,8 @@ public static class CampaignBalance {
     public const float BossShieldReminderInitialSeconds = 6.0f;
     public const float BossShieldReminderRepeatSeconds = 10.0f;
     public const float BossShieldBlockedFeedbackCooldown = 1.0f;
+    public const float BossShieldStalemateGraceSeconds = 20.0f;
+    public const float BossShieldStalemateCountdownSeconds = 10.0f;
 
     public static readonly BossShieldPhase[] SlimeQueenShields = {
         new BossShieldPhase(0.66f, DamageType.Piercing), // Blue

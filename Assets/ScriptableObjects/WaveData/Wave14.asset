@@ -15,24 +15,24 @@ MonoBehaviour:
   waveNumber: 14
   spawnList:
   - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
-    spawnTime: 0.8
+    spawnTime: 2
   - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
-    spawnTime: 5.2
+    spawnTime: 8.4
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 7.3999996
+    spawnTime: 11.6
   - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
-    spawnTime: 9.599999
+    spawnTime: 14.8
   - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
-    spawnTime: 11.799999
+    spawnTime: 18
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 13.999999
+    spawnTime: 21.2
   - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
-    spawnTime: 16.199999
+    spawnTime: 24.4
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 18.4
+    spawnTime: 27.6
   - Data: {fileID: 11400000, guid: 15e0b3e285cd8be41b6c2216ba0729b0, type: 2}
-    spawnTime: 20.6
+    spawnTime: 30.8
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 22.800001
+    spawnTime: 34
   isBossWave: 0
   bossPrefab: {fileID: 0}

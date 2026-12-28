@@ -15,7 +15,7 @@ MonoBehaviour:
   bossName: Bone Titan
   armorType: 2
   maxHealth: 7000
-  moveSpeed: 0.8
-  abilityCooldown: 8
-  abilityDamage: 100
+  moveSpeed: 0.89
+  abilityCooldown: 6
+  abilityDamage: 158
   abilityRadius: 4

@@ -504,6 +504,118 @@ namespace SiegeFront.Tests.EditMode {
         }
 
         [Test]
+        public void BossColorShield_StalemateCountdown_ResetsOnMatchingHit_FreezesOnPauseAndAd_AndDefeatsAt30s() {
+            var go = new GameObject("TestStalemateBoss");
+            cleanup.Add(go);
+            go.AddComponent<FakeBossController>();
+            var hp = go.AddComponent<UnitHealth>();
+            var sh = go.AddComponent<BossColorShield>();
+            hp.Initialize(1000);
+            sh.ConfigurePhasesForTesting(CampaignBalance.SlimeQueenShields, 1000, 10, "Slime Queen");
+
+            var mmGo = new GameObject("FakeMonetization");
+            cleanup.Add(mmGo);
+            var mm = mmGo.AddComponent<MonetizationManager>();
+            var isAdProp = typeof(MonetizationManager).GetProperty("IsFullscreenAdActive");
+            var isAdBacking = typeof(MonetizationManager).GetField("<IsFullscreenAdActive>k__BackingField",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+            int lastCountdown = -1;
+            int countdownStarts = 0;
+            int countdownClears = 0;
+            int defeats = 0;
+            DamageType defeatType = DamageType.Blunt;
+            void OnCd(BossShieldCountdownEvent e) {
+                if (e.active) { lastCountdown = e.secondsRemaining; countdownStarts++; }
+                else countdownClears++;
+            }
+            void OnDefeat(BossShieldStalemateDefeatEvent e) {
+                defeats++;
+                defeatType = e.requiredType;
+            }
+            MyLib.Events.EventBus.Subscribe<BossShieldCountdownEvent>(OnCd);
+            MyLib.Events.EventBus.Subscribe<BossShieldStalemateDefeatEvent>(OnDefeat);
+            try {
+                // Trigger 66% Piercing shield
+                hp.DamageTakenTyped(999, 999, DamageType.Slashing, out _, out _);
+                Assert.IsTrue(sh.IsShieldActive);
+
+                // Under 20s grace -> no countdown yet
+                sh.SimulateTick(19.9f);
+                Assert.IsFalse(sh.IsCountdownActive);
+                Assert.AreEqual(0, countdownStarts);
+                Assert.AreEqual(0, defeats);
+
+                // Cross 20s -> countdown starts at 10
+                sh.SimulateTick(0.2f);
+                Assert.IsTrue(sh.IsCountdownActive);
+                Assert.AreEqual(10, lastCountdown);
+
+                // Wrong-type hit does NOT reset stalemate timer!
+                sh.SimulateTick(5.0f);
+                Assert.AreEqual(5, lastCountdown);
+                hp.DamageTakenTyped(50, 50, DamageType.Slashing, out bool blocked, out _);
+                Assert.IsTrue(blocked);
+                Assert.Greater(sh.StalemateIdleSeconds, 25f);
+
+                // Reset: matching Piercing hit resets timer to 0 and clears countdown
+                hp.DamageTakenTyped(10, 10, DamageType.Piercing, out blocked, out _);
+                Assert.IsFalse(blocked);
+                Assert.AreEqual(0f, sh.StalemateIdleSeconds, 0.001f);
+                Assert.IsFalse(sh.IsCountdownActive);
+                Assert.AreEqual(1, countdownClears);
+
+                // Advance back into countdown (21.1s)
+                sh.SimulateTick(21.1f);
+                Assert.IsTrue(sh.IsCountdownActive);
+                float frozenIdle = sh.StalemateIdleSeconds;
+
+                // Pause freeze via Time.timeScale = 0
+                Time.timeScale = 0f;
+                sh.SimulateTick(15f);
+                Assert.AreEqual(frozenIdle, sh.StalemateIdleSeconds, 0.001f, "Time.timeScale=0 must freeze stalemate timer");
+                Time.timeScale = 1f;
+
+                // Pause freeze via battlePlaying = false
+                sh.SetBattlePlayingForTesting(false);
+                sh.SimulateTick(15f);
+                Assert.AreEqual(frozenIdle, sh.StalemateIdleSeconds, 0.001f, "Paused battle state must freeze stalemate timer");
+                sh.SetBattlePlayingForTesting(true);
+
+                // Ad freeze via IsFullscreenAdActive
+                Assert.IsNotNull(isAdProp);
+                isAdBacking?.SetValue(mm, true);
+                sh.SimulateTick(15f);
+                Assert.AreEqual(frozenIdle, sh.StalemateIdleSeconds, 0.001f, "Active fullscreen ad must freeze stalemate timer");
+                isAdBacking?.SetValue(mm, false);
+
+                // Defeat at 30s total
+                sh.SimulateTick(9.1f);
+                Assert.IsTrue(sh.IsStalemateExpired);
+                Assert.AreEqual(1, defeats);
+                Assert.AreEqual(DamageType.Piercing, defeatType);
+            } finally {
+                Time.timeScale = 1f;
+                isAdBacking?.SetValue(mm, false);
+                MyLib.Events.EventBus.Unsubscribe<BossShieldCountdownEvent>(OnCd);
+                MyLib.Events.EventBus.Unsubscribe<BossShieldStalemateDefeatEvent>(OnDefeat);
+            }
+        }
+
+        [Test]
+        public void TestWaveSaveMenu_BuildsValidTypicalSaves_WithoutTouchingRealSave() {
+            string beforePath = tempSavePath;
+            foreach (int w in new[] { 1, 10, 17, 24, 30, 34, 40 }) {
+                PlayerData d = BastionBashTestMenu.BuildTypicalSave(w);
+                Assert.AreEqual(w - 1, d.wavesCleared);
+                Assert.AreEqual(w, d.selectedWave);
+                Assert.GreaterOrEqual(d.unlockedTroopNames.Count, 1);
+                Assert.AreEqual(d.unlockedTroopNames.Count, d.troopLevels.Count);
+            }
+            Assert.IsFalse(File.Exists(beforePath), "Building typical saves must never write to disk");
+        }
+
+        [Test]
         public void ClearTimeStarRule_AndBossShieldTutorialPersistence_Work() {
             float par = CampaignBalance.GetParSeconds(1);
             Assert.AreEqual(3, CampaignBalance.CalculateStars(0.85f, par * 1.25f, 1));

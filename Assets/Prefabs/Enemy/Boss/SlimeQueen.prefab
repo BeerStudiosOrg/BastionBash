@@ -914,9 +914,14 @@ MonoBehaviour:
   bluntIconSprite: {fileID: 21300000, guid: 9b894559444782e46a3d132e9fb35d2c, type: 3}
   slashIconSprite: {fileID: 21300000, guid: 5c4158b50b00dc7488a39695fd5c5503, type: 3}
   pierceIconSprite: {fileID: 21300000, guid: ac1ecfa3a672f9d48a2e9bb124926fd5, type: 3}
+  badgePrefab: {fileID: 8681493686914804169, guid: 0637748402770d446857eb373e396867, type: 3}
+  countdownPillSprite: {fileID: 21300000, guid: 5288050972330394ba9d6f83888dcef1, type: 3}
+  countdownFont: {fileID: 11400000, guid: 560a379003e1d2c4398d72c6e50480c1, type: 2}
+  countdownFontMat: {fileID: 2100000, guid: 14704fd2126dd5d40b87386c79123162, type: 2}
+  countdownOffset: {x: 0, y: 3.18, z: 0}
   shellOffset: {x: 0, y: 0.9, z: 0}
   shellScale: {x: 1.12, y: 1.12}
-  barOffset: {x: 0, y: 2.75, z: 0}
+  barOffset: {x: 0, y: 2.66, z: 0}
   barWidth: 1.95
 --- !u!1 &7338170239824337079
 GameObject:

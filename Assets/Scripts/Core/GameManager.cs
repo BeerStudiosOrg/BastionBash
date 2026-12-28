@@ -47,11 +47,18 @@ public class GameManager : MonoBehaviour {
     private void OnEnable() {
         EventBus.Subscribe<OnCaveDestroyedEvent>(HandleCaveDestroyed);
         EventBus.Subscribe<WaveObjectiveClearedEvent>(HandleWaveObjectiveCleared);
+        EventBus.Subscribe<BossShieldStalemateDefeatEvent>(HandleBossShieldStalemateDefeat);
     }
 
     private void OnDisable() {
         EventBus.Unsubscribe<OnCaveDestroyedEvent>(HandleCaveDestroyed);
         EventBus.Unsubscribe<WaveObjectiveClearedEvent>(HandleWaveObjectiveCleared);
+        EventBus.Unsubscribe<BossShieldStalemateDefeatEvent>(HandleBossShieldStalemateDefeat);
+    }
+
+    private void HandleBossShieldStalemateDefeat(BossShieldStalemateDefeatEvent evt) {
+        if (currentState != GameState.WavePlaying) return;
+        CompleteWaveLoss(true, evt.requiredType);
     }
 
     private void HandleCaveDestroyed(OnCaveDestroyedEvent caveDestroyedEvent) {
@@ -181,17 +188,18 @@ public class GameManager : MonoBehaviour {
         return CampaignBalance.CalculateStars(ratio, elapsed, CurrentWaveNumber);
     }
 
-    private void CompleteWaveLoss() {
+    private void CompleteWaveLoss(bool forceShieldHeld = false, DamageType forcedShieldType = DamageType.Piercing) {
         if (currentState != GameState.WavePlaying) return;
         lastOutcomeWasDefeat = true;
-        LastDefeatShieldActive = false;
+        LastDefeatShieldActive = forceShieldHeld;
+        LastDefeatShieldType = forcedShieldType;
         LastWaveClearSeconds = waveManager != null ? waveManager.WaveElapsedTime : 0f;
         LastWaveParSeconds = CampaignBalance.GetParSeconds(CurrentWaveNumber);
         if (waveManager != null) {
             waveManager.GetCurrentObjectiveStatus(out string objName, out float objRatio);
             LastDefeatObjectiveName = objName;
             LastDefeatObjectiveHpRatio = objRatio;
-            if (waveManager.ActiveBossShield != null && waveManager.ActiveBossShield.IsShieldActive) {
+            if (!forceShieldHeld && waveManager.ActiveBossShield != null && waveManager.ActiveBossShield.IsShieldActive) {
                 LastDefeatShieldActive = true;
                 LastDefeatShieldType = waveManager.ActiveBossShield.CurrentShieldType;
             }

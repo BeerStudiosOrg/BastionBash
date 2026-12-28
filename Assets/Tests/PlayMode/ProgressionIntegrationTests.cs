@@ -315,6 +315,81 @@ namespace SiegeFront.Tests.PlayMode {
             StringAssert.Contains("Piercing", tip.text);
         }
 
+        [UnityTest]
+        public IEnumerator BossColorShield_Stalemate_FreezesDuringPauseAndAd_AndTriggersShieldHeldDefeat() {
+            yield return LoadGameSceneFresh();
+
+            var gm = UnityEngine.Object.FindAnyObjectByType<GameManager>();
+            var wm = UnityEngine.Object.FindAnyObjectByType<WaveManager>();
+            var mm = UnityEngine.Object.FindAnyObjectByType<MonetizationManager>();
+            var profile = UnityEngine.Object.FindAnyObjectByType<PlayerProfileManager>();
+            var hud = UnityEngine.Object.FindAnyObjectByType<BattleHUDUI>();
+            profile.MarkBossShieldTutorialSeen();
+
+            gm.StartWave(10);
+            yield return null;
+            wm.PlayerCave.HealthComponent.Initialize(999999);
+            wm.EnemyCave.HealthComponent.DamageTaken(999999);
+
+            float wait = 4f;
+            Time.timeScale = 6f;
+            while (wm.ActiveBossShield == null && wait > 0f) {
+                wait -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            Assert.IsNotNull(wm.ActiveBossShield);
+
+            var sh = wm.ActiveBossShield;
+            var bossHp = sh.GetComponent<UnitHealth>();
+            bossHp.DamageTakenTyped(999, 999, DamageType.Slashing, out _, out _);
+            yield return null;
+            if (hud != null && hud.IsShieldTutorialOpen) hud.DismissShieldTutorial();
+
+            // Advance into countdown window (>20s)
+            sh.SimulateTick(22f);
+            yield return null;
+            Assert.IsTrue(sh.IsCountdownActive);
+            var cdCanvas = sh.transform.Find("ShieldCountdownCanvas");
+            Assert.IsNotNull(cdCanvas);
+            Assert.IsTrue(cdCanvas.gameObject.activeSelf, "Countdown banner must show above boss after 20s idle");
+
+            // Pause freezes countdown
+            gm.PauseWave();
+            float atPause = sh.StalemateIdleSeconds;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(atPause, sh.StalemateIdleSeconds, 0.001f, "PauseWave must freeze stalemate timer");
+            gm.ResumeWave();
+
+            // Ad freezes countdown
+            mm.ShowRewardedAd("energy_surge", _ => { });
+            yield return null;
+            Assert.IsTrue(mm.IsFullscreenAdActive, "Simulated rewarded ad must mark fullscreen ad active");
+            float atAd = sh.StalemateIdleSeconds;
+            sh.SimulateTick(15f);
+            Assert.AreEqual(atAd, sh.StalemateIdleSeconds, 0.001f, "Active ad must freeze stalemate timer");
+            var completeAd = typeof(MonetizationManager).GetMethod("CompleteSimulatedAdEarly",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            completeAd?.Invoke(mm, null);
+            yield return null;
+
+            // Matching Piercing damage resets timer and hides countdown
+            bossHp.DamageTakenTyped(10, 10, DamageType.Piercing, out _, out _);
+            yield return null;
+            Assert.IsFalse(sh.IsCountdownActive);
+            Assert.IsFalse(cdCanvas.gameObject.activeSelf, "Matching hit must hide countdown banner");
+
+            // Full 30s idle expires shield stalemate -> Defeat with "The shield held" message
+            sh.SimulateTick(30.5f);
+            yield return null;
+            Assert.AreEqual(GameState.WaveLost, gm.CurrentState);
+            var tip = FindInScene("DefeatTipText")?.GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.IsNotNull(tip);
+            StringAssert.Contains("The shield held. Bring a", tip.text);
+            StringAssert.Contains("Piercing", tip.text);
+        }
+
         private static GameObject FindInScene(string objectName) {
             foreach (var tr in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)) {
                 if (tr.name == objectName) return tr.gameObject;

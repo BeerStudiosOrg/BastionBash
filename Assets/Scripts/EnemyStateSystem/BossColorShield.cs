@@ -1,5 +1,7 @@
 using MyLib.Events;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// Boss Colour Shield state machine & flat-cartoon visual overlay (Balance Pass 2).
@@ -21,6 +23,13 @@ public class BossColorShield : MonoBehaviour {
     [SerializeField] private Sprite bluntIconSprite;
     [SerializeField] private Sprite slashIconSprite;
     [SerializeField] private Sprite pierceIconSprite;
+
+    [Header("Stalemate Countdown Overhead UI")]
+    [SerializeField] private DamageTypeBadgeUI badgePrefab;
+    [SerializeField] private Sprite countdownPillSprite;
+    [SerializeField] private TMP_FontAsset countdownFont;
+    [SerializeField] private Material countdownFontMat;
+    [SerializeField] private Vector3 countdownOffset = new Vector3(0f, 3.75f, 0f);
 
     [Header("Visual Framing")]
     [SerializeField] private Vector3 shellOffset = new Vector3(0f, 1.05f, 0f);
@@ -44,11 +53,15 @@ public class BossColorShield : MonoBehaviour {
     private float stunRemaining;
     private float blockedFeedbackCooldown;
     private float noProgressTimer;
+    private float stalemateTimer;
+    private bool stalemateExpired;
+    private int lastCountdownSecondsShown = -1;
     private bool initialReminderSent;
     private bool battlePlaying = true;
     private float bobPhase;
+    private MonetizationManager cachedMonetization;
 
-    // Runtime visual nodes (pure SpriteRenderers, zero particles/glow/gradients)
+    // Runtime visual nodes (pure SpriteRenderers + flat world-space countdown pill, zero particles/glow/gradients)
     private Transform shellRoot;
     private SpriteRenderer fillSr;
     private SpriteRenderer rimSr;
@@ -60,6 +73,10 @@ public class BossColorShield : MonoBehaviour {
     private Transform barIconBadgeBg;
     private SpriteRenderer barIconBadgeBgSr;
     private SpriteRenderer stunStarsSr;
+    private Canvas countdownCanvas;
+    private Image countdownPillBg;
+    private DamageTypeBadgeUI countdownBadge;
+    private TextMeshProUGUI countdownLabel;
     private bool visualsBuilt;
 
     private static BossColorShield activeShieldInstance;
@@ -82,6 +99,12 @@ public class BossColorShield : MonoBehaviour {
     public int NextPhaseIndex => nextPhaseIndex;
     public int WaveNumber => waveNumber;
     public string BossDisplayName => bossDisplayName;
+    public float StalemateIdleSeconds => stalemateTimer;
+    public bool IsStalemateExpired => stalemateExpired;
+    public bool IsCountdownActive => shieldActive && !stalemateExpired && stalemateTimer >= CampaignBalance.BossShieldStalemateGraceSeconds;
+    public float CountdownSecondsRemaining => IsCountdownActive
+        ? Mathf.Max(0f, CampaignBalance.BossShieldStalemateGraceSeconds + CampaignBalance.BossShieldStalemateCountdownSeconds - stalemateTimer)
+        : CampaignBalance.BossShieldStalemateCountdownSeconds;
 
     public float MoveSpeedMultiplier => IsStunned ? 0f : (shieldActive ? CampaignBalance.BossShieldSpeedMultiplier : 1f);
     public float AttackCooldownMultiplier => shieldActive ? CampaignBalance.BossShieldAttackCooldownMultiplier : 1f;
@@ -170,6 +193,9 @@ public class BossColorShield : MonoBehaviour {
         stunRemaining = 0f;
         blockedFeedbackCooldown = 0f;
         noProgressTimer = 0f;
+        stalemateTimer = 0f;
+        stalemateExpired = false;
+        lastCountdownSecondsShown = -1;
         initialReminderSent = false;
         battlePlaying = true;
         if (activeShieldInstance == this) activeShieldInstance = null;
@@ -216,10 +242,11 @@ public class BossColorShield : MonoBehaviour {
                 return 0;
             }
 
-            // Matching type damages shield using RAW damage (no armor multiplier).
+            // Matching type damages shield using RAW damage (no armor multiplier) and resets stalemate timer!
             int dmgToShield = Mathf.Max(1, rawDamage);
             shieldHp = Mathf.Max(0, shieldHp - dmgToShield);
             noProgressTimer = 0f;
+            ResetStalemateTimer();
             initialReminderSent = false;
 
             if (shieldHp <= 0) {
@@ -291,6 +318,9 @@ public class BossColorShield : MonoBehaviour {
         shieldActive = true;
         activeShieldInstance = this;
         noProgressTimer = 0f;
+        stalemateTimer = 0f;
+        stalemateExpired = false;
+        lastCountdownSecondsShown = -1;
         initialReminderSent = false;
         blockedFeedbackCooldown = 0f;
 
@@ -310,7 +340,9 @@ public class BossColorShield : MonoBehaviour {
     }
 
     private void Update() {
-        if (!battlePlaying) return;
+        if (!battlePlaying || Time.timeScale <= 0f) return;
+        if (cachedMonetization == null) cachedMonetization = FindAnyObjectByType<MonetizationManager>();
+        if (cachedMonetization != null && cachedMonetization.IsFullscreenAdActive) return;
 
         float dt = Time.deltaTime;
         if (blockedFeedbackCooldown > 0f) {
@@ -343,20 +375,91 @@ public class BossColorShield : MonoBehaviour {
                 initialReminderSent = true;
                 EventBus.Publish(new BossShieldReminderEvent { requiredType = activeType });
             }
+            AdvanceStalemateTimer(dt);
+        }
+    }
+
+    private void LateUpdate() {
+        // Keep overhead bar & stalemate countdown unflipped and safely below the top HUD across 16:9 and 20:9.
+        if (barRoot != null && barRoot.gameObject.activeSelf) {
+            if (barRoot.lossyScale.x < 0f) {
+                Vector3 s = barRoot.localScale;
+                s.x = -s.x;
+                barRoot.localScale = s;
+            }
+            barRoot.localPosition = barOffset;
+        }
+        if (countdownCanvas != null && countdownCanvas.gameObject.activeSelf) {
+            if (countdownCanvas.transform.lossyScale.x < 0f) {
+                Vector3 s = countdownCanvas.transform.localScale;
+                s.x = -s.x;
+                countdownCanvas.transform.localScale = s;
+            }
+            countdownCanvas.transform.localPosition = countdownOffset;
         }
 
-        // Keep overhead bar unflipped regardless of parent facing
-        if (barRoot != null && barRoot.lossyScale.x < 0f) {
-            Vector3 s = barRoot.localScale;
-            s.x = -s.x;
-            barRoot.localScale = s;
+        Camera cam = Camera.main;
+        if (cam == null) return;
+        float zDist = Mathf.Abs(cam.transform.position.z - transform.position.z);
+        if (barRoot != null && barRoot.gameObject.activeSelf) {
+            float maxBarWorldY = cam.ViewportToWorldPoint(new Vector3(0.5f, 0.72f, zDist)).y;
+            if (barRoot.position.y > maxBarWorldY) {
+                Vector3 p = barRoot.position;
+                p.y = maxBarWorldY;
+                barRoot.position = p;
+            }
+        }
+        if (countdownCanvas != null && countdownCanvas.gameObject.activeSelf) {
+            float maxCdWorldY = cam.ViewportToWorldPoint(new Vector3(0.5f, 0.795f, zDist)).y;
+            if (countdownCanvas.transform.position.y > maxCdWorldY) {
+                Vector3 p = countdownCanvas.transform.position;
+                p.y = maxCdWorldY;
+                countdownCanvas.transform.position = p;
+            }
+        }
+    }
+
+    private void ResetStalemateTimer() {
+        bool wasCounting = lastCountdownSecondsShown >= 0;
+        stalemateTimer = 0f;
+        stalemateExpired = false;
+        lastCountdownSecondsShown = -1;
+        if (countdownCanvas != null) countdownCanvas.gameObject.SetActive(false);
+        if (wasCounting) {
+            EventBus.Publish(new BossShieldCountdownEvent { active = false, secondsRemaining = 0, requiredType = activeType });
+        }
+    }
+
+    private void AdvanceStalemateTimer(float dt) {
+        if (!shieldActive || stalemateExpired || dt <= 0f) return;
+        stalemateTimer += dt;
+        float grace = CampaignBalance.BossShieldStalemateGraceSeconds;
+        float totalLimit = grace + CampaignBalance.BossShieldStalemateCountdownSeconds;
+
+        if (stalemateTimer >= totalLimit) {
+            stalemateExpired = true;
+            lastCountdownSecondsShown = 0;
+            if (countdownCanvas != null) countdownCanvas.gameObject.SetActive(false);
+            EventBus.Publish(new BossShieldCountdownEvent { active = false, secondsRemaining = 0, requiredType = activeType });
+            EventBus.Publish(new BossShieldStalemateDefeatEvent { requiredType = activeType, bossName = bossDisplayName });
+            return;
+        }
+
+        if (stalemateTimer >= grace) {
+            int secsLeft = Mathf.Clamp(Mathf.CeilToInt(totalLimit - stalemateTimer), 1, Mathf.CeilToInt(CampaignBalance.BossShieldStalemateCountdownSeconds));
+            if (secsLeft != lastCountdownSecondsShown) {
+                lastCountdownSecondsShown = secsLeft;
+                UpdateCountdownVisual(true, secsLeft);
+                EventBus.Publish(new BossShieldCountdownEvent { active = true, secondsRemaining = secsLeft, requiredType = activeType });
+            }
         }
     }
 
     /// <summary>Public tick helper for EditMode unit tests (where Update doesn't run).</summary>
-    public void SimulateTick(float dt) {
-        bool prev = battlePlaying;
-        battlePlaying = true;
+    public void SimulateTick(float dt, bool ignorePausedState = false) {
+        if (!ignorePausedState && (!battlePlaying || Time.timeScale <= 0f)) return;
+        if (cachedMonetization == null) cachedMonetization = FindAnyObjectByType<MonetizationManager>();
+        if (cachedMonetization != null && cachedMonetization.IsFullscreenAdActive) return;
         if (blockedFeedbackCooldown > 0f) blockedFeedbackCooldown = Mathf.Max(0f, blockedFeedbackCooldown - dt);
         if (pendingActivation && (boss == null || !boss.IsActionBusy)) {
             ActivateShieldNow(pendingPhaseIndex);
@@ -374,8 +477,12 @@ public class BossColorShield : MonoBehaviour {
                 initialReminderSent = true;
                 EventBus.Publish(new BossShieldReminderEvent { requiredType = activeType });
             }
+            AdvanceStalemateTimer(dt);
         }
-        battlePlaying = prev;
+    }
+
+    public void SetBattlePlayingForTesting(bool playing) {
+        battlePlaying = playing;
     }
 
     private void RebuildVisualsIfReady() {
@@ -383,6 +490,7 @@ public class BossColorShield : MonoBehaviour {
         if (shellRoot != null) Destroy(shellRoot.gameObject);
         if (barRoot != null) Destroy(barRoot.gameObject);
         if (stunStarsSr != null) Destroy(stunStarsSr.gameObject);
+        if (countdownCanvas != null) Destroy(countdownCanvas.gameObject);
         visualsBuilt = false;
         EnsureVisuals();
         UpdateVisualState();
@@ -432,6 +540,74 @@ public class BossColorShield : MonoBehaviour {
         stunStarsSr = MakeSr("StunStars", transform, stunStarsSprite, 49);
         stunStarsSr.transform.localPosition = barOffset + new Vector3(0f, -0.32f, -0.05f);
         stunStarsSr.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
+
+        // Flat cartoon world-space stalemate countdown above the overhead bar
+        var cdGo = new GameObject("ShieldCountdownCanvas", typeof(RectTransform), typeof(Canvas));
+        cdGo.transform.SetParent(transform, false);
+        cdGo.transform.localPosition = countdownOffset;
+        cdGo.transform.localScale = new Vector3(0.0082f, 0.0082f, 1f);
+        countdownCanvas = cdGo.GetComponent<Canvas>();
+        countdownCanvas.renderMode = RenderMode.WorldSpace;
+        countdownCanvas.sortingOrder = 55;
+        var cdRt = cdGo.GetComponent<RectTransform>();
+        cdRt.sizeDelta = new Vector2(468f, 64f);
+
+        var pillGo = new GameObject("CountdownPill", typeof(RectTransform), typeof(Image), typeof(Outline));
+        pillGo.transform.SetParent(cdGo.transform, false);
+        var pRt = pillGo.GetComponent<RectTransform>();
+        pRt.anchorMin = Vector2.zero;
+        pRt.anchorMax = Vector2.one;
+        pRt.offsetMin = Vector2.zero;
+        pRt.offsetMax = Vector2.zero;
+        countdownPillBg = pillGo.GetComponent<Image>();
+        countdownPillBg.sprite = countdownPillSprite;
+        countdownPillBg.type = countdownPillSprite != null && countdownPillSprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+        countdownPillBg.color = UIStyleTokens.BadgePierce;
+        countdownPillBg.raycastTarget = false;
+        var ol = pillGo.GetComponent<Outline>();
+        ol.effectColor = UIStyleTokens.OutlineEspresso;
+        ol.effectDistance = new Vector2(3f, -3f);
+
+        if (badgePrefab != null) {
+            countdownBadge = Instantiate(badgePrefab, pillGo.transform);
+            countdownBadge.name = "CountdownDamageBadge";
+            var bRt = countdownBadge.GetComponent<RectTransform>();
+            bRt.anchorMin = new Vector2(0f, 0.5f);
+            bRt.anchorMax = new Vector2(0f, 0.5f);
+            bRt.pivot = new Vector2(0f, 0.5f);
+            bRt.anchoredPosition = new Vector2(10f, 0f);
+            bRt.sizeDelta = new Vector2(142f, 40f);
+        }
+
+        var lblGo = new GameObject("CountdownText", typeof(RectTransform), typeof(TextMeshProUGUI));
+        lblGo.transform.SetParent(pillGo.transform, false);
+        var lRt = lblGo.GetComponent<RectTransform>();
+        lRt.anchorMin = Vector2.zero;
+        lRt.anchorMax = Vector2.one;
+        lRt.offsetMin = new Vector2(badgePrefab != null ? 156f : 16f, 2f);
+        lRt.offsetMax = new Vector2(-14f, -2f);
+        countdownLabel = lblGo.GetComponent<TextMeshProUGUI>();
+        if (countdownFont != null) countdownLabel.font = countdownFont;
+        if (countdownFontMat != null) countdownLabel.fontSharedMaterial = countdownFontMat;
+        countdownLabel.fontSize = 28f;
+        countdownLabel.color = Color.white;
+        countdownLabel.alignment = TextAlignmentOptions.Center;
+        countdownLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        countdownLabel.enableAutoSizing = true;
+        countdownLabel.fontSizeMin = 18f;
+        countdownLabel.fontSizeMax = 28f;
+        countdownLabel.raycastTarget = false;
+
+        cdGo.SetActive(false);
+    }
+
+    private void UpdateCountdownVisual(bool active, int secondsLeft) {
+        if (countdownCanvas == null) return;
+        countdownCanvas.gameObject.SetActive(active);
+        if (!active) return;
+        if (countdownPillBg != null) countdownPillBg.color = UIStyleTokens.BadgeColor(activeType);
+        if (countdownBadge != null) countdownBadge.SetDamageType(activeType, iconOnly: false);
+        if (countdownLabel != null) countdownLabel.text = $"Break the shield!  {secondsLeft}";
     }
 
     private static SpriteRenderer MakeSr(string name, Transform parent, Sprite sprite, int sortOrder) {
@@ -451,7 +627,11 @@ public class BossColorShield : MonoBehaviour {
         if (barRoot != null) barRoot.gameObject.SetActive(shieldActive);
         if (stunStarsSr != null) stunStarsSr.enabled = stunRemaining > 0f;
 
-        if (!shieldActive) return;
+        if (!shieldActive) {
+            if (countdownCanvas != null) countdownCanvas.gameObject.SetActive(false);
+            return;
+        }
+        UpdateCountdownVisual(IsCountdownActive, Mathf.Clamp(Mathf.CeilToInt(CountdownSecondsRemaining), 1, 10));
 
         if (fillSr != null) fillSr.color = new Color(c.r, c.g, c.b, 0.42f);
         if (rimSr != null) rimSr.color = new Color(c.r, c.g, c.b, 0.96f);
@@ -481,6 +661,7 @@ public class BossColorShield : MonoBehaviour {
         if (shellRoot != null) shellRoot.gameObject.SetActive(false);
         if (barRoot != null) barRoot.gameObject.SetActive(false);
         if (stunStarsSr != null) stunStarsSr.enabled = false;
+        if (countdownCanvas != null) countdownCanvas.gameObject.SetActive(false);
     }
 
     /// <summary>Forces a shield phase active immediately for screenshot/visual inspection.</summary>
@@ -491,5 +672,15 @@ public class BossColorShield : MonoBehaviour {
         ActivateShieldNow(phaseIndex);
         shieldHp = Mathf.RoundToInt(shieldMaxHp * 0.72f);
         UpdateVisualState();
+    }
+
+    /// <summary>Forces the stalemate countdown banner visible above the boss for visual inspection.</summary>
+    public void ForceShowCountdownForPreview(int phaseIndex, int maxHp, int secondsLeft = 7) {
+        ForceShowPhaseForPreview(phaseIndex, maxHp);
+        float total = CampaignBalance.BossShieldStalemateGraceSeconds + CampaignBalance.BossShieldStalemateCountdownSeconds;
+        stalemateTimer = total - Mathf.Clamp(secondsLeft, 1, 10);
+        lastCountdownSecondsShown = Mathf.Clamp(secondsLeft, 1, 10);
+        UpdateCountdownVisual(true, lastCountdownSecondsShown);
+        LateUpdate();
     }
 }
