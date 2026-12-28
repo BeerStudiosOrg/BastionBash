@@ -35,7 +35,6 @@ public class BossColorShield : MonoBehaviour {
     [SerializeField] private Vector3 shellOffset = new Vector3(0f, 1.05f, 0f);
     [SerializeField] private Vector2 shellScale = new Vector2(2.75f, 2.75f);
     [SerializeField] private Vector3 barOffset = new Vector3(0f, 3.15f, 0f);
-    [SerializeField] private float barWidth = 1.95f;
 
     private UnitHealth health;
     private IBossController boss;
@@ -65,13 +64,6 @@ public class BossColorShield : MonoBehaviour {
     private Transform shellRoot;
     private SpriteRenderer fillSr;
     private SpriteRenderer rimSr;
-    private SpriteRenderer outlineSr;
-    private Transform barRoot;
-    private SpriteRenderer barBgSr;
-    private SpriteRenderer barFillSr;
-    private SpriteRenderer barIconSr;
-    private Transform barIconBadgeBg;
-    private SpriteRenderer barIconBadgeBgSr;
     private SpriteRenderer stunStarsSr;
     private Canvas countdownCanvas;
     private Image countdownPillBg;
@@ -380,15 +372,7 @@ public class BossColorShield : MonoBehaviour {
     }
 
     private void LateUpdate() {
-        // Keep overhead bar & stalemate countdown unflipped and safely below the top HUD across 16:9 and 20:9.
-        if (barRoot != null && barRoot.gameObject.activeSelf) {
-            if (barRoot.lossyScale.x < 0f) {
-                Vector3 s = barRoot.localScale;
-                s.x = -s.x;
-                barRoot.localScale = s;
-            }
-            barRoot.localPosition = barOffset;
-        }
+        // Keep stalemate countdown unflipped and safely below the top HUD across 16:9 and 20:9.
         if (countdownCanvas != null && countdownCanvas.gameObject.activeSelf) {
             if (countdownCanvas.transform.lossyScale.x < 0f) {
                 Vector3 s = countdownCanvas.transform.localScale;
@@ -396,25 +380,16 @@ public class BossColorShield : MonoBehaviour {
                 countdownCanvas.transform.localScale = s;
             }
             countdownCanvas.transform.localPosition = countdownOffset;
-        }
 
-        Camera cam = Camera.main;
-        if (cam == null) return;
-        float zDist = Mathf.Abs(cam.transform.position.z - transform.position.z);
-        if (barRoot != null && barRoot.gameObject.activeSelf) {
-            float maxBarWorldY = cam.ViewportToWorldPoint(new Vector3(0.5f, 0.72f, zDist)).y;
-            if (barRoot.position.y > maxBarWorldY) {
-                Vector3 p = barRoot.position;
-                p.y = maxBarWorldY;
-                barRoot.position = p;
-            }
-        }
-        if (countdownCanvas != null && countdownCanvas.gameObject.activeSelf) {
-            float maxCdWorldY = cam.ViewportToWorldPoint(new Vector3(0.5f, 0.795f, zDist)).y;
-            if (countdownCanvas.transform.position.y > maxCdWorldY) {
-                Vector3 p = countdownCanvas.transform.position;
-                p.y = maxCdWorldY;
-                countdownCanvas.transform.position = p;
+            Camera cam = Camera.main;
+            if (cam != null) {
+                float zDist = Mathf.Abs(cam.transform.position.z - transform.position.z);
+                float maxCdWorldY = cam.ViewportToWorldPoint(new Vector3(0.5f, 0.78f, zDist)).y;
+                if (countdownCanvas.transform.position.y > maxCdWorldY) {
+                    Vector3 p = countdownCanvas.transform.position;
+                    p.y = maxCdWorldY;
+                    countdownCanvas.transform.position = p;
+                }
             }
         }
     }
@@ -488,7 +463,6 @@ public class BossColorShield : MonoBehaviour {
     private void RebuildVisualsIfReady() {
         if (!visualsBuilt) return;
         if (shellRoot != null) Destroy(shellRoot.gameObject);
-        if (barRoot != null) Destroy(barRoot.gameObject);
         if (stunStarsSr != null) Destroy(stunStarsSr.gameObject);
         if (countdownCanvas != null) Destroy(countdownCanvas.gameObject);
         visualsBuilt = false;
@@ -506,42 +480,15 @@ public class BossColorShield : MonoBehaviour {
         shellGo.transform.localScale = new Vector3(shellScale.x, shellScale.y, 1f);
         shellRoot = shellGo.transform;
 
-        // Flat fill dome + crisp rim + dark espresso outline (NO glow, NO gradient, NO particles!)
+        // Light see-through flat fill + thin crisp coloured ring matching troop outline thickness (no thick black circle).
         fillSr = MakeSr("ShieldFill", shellRoot, shieldFillSprite, 28);
         rimSr = MakeSr("ShieldRim", shellRoot, shieldRimSprite, 29);
-        outlineSr = MakeSr("ShieldOutline", shellRoot, shieldOutlineSprite, 30);
-
-        // Overhead shield bar + colour pill + damage-type icon
-        var barGo = new GameObject("ShieldOverheadBar");
-        barGo.transform.SetParent(transform, false);
-        barGo.transform.localPosition = barOffset;
-        barRoot = barGo.transform;
-
-        barBgSr = MakeSr("Bg", barRoot, barBgSprite, 45);
-        barBgSr.transform.localScale = new Vector3(barWidth, 0.24f, 1f);
-        barBgSr.color = new Color32(0x2A, 0x1C, 0x14, 0xFF);
-
-        barFillSr = MakeSr("Fill", barRoot, barFillSprite, 46);
-        barFillSr.transform.localScale = new Vector3(barWidth - 0.08f, 0.16f, 1f);
-
-        var badgeGo = new GameObject("TypeBadgeBg");
-        badgeGo.transform.SetParent(barRoot, false);
-        badgeGo.transform.localPosition = new Vector3(-barWidth * 0.5f - 0.28f, 0f, -0.02f);
-        barIconBadgeBg = badgeGo.transform;
-        barIconBadgeBgSr = badgeGo.AddComponent<SpriteRenderer>();
-        barIconBadgeBgSr.sprite = barBgSprite;
-        barIconBadgeBgSr.sortingOrder = 47;
-        badgeGo.transform.localScale = new Vector3(0.42f, 0.42f, 1f);
-
-        barIconSr = MakeSr("TypeIcon", badgeGo.transform, bluntIconSprite, 48);
-        barIconSr.transform.localScale = new Vector3(0.84f, 0.84f, 1f);
-        barIconSr.transform.localPosition = new Vector3(0f, 0f, -0.01f);
 
         stunStarsSr = MakeSr("StunStars", transform, stunStarsSprite, 49);
         stunStarsSr.transform.localPosition = barOffset + new Vector3(0f, -0.32f, -0.05f);
         stunStarsSr.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
 
-        // Flat cartoon world-space stalemate countdown above the overhead bar
+        // Flat cartoon world-space stalemate countdown above the boss shield
         var cdGo = new GameObject("ShieldCountdownCanvas", typeof(RectTransform), typeof(Canvas));
         cdGo.transform.SetParent(transform, false);
         cdGo.transform.localPosition = countdownOffset;
@@ -624,7 +571,6 @@ public class BossColorShield : MonoBehaviour {
 
         Color c = UIStyleTokens.BadgeColor(activeType);
         if (shellRoot != null) shellRoot.gameObject.SetActive(shieldActive);
-        if (barRoot != null) barRoot.gameObject.SetActive(shieldActive);
         if (stunStarsSr != null) stunStarsSr.enabled = stunRemaining > 0f;
 
         if (!shieldActive) {
@@ -633,45 +579,34 @@ public class BossColorShield : MonoBehaviour {
         }
         UpdateCountdownVisual(IsCountdownActive, Mathf.Clamp(Mathf.CeilToInt(CountdownSecondsRemaining), 1, 10));
 
-        if (fillSr != null) fillSr.color = new Color(c.r, c.g, c.b, 0.42f);
+        if (fillSr != null) fillSr.color = new Color(c.r, c.g, c.b, 0.16f);
         if (rimSr != null) rimSr.color = new Color(c.r, c.g, c.b, 0.96f);
-        if (outlineSr != null) outlineSr.color = UIStyleTokens.OutlineEspresso;
-
-        float ratio = shieldMaxHp > 0 ? Mathf.Clamp01((float)shieldHp / shieldMaxHp) : 0f;
-        float fullW = Mathf.Max(0.05f, barWidth - 0.08f);
-        if (barFillSr != null) {
-            barFillSr.color = c;
-            barFillSr.transform.localScale = new Vector3(fullW * ratio, 0.16f, 1f);
-            barFillSr.transform.localPosition = new Vector3(-(1f - ratio) * fullW * 0.5f, 0f, -0.01f);
-        }
-        if (barIconBadgeBgSr != null) {
-            barIconBadgeBgSr.color = c;
-        }
-        if (barIconSr != null) {
-            barIconSr.sprite = activeType switch {
-                DamageType.Blunt => bluntIconSprite,
-                DamageType.Slashing => slashIconSprite,
-                _ => pierceIconSprite
-            };
-            barIconSr.color = Color.white;
-        }
     }
 
     private void ClearVisuals() {
         if (shellRoot != null) shellRoot.gameObject.SetActive(false);
-        if (barRoot != null) barRoot.gameObject.SetActive(false);
         if (stunStarsSr != null) stunStarsSr.enabled = false;
         if (countdownCanvas != null) countdownCanvas.gameObject.SetActive(false);
     }
 
     /// <summary>Forces a shield phase active immediately for screenshot/visual inspection.</summary>
-    public void ForceShowPhaseForPreview(int phaseIndex, int maxHp) {
+    public void ForceShowPhaseForPreview(int phaseIndex, int maxHp, float hpRatio = 1f) {
         if (phases == null || phases.Length == 0) return;
         phaseIndex = Mathf.Clamp(phaseIndex, 0, phases.Length - 1);
         shieldMaxHp = Mathf.Max(1, Mathf.RoundToInt(maxHp * CampaignBalance.BossShieldHpFraction));
         ActivateShieldNow(phaseIndex);
-        shieldHp = Mathf.RoundToInt(shieldMaxHp * 0.72f);
+        shieldHp = Mathf.Clamp(Mathf.RoundToInt(shieldMaxHp * hpRatio), 1, shieldMaxHp);
         UpdateVisualState();
+        EventBus.Publish(new BossShieldChangedEvent {
+            active = true,
+            requiredType = activeType,
+            currentHp = shieldHp,
+            maxHp = shieldMaxHp,
+            justActivated = false,
+            justBroken = false,
+            waveNumber = waveNumber,
+            bossName = bossDisplayName
+        });
     }
 
     /// <summary>Forces the stalemate countdown banner visible above the boss for visual inspection.</summary>

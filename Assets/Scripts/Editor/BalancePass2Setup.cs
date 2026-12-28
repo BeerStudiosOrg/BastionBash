@@ -79,8 +79,8 @@ public static class BalancePass2Setup {
     private static void ConfigureSprites() {
         SetSpriteImport(UiDir + "ui_dmg_badge_pill.png", new Vector4(30, 18, 30, 18), 100f);
         SetSpriteImport(UiDir + "ui_shield_pulse_border.png", new Vector4(32, 32, 32, 32), 100f);
-        SetSpriteImport(VfxDir + "boss_shield_fill.png", Vector4.zero, 100f);
-        SetSpriteImport(VfxDir + "boss_shield_rim.png", Vector4.zero, 100f);
+        SetSpriteImport(VfxDir + "boss_shield_fill.png", Vector4.zero, 200f);
+        SetSpriteImport(VfxDir + "boss_shield_rim.png", Vector4.zero, 200f);
         SetSpriteImport(VfxDir + "boss_shield_outline.png", Vector4.zero, 100f);
         SetSpriteImport(VfxDir + "boss_stun_stars.png", Vector4.zero, 100f);
         AssetDatabase.Refresh();
@@ -322,11 +322,11 @@ public static class BalancePass2Setup {
     }
 
     private static void UpdateBossPrefabs(SpritePack sp, DamageTypeBadgeUI badgePrefab, TMP_FontAsset lilita, Material headingMat) {
-        (string name, Vector3 shellOff, Vector2 shellSz, Vector3 barOff)[] bosses = {
-            ("SlimeQueen",  new Vector3(0f, 0.90f, 0f), new Vector2(1.12f, 1.12f), new Vector3(0f, 2.66f, 0f)),
-            ("GoblinKing",  new Vector3(0f, 1.02f, 0f), new Vector2(1.18f, 1.18f), new Vector3(0f, 2.86f, 0f)),
-            ("Necromancer", new Vector3(0f, 1.12f, 0f), new Vector2(1.22f, 1.24f), new Vector3(0f, 3.04f, 0f)),
-            ("BoneTitan",   new Vector3(0f, 1.38f, 0f), new Vector2(1.48f, 1.48f), new Vector3(0f, 3.58f, 0f)),
+        (string name, Vector3 shellOff, Vector2 shellSz, Vector3 barOff, float cdY)[] bosses = {
+            ("SlimeQueen",  new Vector3(0f, 0.90f, 0f), new Vector2(1.12f, 1.12f), new Vector3(0f, 2.66f, 0f), 2.68f),
+            ("GoblinKing",  new Vector3(0f, 1.02f, 0f), new Vector2(1.18f, 1.18f), new Vector3(0f, 2.86f, 0f), 2.88f),
+            ("Necromancer", new Vector3(0f, 1.12f, 0f), new Vector2(1.22f, 1.24f), new Vector3(0f, 3.04f, 0f), 3.06f),
+            ("BoneTitan",   new Vector3(0f, 1.38f, 0f), new Vector2(1.48f, 1.48f), new Vector3(0f, 3.58f, 0f), 3.62f),
         };
 
         // Ensure barBg/barFill use pure flat white sprite (pixelsPerUnit=100, size=1x1 or scaled cleanly)
@@ -357,7 +357,7 @@ public static class BalancePass2Setup {
                 so.FindProperty("countdownPillSprite").objectReferenceValue = sp.pillBadge;
                 so.FindProperty("countdownFont").objectReferenceValue = lilita;
                 so.FindProperty("countdownFontMat").objectReferenceValue = headingMat;
-                so.FindProperty("countdownOffset").vector3Value = b.barOff + new Vector3(0f, 0.52f, 0f);
+                so.FindProperty("countdownOffset").vector3Value = new Vector3(0f, b.cdY, 0f);
                 so.ApplyModifiedPropertiesWithoutUndo();
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             } finally {

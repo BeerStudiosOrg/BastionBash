@@ -121,6 +121,14 @@ public class DeploymentUI : MonoBehaviour {
         activeButtons.Clear();
 
         List<TroopData> unlockedTroops = playerProfileManager.GetUnlockedTroops();
+        unlockedTroops.Sort((a, b) => {
+            if (a == null && b == null) return 0;
+            if (a == null) return 1;
+            if (b == null) return -1;
+            int cmp = a.Cost.CompareTo(b.Cost);
+            if (cmp != 0) return cmp;
+            return string.Compare(a.TroopName, b.TroopName, System.StringComparison.Ordinal);
+        });
         int currentEnergy = battleManager != null ? Mathf.FloorToInt(battleManager.currentEnergy) : 0;
 
         foreach (TroopData data in unlockedTroops) {

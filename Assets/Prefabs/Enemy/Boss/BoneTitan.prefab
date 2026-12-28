@@ -931,7 +931,7 @@ MonoBehaviour:
   countdownPillSprite: {fileID: 21300000, guid: 5288050972330394ba9d6f83888dcef1, type: 3}
   countdownFont: {fileID: 11400000, guid: 560a379003e1d2c4398d72c6e50480c1, type: 2}
   countdownFontMat: {fileID: 2100000, guid: 14704fd2126dd5d40b87386c79123162, type: 2}
-  countdownOffset: {x: 0, y: 4.1, z: 0}
+  countdownOffset: {x: 0, y: 3.62, z: 0}
   shellOffset: {x: 0, y: 1.38, z: 0}
   shellScale: {x: 1.48, y: 1.48}
   barOffset: {x: 0, y: 3.58, z: 0}

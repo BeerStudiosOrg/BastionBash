@@ -379,6 +379,31 @@ namespace SiegeFront.Tests.PlayMode {
             yield return null;
             Assert.IsFalse(sh.IsCountdownActive);
             Assert.IsFalse(cdCanvas.gameObject.activeSelf, "Matching hit must hide countdown banner");
+            Assert.IsNull(sh.transform.Find("ShieldOverheadBar"), "Overhead bar and square damage icon must be removed");
+            Assert.IsNull(sh.transform.Find("ShieldVisualRoot/ShieldOutline"), "Thick black outer ring must be removed");
+
+            // Deploy bar must be sorted by energy cost ascending (Bow 20 before Spear 21)
+            for (int w = 1; w <= 30; w++) profile.RecordWaveVictory(w, w % 10 == 0, 2);
+            var deployUI = UnityEngine.Object.FindAnyObjectByType<DeploymentUI>();
+            Assert.IsNotNull(deployUI);
+            deployUI.GenerateButtons();
+            yield return null;
+            var buttons = deployUI.GetComponentsInChildren<TroopButton>(true);
+            int prevCost = -1;
+            int bowIdx = -1, spearIdx = -1;
+            var myDataField = typeof(TroopButton).GetField("myData",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            for (int i = 0; i < buttons.Length; i++) {
+                var td = myDataField?.GetValue(buttons[i]) as TroopData;
+                if (td == null) continue;
+                Assert.GreaterOrEqual(td.Cost, prevCost, $"Deploy bar must be sorted by energy cost: {td.TroopName} ({td.Cost}) came after {prevCost}");
+                prevCost = td.Cost;
+                if (td.TroopName == "Man_Bow") bowIdx = i;
+                if (td.TroopName == "Man_Spear") spearIdx = i;
+            }
+            Assert.GreaterOrEqual(bowIdx, 0);
+            Assert.GreaterOrEqual(spearIdx, 0);
+            Assert.Less(bowIdx, spearIdx, "Bow (20) must come before Spear (21) in deploy bar");
 
             // Full 30s idle expires shield stalemate -> Defeat with "The shield held" message
             sh.SimulateTick(30.5f);
