@@ -49,6 +49,18 @@ public static class TroopDisplay {
         _ => ArmorType.Light
     };
 
+    public static ArmorType WeakAgainstArmorType(DamageType type) => type switch {
+        DamageType.Blunt => ArmorType.Light,
+        DamageType.Slashing => ArmorType.Heavy,
+        _ => ArmorType.Unarmored
+    };
+
+    public static string WeakAgainst(DamageType type) => type switch {
+        DamageType.Blunt => "Light Armor",
+        DamageType.Slashing => "Heavy Armor",
+        _ => "No Armor"
+    };
+
     public static string StrongBonusPercent(DamageType type) => type switch {
         DamageType.Piercing => "+25%",
         _ => "+50%"

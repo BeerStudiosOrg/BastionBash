@@ -27,10 +27,13 @@ public class UpgradeShopUI : MonoBehaviour {
     [SerializeField] private TextMeshProUGUI inspectorRangeTagText;
     [SerializeField] private Image inspectorDamageIcon;
     [SerializeField] private TextMeshProUGUI inspectorDamageLabel;
+    [SerializeField] private DamageTypeBadgeUI inspectorDamageBadge;
     [SerializeField] private Image inspectorArmorIcon;
     [SerializeField] private TextMeshProUGUI inspectorArmorLabel;
     [SerializeField] private Image inspectorStrongVsIcon;
     [SerializeField] private TextMeshProUGUI inspectorStrongVsText;
+    [SerializeField] private Image inspectorWeakVsIcon;
+    [SerializeField] private TextMeshProUGUI inspectorWeakVsText;
     [SerializeField] private TextMeshProUGUI inspectorHpText;
     [SerializeField] private TextMeshProUGUI inspectorDmgText;
     [SerializeField] private TextMeshProUGUI inspectorCostText;
@@ -145,7 +148,8 @@ public class UpgradeShopUI : MonoBehaviour {
             Destroy(cardsContainer.GetChild(i).gameObject);
         }
 
-        foreach (TroopData troop in profileManager.AllAvailableTroops) {
+        var orderedTroops = profileManager.GetTroopsSortedByUnlockOrder();
+        foreach (TroopData troop in orderedTroops) {
             if (troop == null) continue;
             UpgradeShopCardUI card = Instantiate(cardPrefab, cardsContainer);
             card.Bind(troop, profileManager, SelectTroop);
@@ -198,18 +202,30 @@ public class UpgradeShopUI : MonoBehaviour {
         if (inspectorLevelBadgeText != null) inspectorLevelBadgeText.text = unlocked ? $"LV {level}" : "LOCKED";
         if (inspectorRangeTagText != null) inspectorRangeTagText.text = selectedTroop.AttackRange >= TroopCombat.RangedAttackThreshold ? "RANGED" : "MELEE";
 
-        if (inspectorDamageIcon != null) inspectorDamageIcon.sprite = GetDamageSprite(selectedTroop.DamageType);
-        if (inspectorDamageLabel != null) {
-            inspectorDamageLabel.text = CampaignBalance.DamageTypeLabel(selectedTroop.DamageType).ToUpperInvariant();
-            inspectorDamageLabel.color = UIStyleTokens.DamageColor(selectedTroop.DamageType);
+        if (inspectorDamageBadge != null) {
+            inspectorDamageBadge.gameObject.SetActive(true);
+            inspectorDamageBadge.SetDamageType(selectedTroop.DamageType, iconOnly: false);
+            if (inspectorDamageIcon != null) inspectorDamageIcon.gameObject.SetActive(false);
+            if (inspectorDamageLabel != null) inspectorDamageLabel.gameObject.SetActive(false);
+        } else {
+            if (inspectorDamageIcon != null) inspectorDamageIcon.sprite = GetDamageSprite(selectedTroop.DamageType);
+            if (inspectorDamageLabel != null) {
+                inspectorDamageLabel.text = DamageTypeBadgeUI.FullBadgeLabel(selectedTroop.DamageType);
+                inspectorDamageLabel.color = UIStyleTokens.BadgeColor(selectedTroop.DamageType);
+            }
         }
         if (inspectorArmorIcon != null) inspectorArmorIcon.sprite = GetArmorSprite(selectedTroop.ArmorType);
         if (inspectorArmorLabel != null) inspectorArmorLabel.text = CampaignBalance.ArmorTypeLabel(selectedTroop.ArmorType);
 
         ArmorType strongArmor = TroopDisplay.StrongAgainstArmorType(selectedTroop.DamageType);
+        ArmorType weakArmor = TroopDisplay.WeakAgainstArmorType(selectedTroop.DamageType);
         if (inspectorStrongVsIcon != null) inspectorStrongVsIcon.sprite = GetArmorSprite(strongArmor);
         if (inspectorStrongVsText != null) {
-            inspectorStrongVsText.text = $"Strong vs: {CampaignBalance.ArmorTypeLabel(strongArmor)} ({TroopDisplay.StrongBonusPercent(selectedTroop.DamageType)})";
+            inspectorStrongVsText.text = $"Strong vs: {CampaignBalance.ArmorTypeLabel(strongArmor)}";
+        }
+        if (inspectorWeakVsIcon != null) inspectorWeakVsIcon.sprite = GetArmorSprite(weakArmor);
+        if (inspectorWeakVsText != null) {
+            inspectorWeakVsText.text = $"Weak vs: {CampaignBalance.ArmorTypeLabel(weakArmor)}";
         }
 
         if (inspectorHpText != null) {

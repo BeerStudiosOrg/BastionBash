@@ -14,6 +14,7 @@ public class QuitUI : MonoBehaviour {
     [SerializeField] private GameManager gameManager;
     [SerializeField] private UpgradeShopUI upgradeShopUI;
     [SerializeField] private MonetizationManager monetizationManager;
+    [SerializeField] private BattleHUDUI battleHudUI;
     [SerializeField] private HowToPlayUI howToPlayUI;
     [SerializeField] private MainMenuUI mainMenuUI;
     [SerializeField] private SplashIntroController splashIntro;
@@ -76,6 +77,11 @@ public class QuitUI : MonoBehaviour {
 
         if (mainMenuUI != null && mainMenuUI.IsStarMilestonesPopupOpen) {
             mainMenuUI.CloseStarMilestonesPopup();
+            return;
+        }
+
+        if (battleHudUI != null && battleHudUI.IsShieldTutorialOpen) {
+            battleHudUI.DismissShieldTutorial();
             return;
         }
 

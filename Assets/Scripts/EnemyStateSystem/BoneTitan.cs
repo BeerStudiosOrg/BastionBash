@@ -42,7 +42,11 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
     public float AbilityCooldown => bossData != null ? bossData.AbilityCooldown : 8f;
     public float StopPositionX => BattlefieldBounds.GetBossStopPositionX(stopPositionX);
     public float EngageRange => engageRange;
+    public bool IsActionBusy => activeRoutine != null;
+    public BossColorShield ColorShield => colorShield;
     public UnitHealth HealthComponent => healthComponent;
+
+    private BossColorShield colorShield;
 
     private IState currentState;
     private readonly Collider2D[] hitResults = new Collider2D[32];
@@ -69,6 +73,7 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
         if (animator == null) animator = GetComponent<Animator>();
         if (sortingGroup == null) sortingGroup = GetComponent<SortingGroup>();
         if (hitFlash == null) hitFlash = GetComponent<SpriteHitFlash>();
+        colorShield = GetComponent<BossColorShield>();
         bodyCollider = GetComponent<Collider2D>();
 
         visualsTransform = BossCombatHelper.ResolveAbilityVisualTransform(transform, visualsTransform);
@@ -254,8 +259,9 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
 
     private void Update() {
         if (!battleActive || (healthComponent != null && healthComponent.IsDead)) return;
-        if (siegeTimer > 0f && activeRoutine == null) {
-            siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime);
+        if (siegeTimer > 0f && activeRoutine == null && (colorShield == null || !colorShield.IsStunned)) {
+            float cdMult = colorShield != null ? colorShield.AttackCooldownMultiplier : 1f;
+            siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime / cdMult);
         }
 
         // Spec §2: slow heavy alternating boot-step with ±3 deg torso tilt + 2 Part_DustPuff on each boot plant
@@ -272,6 +278,10 @@ public class BoneTitan : MonoBehaviour, IArmored, IBossController {
             if (torsoRibs != null) torsoRibs.localRotation = baseTorsoRot * Quaternion.Euler(0f, 0f, w * 3f);
         }
 
+        if (colorShield != null && colorShield.IsStunned) {
+            SetMovingAnimation(false);
+            return;
+        }
         currentState?.Update();
     }
 

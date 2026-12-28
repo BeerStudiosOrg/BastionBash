@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TroopData
   troopName: Man_Knife
   troopIcon: {fileID: 21300000, guid: 83d4f969a8fe32440bf4ff12741b8fda, type: 3}
-  maxHealth: 55
+  maxHealth: 64
   cost: 17
   attackCooldown: 0.6
-  attackDamage: 15
+  attackDamage: 16
   attackRange: 1
   moveSpeed: 3
   damageType: 1

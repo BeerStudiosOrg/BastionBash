@@ -28,6 +28,7 @@ public class HowToPlayUI : MonoBehaviour, IBeginDragHandler, IEndDragHandler {
         "DEPLOY TROOPS",
         "COUNTER ARMOR",
         "CRUSH BOSSES",
+        "BOSS SHIELDS",
         "EARN & UPGRADE"
     };
 

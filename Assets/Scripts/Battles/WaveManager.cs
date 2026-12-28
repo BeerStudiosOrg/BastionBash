@@ -65,6 +65,8 @@ public class WaveManager : MonoBehaviour {
     public int TotalScheduledSpawns => totalScheduledSpawns;
     public float EnemyHealthMultiplier => enemyHealthMultiplier;
     public float EnemyDamageMultiplier => enemyDamageMultiplier;
+    public IBossController ActiveBoss => activeBoss;
+    public BossColorShield ActiveBossShield => activeBoss?.ColorShield;
     public CaveBase PlayerCave => playerCave;
     public CaveBase EnemyCave => enemyCave;
 
@@ -336,6 +338,21 @@ public class WaveManager : MonoBehaviour {
         } else if (bossObj.TryGetComponent(out BoneTitan titan)) {
             activeBoss = titan;
             titan.InitializeBoss();
+        }
+
+        if (activeBoss != null) {
+            var shield = bossObj.GetComponent<BossColorShield>();
+            if (shield == null) shield = bossObj.AddComponent<BossColorShield>();
+            var hpComp = bossObj.GetComponent<UnitHealth>();
+            string bName = CurrentWaveNumber switch {
+                10 => "Slime Queen",
+                20 => "Goblin King",
+                30 => "Necromancer",
+                40 => "Bone Titan",
+                _ => bossPrefab.name
+            };
+            int maxHp = hpComp != null ? hpComp.MaxHealth : 1000;
+            shield.InitializeForBoss(CurrentWaveNumber, bName, maxHp);
         }
     }
 

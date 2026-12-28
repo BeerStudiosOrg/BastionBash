@@ -31,6 +31,10 @@ public class GameManager : MonoBehaviour {
     public WaveRewardResult LastWaveReward { get; private set; }
     public string LastDefeatObjectiveName { get; private set; } = string.Empty;
     public float LastDefeatObjectiveHpRatio { get; private set; }
+    public bool LastDefeatShieldActive { get; private set; }
+    public DamageType LastDefeatShieldType { get; private set; }
+    public float LastWaveClearSeconds { get; private set; }
+    public float LastWaveParSeconds { get; private set; }
 
     private void Awake() {
         Application.targetFrameRate = 60;
@@ -160,27 +164,37 @@ public class GameManager : MonoBehaviour {
 
         if (profileManager != null) {
             bool isBoss = waveManager != null && waveManager.IsCurrentWaveBoss;
+            LastWaveClearSeconds = waveManager != null ? waveManager.WaveElapsedTime : 0f;
+            LastWaveParSeconds = CampaignBalance.GetParSeconds(CurrentWaveNumber);
             LastWaveReward = profileManager.RecordWaveVictory(CurrentWaveNumber, isBoss, CalculateCurrentStars());
         }
     }
 
-    /// <summary>Star rating for the wave in progress, based on how much of the player citadel survived.</summary>
+    /// <summary>Star rating for the wave in progress, using Citadel HP AND clear time vs per-wave par.</summary>
     public int CalculateCurrentStars() {
         CaveBase citadel = waveManager != null ? waveManager.PlayerCave : null;
         if (citadel == null || citadel.HealthComponent == null || citadel.HealthComponent.MaxHealth <= 0) {
             return CampaignBalance.MaxStars;
         }
         float ratio = (float)citadel.HealthComponent.CurrentHealth / citadel.HealthComponent.MaxHealth;
-        return CampaignBalance.CalculateStars(ratio);
+        float elapsed = waveManager != null ? waveManager.WaveElapsedTime : 0f;
+        return CampaignBalance.CalculateStars(ratio, elapsed, CurrentWaveNumber);
     }
 
     private void CompleteWaveLoss() {
         if (currentState != GameState.WavePlaying) return;
         lastOutcomeWasDefeat = true;
+        LastDefeatShieldActive = false;
+        LastWaveClearSeconds = waveManager != null ? waveManager.WaveElapsedTime : 0f;
+        LastWaveParSeconds = CampaignBalance.GetParSeconds(CurrentWaveNumber);
         if (waveManager != null) {
             waveManager.GetCurrentObjectiveStatus(out string objName, out float objRatio);
             LastDefeatObjectiveName = objName;
             LastDefeatObjectiveHpRatio = objRatio;
+            if (waveManager.ActiveBossShield != null && waveManager.ActiveBossShield.IsShieldActive) {
+                LastDefeatShieldActive = true;
+                LastDefeatShieldType = waveManager.ActiveBossShield.CurrentShieldType;
+            }
         } else {
             LastDefeatObjectiveName = "Enemy Stronghold";
             LastDefeatObjectiveHpRatio = 0f;

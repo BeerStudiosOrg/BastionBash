@@ -55,6 +55,30 @@ public class BattleHUDUI : MonoBehaviour {
     [SerializeField] private GameObject alertBannerObject;
     [SerializeField] private TextMeshProUGUI alertBannerText;
 
+    [Header("Balance Pass 2: Timer, Par & Boss Shield Teaching")]
+    [SerializeField] private DamageTypeBadgeUI badgePrefab;
+    [SerializeField] private TextMeshProUGUI timerParText;
+    [SerializeField] private GameObject bossShieldHudRow;
+    [SerializeField] private Image bossShieldHudFill;
+    [SerializeField] private DamageTypeBadgeUI bossShieldHudBadge;
+    [SerializeField] private TextMeshProUGUI bossShieldHudText;
+    [SerializeField] private GameObject shieldReminderBanner;
+    [SerializeField] private Image shieldReminderBg;
+    [SerializeField] private DamageTypeBadgeUI shieldReminderBadge;
+    [SerializeField] private TextMeshProUGUI shieldReminderText;
+    [SerializeField] private GameObject firstShieldCardOverlay;
+    [SerializeField] private TextMeshProUGUI firstShieldCardText;
+    [SerializeField] private DamageTypeBadgeUI firstShieldCardBadge;
+    [SerializeField] private Transform firstShieldPortraitsRoot;
+    [SerializeField] private Button firstShieldGotItButton;
+
+    public bool IsShieldTutorialOpen => firstShieldCardOverlay != null && firstShieldCardOverlay.activeInHierarchy;
+    private float preTutorialTimeScale = 1f;
+    private bool pausedForShieldTutorial;
+    private Coroutine shieldReminderCoroutine;
+    private int lastTimerWhole = -1;
+    private float activeParSeconds = 45f;
+
     private UnitHealth trackedBossHealth;
     private Coroutine alertCoroutine;
     private Coroutine bossIntroCoroutine;
@@ -81,6 +105,10 @@ public class BattleHUDUI : MonoBehaviour {
 
         if (pauseButton != null) pauseButton.onClick.AddListener(OnPauseClicked);
         if (speedButton != null) speedButton.onClick.AddListener(OnSpeedClicked);
+        if (firstShieldGotItButton != null) firstShieldGotItButton.onClick.AddListener(DismissShieldTutorial);
+        if (firstShieldCardOverlay != null) firstShieldCardOverlay.SetActive(false);
+        if (bossShieldHudRow != null) bossShieldHudRow.SetActive(false);
+        if (shieldReminderBanner != null) shieldReminderBanner.SetActive(false);
     }
 
     private void EnsureStarThresholdTicks() {
@@ -147,6 +175,8 @@ public class BattleHUDUI : MonoBehaviour {
         EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
         EventBus.Subscribe<WaveStartedEvent>(HandleWaveStarted);
         EventBus.Subscribe<BossSpawnedEvent>(HandleBossSpawned);
+        EventBus.Subscribe<BossShieldChangedEvent>(HandleBossShieldChanged);
+        EventBus.Subscribe<BossShieldReminderEvent>(HandleBossShieldReminder);
 
         if (playerCave != null && playerCave.HealthComponent != null) {
             playerCave.HealthComponent.OnHealthChanged.AddListener(UpdatePlayerCaveHp);
@@ -160,6 +190,8 @@ public class BattleHUDUI : MonoBehaviour {
         EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
         EventBus.Unsubscribe<WaveStartedEvent>(HandleWaveStarted);
         EventBus.Unsubscribe<BossSpawnedEvent>(HandleBossSpawned);
+        EventBus.Unsubscribe<BossShieldChangedEvent>(HandleBossShieldChanged);
+        EventBus.Unsubscribe<BossShieldReminderEvent>(HandleBossShieldReminder);
 
         if (playerCave != null && playerCave.HealthComponent != null) {
             playerCave.HealthComponent.OnHealthChanged.RemoveListener(UpdatePlayerCaveHp);
@@ -186,6 +218,113 @@ public class BattleHUDUI : MonoBehaviour {
         if (progressRefreshTimer > 0f) return;
         progressRefreshTimer = 0.2f;
         RefreshWaveProgress();
+        RefreshTimerParDisplay();
+    }
+
+    private void RefreshTimerParDisplay() {
+        if (timerParText == null || waveManager == null) return;
+        float elapsed = waveManager.WaveElapsedTime;
+        int whole = Mathf.FloorToInt(elapsed);
+        if (whole == lastTimerWhole) return;
+        lastTimerWhole = whole;
+        string parStr = CampaignBalance.FormatTime(activeParSeconds);
+        string tStr = CampaignBalance.FormatTime(elapsed);
+        string color = elapsed <= activeParSeconds * CampaignBalance.ThreeStarParMultiplier
+            ? "#8CFFB0"
+            : (elapsed <= activeParSeconds * CampaignBalance.TwoStarParMultiplier ? "#FFE6A3" : "#FF9B8C");
+        timerParText.text = $"<color={color}>{tStr}</color> / PAR {parStr}";
+    }
+
+    private void HandleBossShieldChanged(BossShieldChangedEvent evt) {
+        if (bossShieldHudRow != null) {
+            bossShieldHudRow.SetActive(evt.active);
+            if (evt.active) {
+                if (bossShieldHudFill != null) {
+                    bossShieldHudFill.color = UIStyleTokens.BadgeColor(evt.requiredType);
+                    bossShieldHudFill.fillAmount = evt.maxHp > 0 ? Mathf.Clamp01((float)evt.currentHp / evt.maxHp) : 0f;
+                }
+                if (bossShieldHudBadge != null) {
+                    bossShieldHudBadge.SetDamageType(evt.requiredType, iconOnly: false);
+                }
+                if (bossShieldHudText != null) {
+                    bossShieldHudText.text = $"{evt.currentHp} / {evt.maxHp}";
+                }
+            }
+        }
+        if (!evt.active && shieldReminderBanner != null) {
+            if (shieldReminderCoroutine != null) { StopCoroutine(shieldReminderCoroutine); shieldReminderCoroutine = null; }
+            shieldReminderBanner.SetActive(false);
+        }
+        if (evt.justActivated && profileManager != null && !profileManager.BossShieldTutorialSeen) {
+            ShowFirstShieldTutorial(evt.requiredType);
+        }
+    }
+
+    private void HandleBossShieldReminder(BossShieldReminderEvent evt) {
+        if (shieldReminderBanner == null || shieldReminderText == null || !gameObject.activeInHierarchy) return;
+        if (shieldReminderCoroutine != null) StopCoroutine(shieldReminderCoroutine);
+        shieldReminderCoroutine = StartCoroutine(ShieldReminderRoutine(evt.requiredType));
+    }
+
+    private IEnumerator ShieldReminderRoutine(DamageType requiredType) {
+        if (shieldReminderBadge != null) shieldReminderBadge.SetDamageType(requiredType, iconOnly: true);
+        if (shieldReminderBg != null) shieldReminderBg.color = UIStyleTokens.BadgeColor(requiredType);
+        shieldReminderText.text = $"Deploy a {CampaignBalance.ShieldTypeFullName(requiredType)} troop!";
+        shieldReminderBanner.SetActive(true);
+        yield return new WaitForSecondsRealtime(3.2f);
+        if (shieldReminderBanner != null) shieldReminderBanner.SetActive(false);
+        shieldReminderCoroutine = null;
+    }
+
+    private void ShowFirstShieldTutorial(DamageType requiredType) {
+        if (firstShieldCardOverlay == null) return;
+        string colorName = CampaignBalance.ShieldColorName(requiredType);
+        string typeName = CampaignBalance.ShieldTypeFullName(requiredType);
+        if (firstShieldCardText != null) {
+            firstShieldCardText.text = $"Shield up! Only {colorName} ({typeName}) attacks break it.";
+        }
+        if (firstShieldCardBadge != null) {
+            firstShieldCardBadge.SetDamageType(requiredType, iconOnly: false);
+        }
+        if (firstShieldPortraitsRoot != null && profileManager != null) {
+            for (int i = firstShieldPortraitsRoot.childCount - 1; i >= 0; i--) {
+                Destroy(firstShieldPortraitsRoot.GetChild(i).gameObject);
+            }
+            foreach (var td in profileManager.GetTroopsSortedByUnlockOrder()) {
+                if (td == null || td.DamageType != requiredType || !profileManager.IsTroopUnlocked(td.TroopName)) continue;
+                var go = new GameObject($"Portrait_{td.TroopName}", typeof(RectTransform), typeof(Image));
+                go.layer = firstShieldPortraitsRoot.gameObject.layer;
+                var rt = go.GetComponent<RectTransform>();
+                rt.SetParent(firstShieldPortraitsRoot, false);
+                rt.sizeDelta = new Vector2(82f, 82f);
+                var img = go.GetComponent<Image>();
+                img.sprite = td.TroopIcon;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+            }
+        }
+        if (!pausedForShieldTutorial) {
+            preTutorialTimeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
+            pausedForShieldTutorial = true;
+            Time.timeScale = 0f;
+            if (gameManager != null && gameManager.CurrentState == GameState.WavePlaying) {
+                SetHudInteractable(false);
+            }
+        }
+        firstShieldCardOverlay.SetActive(true);
+        firstShieldCardOverlay.transform.SetAsLastSibling();
+    }
+
+    public void DismissShieldTutorial() {
+        if (firstShieldCardOverlay != null) firstShieldCardOverlay.SetActive(false);
+        profileManager?.MarkBossShieldTutorialSeen();
+        if (pausedForShieldTutorial) {
+            pausedForShieldTutorial = false;
+            if (gameManager == null || gameManager.CurrentState == GameState.WavePlaying) {
+                Time.timeScale = preTutorialTimeScale;
+                SetHudInteractable(true);
+            }
+        }
     }
 
     private void RefreshWaveProgress() {
@@ -233,6 +372,9 @@ public class BattleHUDUI : MonoBehaviour {
                 bossIntroCoroutine = null;
             }
             if (bossIntroBannerObject != null) bossIntroBannerObject.SetActive(false);
+            if (bossShieldHudRow != null) bossShieldHudRow.SetActive(false);
+            if (shieldReminderBanner != null) shieldReminderBanner.SetActive(false);
+            if (IsShieldTutorialOpen) DismissShieldTutorial();
         }
         RefreshControlLabels();
     }
@@ -282,8 +424,13 @@ public class BattleHUDUI : MonoBehaviour {
 
         lastFoesShown = -1;
         lastBossAliveShown = false;
+        lastTimerWhole = -1;
+        activeParSeconds = CampaignBalance.GetParSeconds(evt.waveNumber);
+        if (bossShieldHudRow != null) bossShieldHudRow.SetActive(false);
+        if (shieldReminderBanner != null) shieldReminderBanner.SetActive(false);
         if (waveProgressFill != null) waveProgressFill.fillAmount = 0f;
         progressRefreshTimer = 0f;
+        RefreshTimerParDisplay();
 
         RefreshControlLabels();
         ShowToast(evt.isBossWave ? $"BOSS WAVE {evt.waveNumber} INCOMING!" : evt.waveTitle.ToUpperInvariant(), 2.2f);

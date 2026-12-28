@@ -32,10 +32,24 @@ public class DamagePopupManager : MonoBehaviour {
         for (int i = 0; i < initialPoolSize; i++) pool.Enqueue(CreatePopup());
     }
 
-    private void OnEnable() => EventBus.Subscribe<UnitDamagedEvent>(HandleUnitDamaged);
-    private void OnDisable() => EventBus.Unsubscribe<UnitDamagedEvent>(HandleUnitDamaged);
+    private void OnEnable() {
+        EventBus.Subscribe<UnitDamagedEvent>(HandleUnitDamaged);
+        EventBus.Subscribe<BossShieldHitBlockedEvent>(HandleShieldHitBlocked);
+    }
+    private void OnDisable() {
+        EventBus.Unsubscribe<UnitDamagedEvent>(HandleUnitDamaged);
+        EventBus.Unsubscribe<BossShieldHitBlockedEvent>(HandleShieldHitBlocked);
+    }
+
+    private void HandleShieldHitBlocked(BossShieldHitBlockedEvent evt) {
+        if (activeCount >= maxActivePopups) return;
+        DamagePopup popup = pool.Count > 0 ? pool.Dequeue() : CreatePopup();
+        activeCount++;
+        popup.Setup("Blocked", evt.worldPosition, new Color32(0xB8, 0xBE, 0xC4, 0xFF), 0.92f, 0.95f, Random.Range(-0.22f, 0.22f), ReturnPopup);
+    }
 
     private void HandleUnitDamaged(UnitDamagedEvent evt) {
+        if (evt.isBlockedByShield || evt.damage <= 0) return;
         if (activeCount >= maxActivePopups) return;
 
         DamagePopup popup = pool.Count > 0 ? pool.Dequeue() : CreatePopup();

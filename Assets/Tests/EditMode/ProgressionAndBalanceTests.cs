@@ -33,11 +33,11 @@ namespace SiegeFront.Tests.EditMode {
             Assert.AreEqual(0.82f, CampaignBalance.GetEnemyHealthMultiplier(1), 0.001f);
             Assert.AreEqual(0.91f, CampaignBalance.GetEnemyDamageMultiplier(1), 0.001f);
 
-            // Wave 8 sawtooth peak (p=1.06, p_half=1.03)
+            // Wave 8 sawtooth peak (p=1.06, p_half=1.03) with EnemyHealthGrowthPerWave=0.017, EnemyDamageGrowthPerWave=0.010
             Assert.AreEqual(1.06f, CampaignBalance.GetLocalWavePressure(8), 0.001f);
             Assert.AreEqual(1.03f, CampaignBalance.GetSoftenedPressure(8), 0.001f);
-            Assert.AreEqual(1.1639f, CampaignBalance.GetEnemyHealthMultiplier(8), 0.005f);
-            Assert.AreEqual(1.0877f, CampaignBalance.GetEnemyDamageMultiplier(8), 0.005f);
+            Assert.AreEqual((1f + 7f * CampaignBalance.EnemyHealthGrowthPerWave) * 1.06f, CampaignBalance.GetEnemyHealthMultiplier(8), 0.005f);
+            Assert.AreEqual((1f + 7f * CampaignBalance.EnemyDamageGrowthPerWave) * 1.03f, CampaignBalance.GetEnemyDamageMultiplier(8), 0.005f);
 
             // Sawtooth dips: Wave 5 (0.84) < Wave 4 (1.00); Wave 11 (0.82) < Wave 10 (1.08)
             Assert.Less(CampaignBalance.GetEnemyHealthMultiplier(5), CampaignBalance.GetEnemyHealthMultiplier(4));
@@ -169,7 +169,7 @@ namespace SiegeFront.Tests.EditMode {
             Assert.AreEqual(800, CampaignBalance.GetEnemyStrongholdHp(1));
             Assert.AreEqual(4700, CampaignBalance.GetEnemyStrongholdHp(40));
             Assert.AreEqual(1.00f, CampaignBalance.GetWaveEnergyRegenMultiplier(1), 0.001f);
-            Assert.AreEqual(2.638f, CampaignBalance.GetWaveEnergyRegenMultiplier(40), 0.001f);
+            Assert.AreEqual(1f + 39f * CampaignBalance.EnergyRegenGrowthPerWave, CampaignBalance.GetWaveEnergyRegenMultiplier(40), 0.001f);
 
             // C3: No Heavy enemy spawns before t = 10s in any Chapter 4 non-boss wave (W31-39).
             for (int w = 31; w <= 39; w++) {
@@ -182,7 +182,7 @@ namespace SiegeFront.Tests.EditMode {
                 }
             }
 
-            // C3: Wave 36 exact base HP = 2340 and Slime King after 40% of schedule.
+            // C3: Wave 36 Balance Pass 2 tuned base HP = 2352 and Slime King after 40% of schedule.
             var w36 = AssetDatabase.LoadAssetAtPath<WaveData>("Assets/ScriptableObjects/WaveData/Wave36.asset");
             int w36Hp = 0;
             float w36MaxT = 0f, w36KingT = -1f;
@@ -191,10 +191,10 @@ namespace SiegeFront.Tests.EditMode {
                 if (s.spawnTime > w36MaxT) w36MaxT = s.spawnTime;
                 if (s.Data.TroopName == "slime_king") w36KingT = s.spawnTime;
             }
-            Assert.AreEqual(2340, w36Hp);
+            Assert.AreEqual(2352, w36Hp);
             Assert.Greater(w36KingT, w36MaxT * 0.40f);
 
-            // C3: Wave 38 exact base HP = 3040 and 2 Slime Kings spaced >= 15s apart.
+            // C3: Wave 38 Balance Pass 2 tuned base HP = 3498 and 2 Slime Kings spaced >= 15s apart.
             var w38 = AssetDatabase.LoadAssetAtPath<WaveData>("Assets/ScriptableObjects/WaveData/Wave38.asset");
             int w38Hp = 0;
             var kingTimes = new List<float>();
@@ -202,7 +202,7 @@ namespace SiegeFront.Tests.EditMode {
                 w38Hp += s.Data.MaxHealth;
                 if (s.Data.TroopName == "slime_king") kingTimes.Add(s.spawnTime);
             }
-            Assert.AreEqual(3040, w38Hp);
+            Assert.AreEqual(3498, w38Hp);
             Assert.AreEqual(2, kingTimes.Count);
             Assert.GreaterOrEqual(Mathf.Abs(kingTimes[1] - kingTimes[0]), 15f);
         }
@@ -365,6 +365,163 @@ namespace SiegeFront.Tests.EditMode {
                 Assert.IsTrue(seen.Add(BattlefieldThemeController.GetPalette(c).skyTop), $"Chapter {c} sky must be unique");
             }
             Assert.AreEqual(BattlefieldThemeController.GetPalette(3).skyTop, BattlefieldThemeController.GetPalette(99).skyTop);
+        }
+
+        private sealed class FakeBossController : MonoBehaviour, IBossController {
+            public bool IsActionBusy { get; set; }
+            public float MoveSpeed => 1.5f;
+            public float AbilityCooldown => 10f;
+            public float StopPositionX => -3f;
+            public float EngageRange => 2f;
+            public BossColorShield ColorShield => GetComponent<BossColorShield>();
+            public void SetMovingAnimation(bool isMoving) { }
+            public bool HasTroopTargetInRange() => false;
+            public void FaceLeftOrCombatTarget() { }
+            public void TickCombatAttack(float deltaTime) { }
+            public void TickSiegeAttack(float deltaTime) { }
+            public IState GetSpecialAbilityState() => null;
+            public void ChangeState(IState newState) { }
+            public void ForceDespawn() { }
+        }
+
+        [Test]
+        public void BossColorShield_ThresholdsClampWrongTypeRawDmgSlowdownStunAndReminders_Work() {
+            var go = new GameObject("TestShieldBoss");
+            cleanup.Add(go);
+            var fake = go.AddComponent<FakeBossController>();
+            var hp = go.AddComponent<UnitHealth>();
+            var sh = go.AddComponent<BossColorShield>();
+            hp.Initialize(1000);
+            sh.ConfigurePhasesForTesting(CampaignBalance.SlimeQueenShields, 1000, 10, "Slime Queen");
+
+            // Exact boss shield tables from spec
+            Assert.AreEqual(DamageType.Piercing, CampaignBalance.GetBossShieldPhases(10)[0].breakType);
+            Assert.AreEqual(DamageType.Slashing, CampaignBalance.GetBossShieldPhases(10)[1].breakType);
+            Assert.AreEqual(DamageType.Blunt, CampaignBalance.GetBossShieldPhases(20)[0].breakType);
+            Assert.AreEqual(DamageType.Slashing, CampaignBalance.GetBossShieldPhases(20)[1].breakType);
+            Assert.AreEqual(DamageType.Slashing, CampaignBalance.GetBossShieldPhases(30)[0].breakType);
+            Assert.AreEqual(DamageType.Blunt, CampaignBalance.GetBossShieldPhases(30)[1].breakType);
+            Assert.AreEqual(DamageType.Piercing, CampaignBalance.GetBossShieldPhases(40)[0].breakType);
+            Assert.AreEqual(DamageType.Blunt, CampaignBalance.GetBossShieldPhases(40)[1].breakType);
+
+            int blockedEvents = 0, reminders = 0;
+            void OnBlocked(BossShieldHitBlockedEvent _) => blockedEvents++;
+            void OnReminder(BossShieldReminderEvent _) => reminders++;
+            MyLib.Events.EventBus.Subscribe<BossShieldHitBlockedEvent>(OnBlocked);
+            MyLib.Events.EventBus.Subscribe<BossShieldReminderEvent>(OnReminder);
+
+            try {
+                // Excess damage cannot skip 66% threshold!
+                hp.DamageTakenTyped(999, 999, DamageType.Slashing, out bool blocked, out _);
+                Assert.IsFalse(blocked);
+                Assert.AreEqual(660, hp.CurrentHealth, "Boss HP must clamp exactly at 66% when phase 1 triggers");
+                Assert.IsTrue(sh.IsShieldActive);
+                Assert.AreEqual(DamageType.Piercing, sh.CurrentShieldType);
+                Assert.AreEqual(80, sh.MaxShieldHp, "Shield HP must be 8% of max HP");
+
+                // Slowdown rules while shielded
+                Assert.AreEqual(0.50f, sh.MoveSpeedMultiplier, 0.001f);
+                Assert.AreEqual(1.50f, sh.AttackCooldownMultiplier, 0.001f);
+                Assert.IsTrue(sh.ShouldPauseAbilities);
+
+                // Wrong-type hits deal 0 dmg & blocked event throttled <= 1/sec
+                hp.DamageTakenTyped(50, 75, DamageType.Slashing, out blocked, out _);
+                Assert.IsTrue(blocked);
+                hp.DamageTakenTyped(50, 75, DamageType.Blunt, out blocked, out _);
+                Assert.IsTrue(blocked);
+                Assert.AreEqual(660, hp.CurrentHealth);
+                Assert.AreEqual(80, sh.CurrentShieldHp);
+                Assert.AreEqual(1, blockedEvents, "Blocked feedback event must throttle to <= 1/s");
+
+                // No-progress reminder fires at 6s then repeats at 10s
+                sh.SimulateTick(6.1f);
+                Assert.AreEqual(1, reminders);
+                sh.SimulateTick(10.1f);
+                Assert.AreEqual(2, reminders);
+
+                // Matching type uses RAW damage (40 raw, even if armor-adjusted were 10!)
+                hp.DamageTakenTyped(40, 10, DamageType.Piercing, out blocked, out bool broke);
+                Assert.IsFalse(blocked);
+                Assert.IsFalse(broke);
+                Assert.AreEqual(40, sh.CurrentShieldHp);
+                Assert.AreEqual(660, hp.CurrentHealth);
+
+                hp.DamageTakenTyped(45, 10, DamageType.Piercing, out blocked, out broke);
+                Assert.IsTrue(broke);
+                Assert.IsFalse(sh.IsShieldActive);
+                Assert.AreEqual(660, hp.CurrentHealth, "Shield-break hit must not drop boss HP");
+                Assert.IsTrue(sh.IsStunned);
+                Assert.AreEqual(0f, sh.MoveSpeedMultiplier, 0.001f);
+                Assert.IsTrue(sh.ShouldPauseAbilities);
+
+                // After 1.5s stun, boss returns to normal
+                sh.SimulateTick(1.6f);
+                Assert.IsFalse(sh.IsStunned);
+                Assert.AreEqual(1f, sh.MoveSpeedMultiplier, 0.001f);
+                Assert.IsFalse(sh.ShouldPauseAbilities);
+
+                // Deferred activation when boss is mid-ability / airborne
+                fake.IsActionBusy = true;
+                hp.DamageTakenTyped(500, 500, DamageType.Slashing, out _, out _);
+                Assert.AreEqual(330, hp.CurrentHealth);
+                Assert.IsFalse(sh.IsShieldActive, "Shield must wait while boss action is busy");
+                Assert.IsTrue(sh.IsPendingActivation);
+                fake.IsActionBusy = false;
+                sh.SimulateTick(0.1f);
+                Assert.IsTrue(sh.IsShieldActive);
+                Assert.AreEqual(DamageType.Slashing, sh.CurrentShieldType);
+            } finally {
+                MyLib.Events.EventBus.Unsubscribe<BossShieldHitBlockedEvent>(OnBlocked);
+                MyLib.Events.EventBus.Unsubscribe<BossShieldReminderEvent>(OnReminder);
+            }
+        }
+
+        [Test]
+        public void RequiredShieldBreakerTroops_AreUnlockedBeforeEveryBoss_AndArmoryOrderMatchesSchedule() {
+            var go = new GameObject("BossUnlockCheck");
+            cleanup.Add(go);
+            var profile = go.AddComponent<PlayerProfileManager>();
+            profile.SetDatabase(LoadPlayerTroops());
+
+            var sorted = profile.GetTroopsSortedByUnlockOrder();
+            for (int i = 1; i < sorted.Count; i++) {
+                Assert.LessOrEqual(
+                    profile.GetUnlockWaveRequirement(sorted[i - 1].TroopName),
+                    profile.GetUnlockWaveRequirement(sorted[i].TroopName),
+                    "Armory list must be sorted by ascending unlock wave");
+            }
+            Assert.AreEqual("Man_Sword", sorted[0].TroopName);
+
+            foreach (int bossWave in new[] { 10, 20, 30, 40 }) {
+                int cleared = bossWave - 1;
+                foreach (var phase in CampaignBalance.GetBossShieldPhases(bossWave)) {
+                    bool hasUnlocked = sorted.Exists(td =>
+                        profile.GetUnlockWaveRequirement(td.TroopName) <= cleared &&
+                        td.DamageType == phase.breakType);
+                    Assert.IsTrue(hasUnlocked, $"Boss Wave {bossWave} requires {phase.breakType}, which must be unlocked by clearing Wave {cleared}");
+                }
+            }
+        }
+
+        [Test]
+        public void ClearTimeStarRule_AndBossShieldTutorialPersistence_Work() {
+            float par = CampaignBalance.GetParSeconds(1);
+            Assert.AreEqual(3, CampaignBalance.CalculateStars(0.85f, par * 1.25f, 1));
+            Assert.AreEqual(2, CampaignBalance.CalculateStars(0.85f, par * 1.26f, 1), "Over 1.25x par must cap at 2 stars");
+            Assert.AreEqual(2, CampaignBalance.CalculateStars(0.55f, par * 1.60f, 1));
+            Assert.AreEqual(1, CampaignBalance.CalculateStars(0.55f, par * 1.61f, 1), "Over 1.60x par must cap at 1 star");
+            Assert.AreEqual(1, CampaignBalance.CalculateStars(0.30f, par * 0.50f, 1));
+
+            // Legacy save defaults bossShieldTutorialSeen = false
+            File.WriteAllText(tempSavePath, "{\"wavesCleared\":9,\"selectedWave\":10,\"gold\":200,\"unlockedTroopNames\":[\"Man_Sword\"]}");
+            var go = new GameObject("LegacyShieldFlag");
+            cleanup.Add(go);
+            var profile = go.AddComponent<PlayerProfileManager>();
+            profile.SetDatabase(LoadPlayerTroops());
+            Assert.IsFalse(profile.BossShieldTutorialSeen);
+            profile.MarkBossShieldTutorialSeen();
+            SaveManager.FlushPendingSaves();
+            Assert.IsTrue(SaveManager.Load().bossShieldTutorialSeen);
         }
 
         private List<TroopData> LoadPlayerTroops() {

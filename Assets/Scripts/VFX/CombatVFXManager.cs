@@ -242,6 +242,7 @@ public class CombatVFXManager : MonoBehaviour {
 
     private void OnEnable() {
         EventBus.Subscribe<UnitDamagedEvent>(HandleUnitDamaged);
+        EventBus.Subscribe<BossShieldHitBlockedEvent>(HandleShieldHitBlocked);
         EventBus.Subscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Subscribe<SpecialAbilityTriggeredEvent>(HandleSpecialAbility);
         EventBus.Subscribe<UnitSpawnedEvent>(HandleUnitSpawned);
@@ -250,6 +251,7 @@ public class CombatVFXManager : MonoBehaviour {
 
     private void OnDisable() {
         EventBus.Unsubscribe<UnitDamagedEvent>(HandleUnitDamaged);
+        EventBus.Unsubscribe<BossShieldHitBlockedEvent>(HandleShieldHitBlocked);
         EventBus.Unsubscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Unsubscribe<SpecialAbilityTriggeredEvent>(HandleSpecialAbility);
         EventBus.Unsubscribe<UnitSpawnedEvent>(HandleUnitSpawned);
@@ -719,7 +721,15 @@ public class CombatVFXManager : MonoBehaviour {
         }
     }
 
+    private void HandleShieldHitBlocked(BossShieldHitBlockedEvent evt) {
+        if (resistClinkSprite == null) return;
+        SpawnSpriteTween(resistClinkSprite, evt.worldPosition, evt.worldPosition,
+            Vector3.one * 0.55f, Vector3.one * 1.10f,
+            new Color(1f, 1f, 1f, 0.94f), new Color(0.85f, 0.90f, 0.95f, 0f), Random.Range(-18f, 18f), 0f, 0.16f, CombatVfxBaseOrder + 8);
+    }
+
     private void HandleUnitDamaged(UnitDamagedEvent evt) {
+        if (evt.isBlockedByShield) return;
         bool isSuper = evt.multiplier > 1.1f;
         bool isOverpen = evt.multiplier > 0.78f && evt.multiplier < 0.85f && evt.damageType == DamageType.Piercing;
         bool isResisted = !isOverpen && evt.multiplier < 0.9f;

@@ -733,6 +733,7 @@ GameObject:
   - component: {fileID: 8020213622505733447}
   - component: {fileID: 8271364999911576331}
   - component: {fileID: 5779445946631500275}
+  - component: {fileID: 3811289274295584480}
   m_Layer: 8
   m_Name: GoblinKing
   m_TagString: Untagged
@@ -933,6 +934,31 @@ MonoBehaviour:
   engageRange: 2.25
   siegeInterval: 1.8
   siegeDamage: 45
+--- !u!114 &3811289274295584480
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7534552163487124178}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee60b93106f6c7e4d9a32e79caa7060d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SiegeFront.Runtime::BossColorShield
+  shieldFillSprite: {fileID: 21300000, guid: 8d45238315be5c442a5701fd77ab8349, type: 3}
+  shieldRimSprite: {fileID: 21300000, guid: bfd2a791472872e4cae69c5034a33ed5, type: 3}
+  shieldOutlineSprite: {fileID: 21300000, guid: dc134122c726e7a46a84158cc5c63ac9, type: 3}
+  stunStarsSprite: {fileID: 21300000, guid: 5729d37284b5f5044a57dff8bd07c11f, type: 3}
+  barBgSprite: {fileID: 21300000, guid: 7d6fc8c6a4b572041a749ab8ff2bf6e4, type: 3}
+  barFillSprite: {fileID: 21300000, guid: 7d6fc8c6a4b572041a749ab8ff2bf6e4, type: 3}
+  bluntIconSprite: {fileID: 21300000, guid: 9b894559444782e46a3d132e9fb35d2c, type: 3}
+  slashIconSprite: {fileID: 21300000, guid: 5c4158b50b00dc7488a39695fd5c5503, type: 3}
+  pierceIconSprite: {fileID: 21300000, guid: ac1ecfa3a672f9d48a2e9bb124926fd5, type: 3}
+  shellOffset: {x: 0, y: 1.02, z: 0}
+  shellScale: {x: 1.18, y: 1.18}
+  barOffset: {x: 0, y: 3.05, z: 0}
+  barWidth: 1.95
 --- !u!1 &7587195246102860360
 GameObject:
   m_ObjectHideFlags: 0

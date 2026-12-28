@@ -21,6 +21,9 @@ public class UnitHealth : MonoBehaviour, IHealth, IDamageable {
     public UnityEvent OnDeath => onDeath;
     public UnityEvent OnDamaged => onDamaged;
 
+    /// <summary>Optional boss shield hook: intercepts raw and post-armor damage before HP mutates.</summary>
+    public BossColorShield ShieldInterceptor { get; set; }
+
     public bool IsTargetable => this != null && !IsDead && gameObject.activeInHierarchy;
 
     private void Awake() {
@@ -37,13 +40,34 @@ public class UnitHealth : MonoBehaviour, IHealth, IDamageable {
     public void ResetHealth() {
         CurrentHealth = maxHealth;
         IsDead = false;
+        ShieldInterceptor?.ResetForMaxHealth(maxHealth);
         onHealthChanged?.Invoke(CurrentHealth, maxHealth);
     }
 
     public void DamageTaken(int damage) {
-        if (IsDead || damage <= 0) return;
+        ApplyDamageInternal(damage, damage, DamageType.Blunt, false, out _, out _);
+    }
 
-        CurrentHealth = Mathf.Max(0, CurrentHealth - damage);
+    /// <summary>Typed damage entry point used by TroopCombat so BossColorShield sees raw damage & damage type.</summary>
+    public int DamageTakenTyped(int rawDamage, int armorAdjustedDamage, DamageType damageType, out bool blockedByShield, out bool shieldJustBroken) {
+        return ApplyDamageInternal(rawDamage, armorAdjustedDamage, damageType, true, out blockedByShield, out shieldJustBroken);
+    }
+
+    private int ApplyDamageInternal(int rawDamage, int adjustedDamage, DamageType damageType, bool hasDamageType, out bool blockedByShield, out bool shieldJustBroken) {
+        blockedByShield = false;
+        shieldJustBroken = false;
+        if (IsDead) return 0;
+
+        int hpDamage = adjustedDamage;
+        if (ShieldInterceptor != null) {
+            hpDamage = ShieldInterceptor.InterceptDamage(CurrentHealth, maxHealth, rawDamage, adjustedDamage, damageType, hasDamageType, out blockedByShield, out shieldJustBroken);
+            if (blockedByShield) return 0;
+            if (hpDamage <= 0) return 0;
+        } else if (hpDamage <= 0) {
+            return 0;
+        }
+
+        CurrentHealth = Mathf.Max(0, CurrentHealth - hpDamage);
         onDamaged?.Invoke();
         onHealthChanged?.Invoke(CurrentHealth, maxHealth);
 
@@ -51,6 +75,7 @@ public class UnitHealth : MonoBehaviour, IHealth, IDamageable {
             IsDead = true;
             onDeath?.Invoke();
         }
+        return hpDamage;
     }
 
     public void Heal(int amount) {

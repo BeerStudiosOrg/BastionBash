@@ -42,7 +42,11 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
     public float AbilityCooldown => bossData != null ? bossData.AbilityCooldown : 15f;
     public float StopPositionX => BattlefieldBounds.GetBossStopPositionX(stopPositionX);
     public float EngageRange => engageRange;
+    public bool IsActionBusy => activeRoutine != null;
+    public BossColorShield ColorShield => colorShield;
     public UnitHealth HealthComponent => healthComponent;
+
+    private BossColorShield colorShield;
 
     private TroopPool skeletonPool;
     private readonly System.Collections.Generic.List<(TroopBrain unit, int generation)> livingSummons = new System.Collections.Generic.List<(TroopBrain, int)>(MaxLivingSkeletons);
@@ -82,6 +86,7 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
         if (animator == null) animator = GetComponent<Animator>();
         if (sortingGroup == null) sortingGroup = GetComponent<SortingGroup>();
         if (hitFlash == null) hitFlash = GetComponent<SpriteHitFlash>();
+        colorShield = GetComponent<BossColorShield>();
         bodyCollider = GetComponent<Collider2D>();
 
         visualsTransform = BossCombatHelper.ResolveAbilityVisualTransform(transform, visualsTransform);
@@ -244,8 +249,9 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
 
     private void Update() {
         if (!battleActive || (healthComponent != null && healthComponent.IsDead)) return;
-        if (siegeTimer > 0f && activeRoutine == null) {
-            siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime);
+        if (siegeTimer > 0f && activeRoutine == null && (colorShield == null || !colorShield.IsStunned)) {
+            float cdMult = colorShield != null ? colorShield.AttackCooldownMultiplier : 1f;
+            siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime / cdMult);
         }
 
         // Spec §2: continuous sine-wave vertical float (±0.08 wu) + ±3 deg cloak sway + independent orb bob
@@ -259,6 +265,10 @@ public class Necromancer : MonoBehaviour, IArmored, IBossController {
             staffOrb.localScale = baseOrbScale * pulse;
         }
 
+        if (colorShield != null && colorShield.IsStunned) {
+            SetMovingAnimation(false);
+            return;
+        }
         currentState?.Update();
     }
 

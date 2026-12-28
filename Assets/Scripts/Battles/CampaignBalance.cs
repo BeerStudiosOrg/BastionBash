@@ -10,8 +10,8 @@ using UnityEngine;
 public static class CampaignBalance {
     // Enemy units gain HP/damage as the campaign progresses so that upgraded troops stay challenged.
     // Wave 1 = 1.00x base, Wave 40 = ~1.55x HP / ~1.31x damage before localWavePressure.
-    public const float EnemyHealthGrowthPerWave = 0.014f;
-    public const float EnemyDamageGrowthPerWave = 0.008f;
+    public const float EnemyHealthGrowthPerWave = 0.017f;
+    public const float EnemyDamageGrowthPerWave = 0.010f;
 
     // 10-wave sawtooth pressure applied per chapter (index = localWave - 1).
     // Health takes full pressure; damage and spawn rate take softened half-swing.
@@ -44,16 +44,114 @@ public static class CampaignBalance {
 
     // Gentle per-wave energy regen scaling so Chapters 2-4 support mixed-army deployment against dense combined-arms waves.
     // W1 = 1.00x (2.5/s), W10 = 1.38x, W20 = 1.80x, W30 = 2.22x, W40 = 2.64x (~6.60/s before star perk).
-    public const float EnergyRegenGrowthPerWave = 0.042f;
+    public const float EnergyRegenGrowthPerWave = 0.036f;
 
     public static float GetWaveEnergyRegenMultiplier(int waveNumber) {
         return 1f + Mathf.Max(0, waveNumber - 1) * EnergyRegenGrowthPerWave;
     }
 
-    // Star thresholds measured on remaining citadel HP when the wave is won.
+    // Star thresholds measured on remaining citadel HP + clear time vs per-wave par (Balance Pass 2).
     public const float ThreeStarHealthRatio = 0.80f;
     public const float TwoStarHealthRatio = 0.50f;
+    public const float ThreeStarParMultiplier = 1.25f;
+    public const float TwoStarParMultiplier = 1.60f;
     public const int MaxStars = 3;
+
+    // Per-wave par seconds (index = waveNumber - 1), measured from Optimal bot median clear times (Balance Pass 2 final).
+    public static float[] WaveParSeconds = {
+        29f, 32f, 60f, 58f, 26f, 65f, 64f, 45f, 50f, 56f,
+        42f, 90f, 59f, 100f, 54f, 95f, 57f, 101f, 57f, 62f,
+        45f, 36f, 50f, 39f, 47f, 51f, 44f, 84f, 82f, 62f,
+        69f, 52f, 63f, 129f, 57f, 56f, 117f, 67f, 63f, 107f
+    };
+
+    public static float GetParSeconds(int waveNumber) {
+        if (WaveParSeconds == null || WaveParSeconds.Length == 0) return 45f;
+        int idx = Mathf.Clamp(waveNumber - 1, 0, WaveParSeconds.Length - 1);
+        return Mathf.Max(5f, WaveParSeconds[idx]);
+    }
+
+    public static void SetParSeconds(int waveNumber, float seconds) {
+        if (WaveParSeconds == null || waveNumber < 1 || waveNumber > WaveParSeconds.Length) return;
+        WaveParSeconds[waveNumber - 1] = Mathf.Max(5f, seconds);
+    }
+
+    public static string FormatTime(float seconds) {
+        int total = Mathf.Max(0, Mathf.RoundToInt(seconds));
+        return $"{total / 60}:{total % 60:00}";
+    }
+
+    public readonly struct BossShieldPhase {
+        public readonly float thresholdRatio;
+        public readonly DamageType breakType;
+        public BossShieldPhase(float thresholdRatio, DamageType breakType) {
+            this.thresholdRatio = thresholdRatio;
+            this.breakType = breakType;
+        }
+    }
+
+    public const float BossShieldHpFraction = 0.08f;
+    public const float BossShieldSpeedMultiplier = 0.50f;
+    public const float BossShieldAttackCooldownMultiplier = 1.50f;
+    public const float BossShieldBreakStunSeconds = 1.50f;
+    public const float BossShieldReminderInitialSeconds = 6.0f;
+    public const float BossShieldReminderRepeatSeconds = 10.0f;
+    public const float BossShieldBlockedFeedbackCooldown = 1.0f;
+
+    public static readonly BossShieldPhase[] SlimeQueenShields = {
+        new BossShieldPhase(0.66f, DamageType.Piercing), // Blue
+        new BossShieldPhase(0.33f, DamageType.Slashing)  // Red
+    };
+    public static readonly BossShieldPhase[] GoblinKingShields = {
+        new BossShieldPhase(0.66f, DamageType.Blunt),    // Orange
+        new BossShieldPhase(0.33f, DamageType.Slashing)  // Red
+    };
+    public static readonly BossShieldPhase[] NecromancerShields = {
+        new BossShieldPhase(0.66f, DamageType.Slashing), // Red
+        new BossShieldPhase(0.33f, DamageType.Blunt)     // Orange
+    };
+    public static readonly BossShieldPhase[] BoneTitanShields = {
+        new BossShieldPhase(0.66f, DamageType.Piercing), // Blue
+        new BossShieldPhase(0.33f, DamageType.Blunt)     // Orange
+    };
+
+    public static BossShieldPhase[] GetBossShieldPhases(int waveNumber) => waveNumber switch {
+        10 => SlimeQueenShields,
+        20 => GoblinKingShields,
+        30 => NecromancerShields,
+        40 => BoneTitanShields,
+        _ => System.Array.Empty<BossShieldPhase>()
+    };
+
+    public static BossShieldPhase[] GetBossShieldPhasesForName(string bossName) {
+        if (string.IsNullOrEmpty(bossName)) return System.Array.Empty<BossShieldPhase>();
+        string lower = bossName.ToLowerInvariant();
+        if (lower.Contains("slime")) return SlimeQueenShields;
+        if (lower.Contains("goblin")) return GoblinKingShields;
+        if (lower.Contains("necro")) return NecromancerShields;
+        if (lower.Contains("titan") || lower.Contains("bone")) return BoneTitanShields;
+        return System.Array.Empty<BossShieldPhase>();
+    }
+
+    public static string ShieldColorName(DamageType type) => type switch {
+        DamageType.Blunt => "Orange",
+        DamageType.Slashing => "Red",
+        _ => "Blue"
+    };
+
+    public static string ShieldTypeFullName(DamageType type) => type switch {
+        DamageType.Blunt => "Blunt",
+        DamageType.Slashing => "Slashing",
+        _ => "Piercing"
+    };
+
+    public static string ShieldTypeArticle(DamageType type) => "a";
+
+    public static string ShieldBadgeHexColor(DamageType type) => type switch {
+        DamageType.Blunt => "#A8550A",
+        DamageType.Slashing => "#AE2A22",
+        _ => "#1D608C"
+    };
 
     public const string Wave10SacrificeScoutNote =
         "Destroy the enemy cave early to cancel remaining minions and summon the Boss immediately—or hold back to build your army first.";
@@ -92,6 +190,14 @@ public static class CampaignBalance {
     public static int CalculateStars(float citadelHealthRatio) {
         if (citadelHealthRatio >= ThreeStarHealthRatio) return 3;
         if (citadelHealthRatio >= TwoStarHealthRatio) return 2;
+        return 1;
+    }
+
+    /// <summary>Balance Pass 2 star rule: HP AND clear time vs per-wave par.</summary>
+    public static int CalculateStars(float citadelHealthRatio, float clearSeconds, int waveNumber) {
+        float par = GetParSeconds(waveNumber);
+        if (citadelHealthRatio >= ThreeStarHealthRatio && clearSeconds <= par * ThreeStarParMultiplier + 0.001f) return 3;
+        if (citadelHealthRatio >= TwoStarHealthRatio && clearSeconds <= par * TwoStarParMultiplier + 0.001f) return 2;
         return 1;
     }
 

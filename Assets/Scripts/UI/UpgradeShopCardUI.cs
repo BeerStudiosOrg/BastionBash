@@ -18,6 +18,7 @@ public class UpgradeShopCardUI : MonoBehaviour {
     [SerializeField] private TextMeshProUGUI nameText;
     [SerializeField] private TextMeshProUGUI costText;
     [SerializeField] private TextMeshProUGUI levelText;
+    [SerializeField] private DamageTypeBadgeUI damageTypeBadge;
     [SerializeField] private GameObject lockOverlay;
     [SerializeField] private GameObject upgradeBadge;
     [SerializeField] private UIButtonJuice cardJuice;
@@ -67,6 +68,10 @@ public class UpgradeShopCardUI : MonoBehaviour {
 
         if (nameText != null) nameText.text = TroopDisplay.FormatName(troopData.TroopName);
         if (costText != null) costText.text = troopData.Cost.ToString();
+        if (damageTypeBadge != null) {
+            damageTypeBadge.gameObject.SetActive(true);
+            damageTypeBadge.SetDamageType(troopData.DamageType, iconOnly: false);
+        }
 
         bool canAffordAction;
         if (!unlocked) {

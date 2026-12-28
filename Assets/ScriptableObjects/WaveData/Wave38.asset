@@ -23,7 +23,7 @@ MonoBehaviour:
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
     spawnTime: 5.4
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
-    spawnTime: 7
+    spawnTime: 7.0
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
     spawnTime: 8.6
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
@@ -31,7 +31,9 @@ MonoBehaviour:
   - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
     spawnTime: 11.8
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
-    spawnTime: 14
+    spawnTime: 14.0
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 15.0
   - Data: {fileID: 11400000, guid: c84a4070b627a314ba613051f2de7151, type: 2}
     spawnTime: 16.5
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
@@ -39,7 +41,9 @@ MonoBehaviour:
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
     spawnTime: 21.8
   - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
-    spawnTime: 24
+    spawnTime: 22.0
+  - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
+    spawnTime: 24.0
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
     spawnTime: 26.8
   - Data: {fileID: 11400000, guid: 3f7f2024df7b55947a18c03572f0519e, type: 2}
@@ -49,7 +53,7 @@ MonoBehaviour:
   - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
     spawnTime: 34.4
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
-    spawnTime: 37
+    spawnTime: 37.0
   - Data: {fileID: 11400000, guid: c84a4070b627a314ba613051f2de7151, type: 2}
     spawnTime: 40.5
   isBossWave: 0

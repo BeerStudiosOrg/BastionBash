@@ -163,11 +163,12 @@ public class TroopCombat : MonoBehaviour {
 
         attackTimer -= deltaTime;
         if (attackTimer <= 0f) {
-            int finalDamage = attackDamage.Value;
+            int rawDamage = attackDamage.Value;
+            int finalDamage = rawDamage;
             float multiplier = 1f;
 
             if (currentTarget is IArmored armoredTarget && IsAliveUnityInterface(armoredTarget)) {
-                finalDamage = CombatCalculator.CalculateDamage(finalDamage, myDamageType, armoredTarget.Armor, out multiplier);
+                finalDamage = CombatCalculator.CalculateDamage(rawDamage, myDamageType, armoredTarget.Armor, out multiplier);
             }
 
             Vector3 hitPos = currentTargetCollider != null
@@ -177,8 +178,23 @@ public class TroopCombat : MonoBehaviour {
             SpriteHitFlash targetFlash = currentTargetCollider != null ? currentTargetCollider.GetComponent<SpriteHitFlash>() : null;
             Faction targetFaction = attackerFaction == Faction.Player ? Faction.Enemy : Faction.Player;
 
-            currentTarget.DamageTaken(finalDamage);
-            attackTimer = attackCooldown.Value;
+            bool blockedByShield = false;
+            int reportedDamage = finalDamage;
+            if (currentTarget is UnitHealth unitHealth) {
+                bool hadShield = unitHealth.ShieldInterceptor != null && unitHealth.ShieldInterceptor.IsShieldActive;
+                int applied = unitHealth.DamageTakenTyped(rawDamage, finalDamage, myDamageType, out blockedByShield, out bool broke);
+                if (blockedByShield) {
+                    reportedDamage = 0;
+                } else if (hadShield || broke) {
+                    reportedDamage = rawDamage; // Show shield hit damage (unmodified by armor).
+                    multiplier = 1f;
+                } else {
+                    reportedDamage = applied;
+                }
+            } else {
+                currentTarget.DamageTaken(finalDamage);
+            }
+            attackTimer = Mathf.Max(0f, attackTimer + attackCooldown.Value);
 
             OnAttackExecuted?.Invoke();
             EventBus.Publish(new UnitAttackedEvent {
@@ -193,11 +209,12 @@ public class TroopCombat : MonoBehaviour {
             EventBus.Publish(new UnitDamagedEvent {
                 targetFaction = targetFaction,
                 worldPosition = hitPos + Vector3.up * 0.7f,
-                damage = finalDamage,
+                damage = reportedDamage,
                 multiplier = multiplier,
                 damageType = myDamageType,
                 isCave = targetIsCave,
-                targetHitFlash = targetFlash
+                isBlockedByShield = blockedByShield,
+                targetHitFlash = blockedByShield ? null : targetFlash
             });
         }
     }

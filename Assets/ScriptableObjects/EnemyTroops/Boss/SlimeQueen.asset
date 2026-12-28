@@ -15,7 +15,7 @@ MonoBehaviour:
   bossName: Slime Queen
   armorType: 1
   maxHealth: 1150
-  moveSpeed: 1.5
+  moveSpeed: 1.25
   abilityCooldown: 12
-  abilityDamage: 35
+  abilityDamage: 24
   abilityRadius: 3.5

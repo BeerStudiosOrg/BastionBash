@@ -38,15 +38,19 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
     [SerializeField] private float stopPositionX = BattlefieldBounds.DefaultBossStopX;
     [SerializeField] private float engageRange = 2.25f;
     [SerializeField] private float siegeInterval = 1.8f;
-    [SerializeField] private int siegeDamage = 45;
+    [SerializeField] private int siegeDamage = 24;
 
     public ArmorType Armor => bossData != null ? bossData.ArmorType : ArmorType.Heavy;
     public float MoveSpeed => bossData != null ? bossData.MoveSpeed : 2.0f;
     public float AbilityCooldown => bossData != null ? bossData.AbilityCooldown : 10f;
     public float StopPositionX => BattlefieldBounds.GetBossStopPositionX(stopPositionX);
     public float EngageRange => engageRange;
+    public bool IsActionBusy => activeRoutine != null;
+    public BossColorShield ColorShield => colorShield;
     public float buffRadius => bossData != null ? bossData.AbilityRadius : 5f;
     public UnitHealth HealthComponent => healthComponent;
+
+    private BossColorShield colorShield;
 
     private TroopPool runnerPool;
     private IState currentState;
@@ -75,6 +79,7 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
         if (animator == null) animator = GetComponent<Animator>();
         if (sortingGroup == null) sortingGroup = GetComponent<SortingGroup>();
         if (hitFlash == null) hitFlash = GetComponent<SpriteHitFlash>();
+        colorShield = GetComponent<BossColorShield>();
         bodyCollider = GetComponent<Collider2D>();
 
         visualsTransform = BossCombatHelper.ResolveAbilityVisualTransform(transform, visualsTransform);
@@ -255,8 +260,9 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
 
     private void Update() {
         if (!battleActive || (healthComponent != null && healthComponent.IsDead)) return;
-        if (siegeTimer > 0f && activeRoutine == null) {
-            siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime);
+        if (siegeTimer > 0f && activeRoutine == null && (colorShield == null || !colorShield.IsStunned)) {
+            float cdMult = colorShield != null ? colorShield.AttackCooldownMultiplier : 1f;
+            siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime / cdMult);
         }
 
         if (activeRoutine == null) {
@@ -276,6 +282,10 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
             if (capeBack != null) capeBack.localRotation = Quaternion.Euler(0f, 0f, w * (isMovingFlag ? 10f : 4f));
         }
 
+        if (colorShield != null && colorShield.IsStunned) {
+            SetMovingAnimation(false);
+            return;
+        }
         currentState?.Update();
     }
 
@@ -350,12 +360,12 @@ public class GoblinKing : MonoBehaviour, IArmored, IBossController {
     }
 
     public void ExecuteHornBuffAndSpawn() {
-        // 1. Spawn 3 Fast Runners ahead of the King
+        // 1. Spawn 2 Fast Runners ahead of the King
         if (runnerPool != null) {
             BattlefieldBounds.GetLaneXBounds(out float minX, out float maxX);
             BattlefieldBounds.GetLaneYBounds(out float minY, out float maxY);
 
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 2; i++) {
                 TroopBrain runner = runnerPool.Get();
                 if (runner == null) continue;
 

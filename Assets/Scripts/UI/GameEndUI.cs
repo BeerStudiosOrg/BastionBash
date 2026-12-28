@@ -47,6 +47,7 @@ public class GameEndUI : MonoBehaviour {
     [Header("Defeat Controls")]
     [SerializeField] private TextMeshProUGUI defeatSummaryText;
     [SerializeField] private Image defeatCounterIcon;
+    [SerializeField] private DamageTypeBadgeUI defeatCounterBadge;
     [SerializeField] private TextMeshProUGUI defeatTipText;
     [SerializeField] private Sprite slashIconSprite;
     [SerializeField] private Sprite pierceIconSprite;
@@ -325,7 +326,13 @@ public class GameEndUI : MonoBehaviour {
         WaveData waveData = waveManager != null ? waveManager.GetWaveData(latestReward.waveNumber) : null;
         DamageType recommended = DamageType.Slashing;
         string tipText;
-        if (waveData != null) {
+        bool shieldHeld = gameManager != null && gameManager.LastDefeatShieldActive;
+        if (shieldHeld) {
+            DamageType reqType = gameManager.LastDefeatShieldType;
+            recommended = reqType;
+            recommendedCounterTroop = UpgradeShopUI.FindBestRecommendedTroopName(profileManager, reqType);
+            tipText = $"The shield held. Bring a <color={CampaignBalance.ShieldBadgeHexColor(reqType)}>{CampaignBalance.ShieldTypeFullName(reqType)}</color> troop.";
+        } else if (waveData != null) {
             CampaignBalance.ScoutSummary scout = CampaignBalance.Scout(waveData);
             recommended = scout.recommendedDamage;
             recommendedCounterTroop = UpgradeShopUI.FindBestRecommendedTroopName(profileManager, recommended);
@@ -335,7 +342,11 @@ public class GameEndUI : MonoBehaviour {
             tipText = "Upgrade warriors in the Armory or counter enemy armor!";
         }
 
-        if (defeatCounterIcon != null) {
+        if (defeatCounterBadge != null) {
+            defeatCounterBadge.gameObject.SetActive(true);
+            defeatCounterBadge.SetDamageType(recommended, iconOnly: false);
+            if (defeatCounterIcon != null) defeatCounterIcon.gameObject.SetActive(false);
+        } else if (defeatCounterIcon != null) {
             defeatCounterIcon.sprite = recommended switch {
                 DamageType.Blunt => bluntIconSprite,
                 DamageType.Slashing => slashIconSprite,
@@ -372,13 +383,25 @@ public class GameEndUI : MonoBehaviour {
             if (chipValues[0] != null) chipValues[0].text = stats.enemiesSlain.ToString();
             if (chipValues[1] != null) chipValues[1].text = stats.troopsDeployed.ToString();
             if (chipValues[2] != null) chipValues[2].text = stats.troopsLost.ToString();
-            if (chipValues[3] != null) chipValues[3].text = stats.FormattedTime;
+            if (chipValues[3] != null) {
+                float par = gameManager != null && gameManager.LastWaveParSeconds > 0f
+                    ? gameManager.LastWaveParSeconds
+                    : CampaignBalance.GetParSeconds(latestReward.waveNumber);
+                chipValues[3].textWrappingMode = TextWrappingModes.NoWrap;
+                chipValues[3].enableAutoSizing = true;
+                chipValues[3].fontSizeMin = 10f;
+                chipValues[3].fontSizeMax = 17f;
+                chipValues[3].text = $"{stats.FormattedTime} / {CampaignBalance.FormatTime(par)}";
+            }
         }
         if (legacyStatsText != null) {
+            float par = gameManager != null && gameManager.LastWaveParSeconds > 0f
+                ? gameManager.LastWaveParSeconds
+                : CampaignBalance.GetParSeconds(latestReward.waveNumber);
             legacyStatsText.text = $"<color=#5E4533>SLAIN</color> <color=#332117>{stats.enemiesSlain}</color>    " +
                                    $"<color=#5E4533>DEPLOYED</color> <color=#332117>{stats.troopsDeployed}</color>    " +
                                    $"<color=#5E4533>LOST</color> <color=#332117>{stats.troopsLost}</color>    " +
-                                   $"<color=#5E4533>TIME</color> <color=#332117>{stats.FormattedTime}</color>";
+                                   $"<color=#5E4533>TIME</color> <color=#332117>{stats.FormattedTime} (PAR {CampaignBalance.FormatTime(par)})</color>";
         }
     }
 

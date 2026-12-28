@@ -6,6 +6,8 @@ public interface IBossController {
     float AbilityCooldown { get; }
     float StopPositionX { get; }
     float EngageRange { get; }
+    bool IsActionBusy { get; }
+    BossColorShield ColorShield { get; }
 
     void ChangeState(IState newState);
     IState GetSpecialAbilityState();

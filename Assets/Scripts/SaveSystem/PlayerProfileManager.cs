@@ -77,6 +77,9 @@ public class PlayerProfileManager : MonoBehaviour {
     public bool TutorialSeen {
         get { EnsureInitialized(); return savedData.tutorialSeen; }
     }
+    public bool BossShieldTutorialSeen {
+        get { EnsureInitialized(); return savedData.bossShieldTutorialSeen; }
+    }
     public int TotalStars {
         get {
             EnsureInitialized();
@@ -161,6 +164,30 @@ public class PlayerProfileManager : MonoBehaviour {
         if (savedData.tutorialSeen) return;
         savedData.tutorialSeen = true;
         SaveManager.SaveAsync(savedData);
+    }
+
+    public void MarkBossShieldTutorialSeen() {
+        EnsureInitialized();
+        if (savedData.bossShieldTutorialSeen) return;
+        savedData.bossShieldTutorialSeen = true;
+        SaveManager.SaveAsync(savedData);
+    }
+
+    /// <summary>Returns all roster troops sorted by unlock wave from UnlockSchedule (earliest first), keeping locked troops in order.</summary>
+    public List<TroopData> GetTroopsSortedByUnlockOrder() {
+        EnsureInitialized();
+        var sorted = new List<TroopData>(allAvailableTroops.Count);
+        for (int i = 0; i < allAvailableTroops.Count; i++) {
+            if (allAvailableTroops[i] != null) sorted.Add(allAvailableTroops[i]);
+        }
+        sorted.Sort((a, b) => {
+            int cmp = GetUnlockWaveRequirement(a.TroopName).CompareTo(GetUnlockWaveRequirement(b.TroopName));
+            if (cmp != 0) return cmp;
+            cmp = a.Cost.CompareTo(b.Cost);
+            if (cmp != 0) return cmp;
+            return string.Compare(a.TroopName, b.TroopName, System.StringComparison.Ordinal);
+        });
+        return sorted;
     }
 
     /// <summary>Returns the number of stars newly earned above the previous best.</summary>

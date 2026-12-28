@@ -21,17 +21,22 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
 
     [Header("Blueprint V2 Icon & Charge Feedback")]
     [SerializeField] private Image damageTypeIcon;
+    [SerializeField] private DamageTypeBadgeUI damageTypeBadge;
     [SerializeField] private Sprite slashIconSprite;
     [SerializeField] private Sprite pierceIconSprite;
     [SerializeField] private Sprite bluntIconSprite;
     [SerializeField] private Image energyChargeWipe;
     [SerializeField] private Image affordGlowImage;
+    [SerializeField] private Image shieldPulseOutline;
 
     private TroopData myData;
     private float exactEnergy;
     private int currentEnergy = int.MaxValue;
     private bool wasAffordable;
     private float glowFlashTimer;
+    private bool shieldMatchActive;
+    private DamageType shieldMatchType;
+    private float shieldPulsePhase;
 
     private void Awake() {
         if (myButton == null) myButton = GetComponent<Button>();
@@ -47,6 +52,8 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
             myButton.onClick.AddListener(OnButtonClicked);
         }
         EventBus.Subscribe<EnergyWholeChangedEvent>(HandleEnergyChanged);
+        EventBus.Subscribe<BossShieldChangedEvent>(HandleBossShieldChanged);
+        EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
     }
 
     private void OnDisable() {
@@ -54,6 +61,23 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
             myButton.onClick.RemoveListener(OnButtonClicked);
         }
         EventBus.Unsubscribe<EnergyWholeChangedEvent>(HandleEnergyChanged);
+        EventBus.Unsubscribe<BossShieldChangedEvent>(HandleBossShieldChanged);
+        EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
+    }
+
+    private void HandleBossShieldChanged(BossShieldChangedEvent evt) {
+        shieldMatchActive = evt.active && myData != null && myData.DamageType == evt.requiredType;
+        shieldMatchType = evt.requiredType;
+        if (!shieldMatchActive && shieldPulseOutline != null) {
+            shieldPulseOutline.gameObject.SetActive(false);
+        }
+    }
+
+    private void HandleGameStateChanged(GameStateChangedEvent evt) {
+        if (evt.state == GameState.MainMenu || evt.state == GameState.WaveWin || evt.state == GameState.WaveLost) {
+            shieldMatchActive = false;
+            if (shieldPulseOutline != null) shieldPulseOutline.gameObject.SetActive(false);
+        }
     }
 
     public void Initialize(TroopData data, int upgradeLevel = 1, int initialWholeEnergy = 0) {
@@ -72,7 +96,11 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
             iconImage.sprite = myData.TroopIcon;
             iconImage.preserveAspect = true;
         }
-        if (damageTypeIcon != null) {
+        if (damageTypeBadge != null) {
+            damageTypeBadge.SetDamageType(myData.DamageType, iconOnly: true);
+            damageTypeBadge.gameObject.SetActive(true);
+            if (damageTypeIcon != null) damageTypeIcon.enabled = false;
+        } else if (damageTypeIcon != null) {
             Sprite s = myData.DamageType switch {
                 DamageType.Blunt => bluntIconSprite,
                 DamageType.Slashing => slashIconSprite,
@@ -83,6 +111,17 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
                 damageTypeIcon.preserveAspect = true;
                 damageTypeIcon.enabled = true;
             }
+        }
+        if (BossColorShield.TryGetActiveShield(out DamageType activeReq) && myData.DamageType == activeReq) {
+            shieldMatchActive = true;
+            shieldMatchType = activeReq;
+            if (shieldPulseOutline != null) {
+                shieldPulseOutline.color = UIStyleTokens.BadgeColor(activeReq);
+                shieldPulseOutline.gameObject.SetActive(true);
+            }
+        } else {
+            shieldMatchActive = false;
+            if (shieldPulseOutline != null) shieldPulseOutline.gameObject.SetActive(false);
         }
         if (affordGlowImage != null) affordGlowImage.color = new Color(1f, 0.88f, 0.40f, 0f);
 
@@ -116,6 +155,14 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
             float t = glowFlashTimer / 0.36f;
             float alpha = Mathf.Sin(t * Mathf.PI) * 0.85f;
             affordGlowImage.color = new Color(1f, 0.88f, 0.40f, alpha);
+        }
+        if (shieldMatchActive && shieldPulseOutline != null) {
+            if (!shieldPulseOutline.gameObject.activeSelf) shieldPulseOutline.gameObject.SetActive(true);
+            shieldPulsePhase += Time.unscaledDeltaTime * 6.5f;
+            float s = 0.5f + 0.5f * Mathf.Sin(shieldPulsePhase);
+            Color bc = UIStyleTokens.BadgeColor(shieldMatchType);
+            shieldPulseOutline.color = new Color(bc.r, bc.g, bc.b, Mathf.Lerp(0.72f, 1f, s));
+            shieldPulseOutline.transform.localScale = Vector3.one * Mathf.Lerp(1.00f, 1.055f, s);
         }
     }
 

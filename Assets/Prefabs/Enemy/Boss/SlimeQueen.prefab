@@ -696,6 +696,7 @@ GameObject:
   - component: {fileID: 3541224914192994132}
   - component: {fileID: 701332984412688557}
   - component: {fileID: 4302853894382067932}
+  - component: {fileID: 7152713042548778801}
   m_Layer: 8
   m_Name: SlimeQueen
   m_TagString: Untagged
@@ -892,6 +893,31 @@ MonoBehaviour:
   engageRange: 2.25
   siegeInterval: 2
   siegeDamage: 35
+--- !u!114 &7152713042548778801
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7044120624911891796}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee60b93106f6c7e4d9a32e79caa7060d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SiegeFront.Runtime::BossColorShield
+  shieldFillSprite: {fileID: 21300000, guid: 8d45238315be5c442a5701fd77ab8349, type: 3}
+  shieldRimSprite: {fileID: 21300000, guid: bfd2a791472872e4cae69c5034a33ed5, type: 3}
+  shieldOutlineSprite: {fileID: 21300000, guid: dc134122c726e7a46a84158cc5c63ac9, type: 3}
+  stunStarsSprite: {fileID: 21300000, guid: 5729d37284b5f5044a57dff8bd07c11f, type: 3}
+  barBgSprite: {fileID: 21300000, guid: 7d6fc8c6a4b572041a749ab8ff2bf6e4, type: 3}
+  barFillSprite: {fileID: 21300000, guid: 7d6fc8c6a4b572041a749ab8ff2bf6e4, type: 3}
+  bluntIconSprite: {fileID: 21300000, guid: 9b894559444782e46a3d132e9fb35d2c, type: 3}
+  slashIconSprite: {fileID: 21300000, guid: 5c4158b50b00dc7488a39695fd5c5503, type: 3}
+  pierceIconSprite: {fileID: 21300000, guid: ac1ecfa3a672f9d48a2e9bb124926fd5, type: 3}
+  shellOffset: {x: 0, y: 0.9, z: 0}
+  shellScale: {x: 1.12, y: 1.12}
+  barOffset: {x: 0, y: 2.75, z: 0}
+  barWidth: 1.95
 --- !u!1 &7338170239824337079
 GameObject:
   m_ObjectHideFlags: 0

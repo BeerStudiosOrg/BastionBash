@@ -66,7 +66,7 @@ namespace SiegeFront.Tests.PlayMode {
             StringAssert.Contains("/ 120", totalStars.text);
 
             // Counters must ALWAYS be visible on a brand-new save (no ??? lock gate).
-            Assert.IsTrue(FindInScene("CounterDmgIcon").activeInHierarchy, "Counter icon must always be visible");
+            Assert.IsTrue(FindInScene("CounterDmgBadge").activeInHierarchy, "Shared counter damage badge must always be visible");
             Assert.IsFalse(FindInScene("CounterLockedBadge").activeInHierarchy, "Locked counter badge must stay hidden");
 
             // Next wave arrow on MainMenu WaveSelectorCard must be greyed out / disabled on Wave 1 before clearing Wave 1
@@ -262,6 +262,57 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.LessOrEqual(necro.LivingSummonCount, 8);
             necro.ExecuteSummon();
             Assert.AreEqual(8, necro.LivingSummonCount, "Dead skeletons must free room under the cap of 8");
+        }
+
+        [UnityTest]
+        public IEnumerator FirstBossShield_PausesWithWoodenCardOnce_ShowsPulse_AndDefeatShieldMessage() {
+            yield return LoadGameSceneFresh();
+
+            var gm = UnityEngine.Object.FindAnyObjectByType<GameManager>();
+            var wm = UnityEngine.Object.FindAnyObjectByType<WaveManager>();
+            var profile = UnityEngine.Object.FindAnyObjectByType<PlayerProfileManager>();
+            var hud = UnityEngine.Object.FindAnyObjectByType<BattleHUDUI>();
+            Assert.IsNotNull(hud);
+            Assert.IsFalse(profile.BossShieldTutorialSeen);
+
+            gm.StartWave(10);
+            yield return null;
+            wm.PlayerCave.HealthComponent.Initialize(999999);
+            wm.EnemyCave.HealthComponent.DamageTaken(999999);
+
+            float wait = 4f;
+            Time.timeScale = 6f;
+            while (wm.ActiveBossShield == null && wait > 0f) {
+                wait -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            Assert.IsNotNull(wm.ActiveBossShield, "Slime Queen must attach BossColorShield on Wave 10");
+
+            // Trigger 66% Blue (Piercing) shield
+            var bossHp = wm.ActiveBossShield.GetComponent<UnitHealth>();
+            bossHp.DamageTakenTyped(999, 999, DamageType.Slashing, out _, out _);
+            yield return null;
+
+            Assert.IsTrue(wm.ActiveBossShield.IsShieldActive);
+            Assert.AreEqual(DamageType.Piercing, wm.ActiveBossShield.CurrentShieldType);
+            Assert.IsTrue(hud.IsShieldTutorialOpen, "First shield ever must open the wooden tutorial card");
+            Assert.AreEqual(0f, Time.timeScale, 0.001f, "First shield card must pause battle");
+
+            hud.DismissShieldTutorial();
+            yield return null;
+            Assert.IsFalse(hud.IsShieldTutorialOpen);
+            Assert.Greater(Time.timeScale, 0f, "Got it must resume battle");
+            Assert.IsTrue(profile.BossShieldTutorialSeen, "Dismissing card must persist flag once per save");
+
+            // Defeat while shield is active must report exact shield-held message
+            wm.PlayerCave.HealthComponent.DamageTaken(9999999);
+            yield return null;
+            Assert.AreEqual(GameState.WaveLost, gm.CurrentState);
+            var tip = FindInScene("DefeatTipText")?.GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.IsNotNull(tip);
+            StringAssert.Contains("The shield held. Bring a", tip.text);
+            StringAssert.Contains("Piercing", tip.text);
         }
 
         private static GameObject FindInScene(string objectName) {

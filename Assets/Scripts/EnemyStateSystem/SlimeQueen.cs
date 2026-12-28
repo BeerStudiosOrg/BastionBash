@@ -34,16 +34,20 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
     [SerializeField] private float stopPositionX = BattlefieldBounds.DefaultBossStopX;
     [SerializeField] private float engageRange = 2.25f;
     [SerializeField] private float siegeInterval = 2.0f;
-    [SerializeField] private int siegeDamage = 35;
+    [SerializeField] private int siegeDamage = 22;
 
     public ArmorType Armor => bossData != null ? bossData.ArmorType : ArmorType.Light;
     public float MoveSpeed => bossData != null ? bossData.MoveSpeed : 1.5f;
     public float AbilityCooldown => bossData != null ? bossData.AbilityCooldown : 12f;
     public float StopPositionX => BattlefieldBounds.GetBossStopPositionX(stopPositionX);
     public float EngageRange => engageRange;
+    public bool IsActionBusy => activeRoutine != null;
+    public BossColorShield ColorShield => colorShield;
     public int jumpDamage => bossData != null ? bossData.AbilityDamage : 50;
     public float jumpAoERadius => bossData != null ? bossData.AbilityRadius : 3.5f;
     public UnitHealth HealthComponent => healthComponent;
+
+    private BossColorShield colorShield;
 
     private TroopPool smallSlimePool;
     private IState currentState;
@@ -72,6 +76,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
         if (animator == null) animator = GetComponent<Animator>();
         if (sortingGroup == null) sortingGroup = GetComponent<SortingGroup>();
         if (hitFlash == null) hitFlash = GetComponent<SpriteHitFlash>();
+        colorShield = GetComponent<BossColorShield>();
         bodyCollider = GetComponent<Collider2D>();
 
         visualsTransform = BossCombatHelper.ResolveAbilityVisualTransform(transform, visualsTransform);
@@ -391,8 +396,9 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
 
     private void Update() {
         if (!battleActive || (healthComponent != null && healthComponent.IsDead)) return;
-        if (siegeTimer > 0f && activeRoutine == null) {
-            siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime);
+        if (siegeTimer > 0f && activeRoutine == null && (colorShield == null || !colorShield.IsStunned)) {
+            float cdMult = colorShield != null ? colorShield.AttackCooldownMultiplier : 1f;
+            siegeTimer = Mathf.Max(0f, siegeTimer - Time.deltaTime / cdMult);
         }
 
         // Sine-driven bouncy idle/march cycle with damped Crown lag (0.06s) per §2
@@ -420,6 +426,10 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
             }
         }
 
+        if (colorShield != null && colorShield.IsStunned) {
+            SetMovingAnimation(false);
+            return;
+        }
         currentState?.Update();
     }
 
@@ -458,14 +468,14 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
             animator.SetBool(AnimIsDead, true);
         }
 
-        const int slimesToSpawn = 10;
+        const int slimesToSpawn = 5;
         const float spreadRadiusX = 1.6f;
         const float spreadRadiusY = 0.28f;
         float angleStep = 360f / slimesToSpawn;
         BattlefieldBounds.GetLaneXBounds(out float minX, out float maxX);
         BattlefieldBounds.GetLaneYBounds(out float minY, out float maxY);
 
-        // Spawn 10 small slimes immediately (so WaveWin wait & tests stay deterministic) + parabolic burst VFX!
+        // Spawn 5 baby slimes (50% HP, 75% dmg) immediately + parabolic burst VFX!
         if (smallSlimePool != null) {
             for (int i = 0; i < slimesToSpawn; i++) {
                 TroopBrain smallSlime = smallSlimePool.Get();
@@ -485,7 +495,7 @@ public class SlimeQueen : MonoBehaviour, IArmored, IBossController {
 
                 smallSlime.transform.position = spawnPos;
                 smallSlime.gameObject.SetActive(true);
-                smallSlime.Initialize(smallSlimePool, enemyLayer, -1f, Faction.Enemy);
+                smallSlime.Initialize(smallSlimePool, enemyLayer, -1f, Faction.Enemy, 1, 0.50f, 0.75f);
                 // Short parabolic hop from boss center out to spawnPos
                 if (CombatVFXManager.Instance != null) {
                     CombatVFXManager.Instance.StartCoroutine(SlimePopHop(smallSlime.transform, transform.position, spawnPos));

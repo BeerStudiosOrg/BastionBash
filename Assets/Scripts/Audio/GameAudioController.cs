@@ -187,6 +187,7 @@ public class GameAudioController : MonoBehaviour {
         EventBus.Subscribe<UnitSpawnedEvent>(HandleUnitSpawned);
         EventBus.Subscribe<UnitAttackedEvent>(HandleUnitAttacked);
         EventBus.Subscribe<UnitDamagedEvent>(HandleUnitDamaged);
+        EventBus.Subscribe<BossShieldHitBlockedEvent>(HandleShieldHitBlocked);
         EventBus.Subscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Subscribe<SpecialAbilityTriggeredEvent>(HandleSpecialAbility);
         EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateChanged);
@@ -206,6 +207,7 @@ public class GameAudioController : MonoBehaviour {
         EventBus.Unsubscribe<UnitSpawnedEvent>(HandleUnitSpawned);
         EventBus.Unsubscribe<UnitAttackedEvent>(HandleUnitAttacked);
         EventBus.Unsubscribe<UnitDamagedEvent>(HandleUnitDamaged);
+        EventBus.Unsubscribe<BossShieldHitBlockedEvent>(HandleShieldHitBlocked);
         EventBus.Unsubscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Unsubscribe<SpecialAbilityTriggeredEvent>(HandleSpecialAbility);
         EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateChanged);
@@ -513,7 +515,15 @@ public class GameAudioController : MonoBehaviour {
         }
     }
 
+    private void HandleShieldHitBlocked(BossShieldHitBlockedEvent _) {
+        float now = Time.unscaledTime;
+        lastResistSfxTime = now;
+        LastPlayedImpactPriority = 1;
+        PlaySfx(PickVariant(sfxResistClinkVariants, ref lastResistIdx), 0.48f, Random.Range(1.08f, 1.22f), priority: 1);
+    }
+
     private void HandleUnitDamaged(UnitDamagedEvent evt) {
+        if (evt.isBlockedByShield) return;
         float now = Time.unscaledTime;
         ImpactSoundKind kind = ClassifyImpactSound(evt.damageType, evt.multiplier);
 

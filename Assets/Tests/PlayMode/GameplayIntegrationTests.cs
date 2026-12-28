@@ -193,7 +193,7 @@ namespace SiegeFront.Tests.PlayMode {
                 var queen = UnityEngine.Object.FindAnyObjectByType<SlimeQueen>();
                 Assert.IsNotNull(queen, "SlimeQueen instance should exist in scene");
 
-                // Killing Slime Queen spawns 10 small slimes; wave must NOT win yet while minions remain
+                // Killing Slime Queen spawns 5 baby slimes; wave must NOT win yet while minions remain
                 queen.HealthComponent.DamageTaken(999999);
                 yield return null;
                 Assert.AreEqual(GameState.WavePlaying, gm.CurrentState, "WaveWin must wait until SlimeQueen burst minions are defeated");

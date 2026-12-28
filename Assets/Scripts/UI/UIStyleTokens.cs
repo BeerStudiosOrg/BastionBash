@@ -33,6 +33,11 @@ public static class UIStyleTokens {
     public static readonly Color DamagePierce = new Color32(0x3B, 0x9E, 0xE3, 0xFF);      // #3B9EE3
     public static readonly Color DamageBlunt = new Color32(0xF0, 0x9B, 0x2E, 0xFF);       // #F09B2E
 
+    // Shared Damage-Type Badge & Boss Colour Shield Exact Colors (Balance Pass 2 spec)
+    public static readonly Color BadgeBlunt = new Color32(0xA8, 0x55, 0x0A, 0xFF);        // #A8550A Orange
+    public static readonly Color BadgeSlash = new Color32(0xAE, 0x2A, 0x22, 0xFF);        // #AE2A22 Red
+    public static readonly Color BadgePierce = new Color32(0x1D, 0x60, 0x8C, 0xFF);       // #1D608C Blue
+
     // Stars & Bars
     public static readonly Color StarEarned = new Color32(0xFF, 0xD2, 0x3F, 0xFF);
     public static readonly Color StarEmpty = new Color32(0xB8, 0xA3, 0x82, 0xE8);
@@ -48,5 +53,11 @@ public static class UIStyleTokens {
         DamageType.Blunt => DamageBlunt,
         DamageType.Slashing => DamageSlash,
         _ => DamagePierce
+    };
+
+    public static Color BadgeColor(DamageType type) => type switch {
+        DamageType.Blunt => BadgeBlunt,
+        DamageType.Slashing => BadgeSlash,
+        _ => BadgePierce
     };
 }

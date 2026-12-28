@@ -43,7 +43,28 @@ public struct UnitDamagedEvent : IEvent {
     public DamageType damageType;
     public bool isCave;
     public bool isStrongholdTarget => isCave;
+    public bool isBlockedByShield;
     public SpriteHitFlash targetHitFlash;
+}
+
+public struct BossShieldChangedEvent : IEvent {
+    public bool active;
+    public DamageType requiredType;
+    public int currentHp;
+    public int maxHp;
+    public bool justActivated;
+    public bool justBroken;
+    public int waveNumber;
+    public string bossName;
+}
+
+public struct BossShieldReminderEvent : IEvent {
+    public DamageType requiredType;
+}
+
+public struct BossShieldHitBlockedEvent : IEvent {
+    public Vector3 worldPosition;
+    public DamageType requiredType;
 }
 
 public struct SpecialAbilityTriggeredEvent : IEvent {

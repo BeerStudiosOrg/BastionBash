@@ -17,6 +17,7 @@ public class PlayerData {
     public float musicVolume = 1f;
     public float sfxVolume = 1f;
     public bool tutorialSeen;
+    public bool bossShieldTutorialSeen;
     public List<string> unlockedTroopNames = new List<string>();
     public List<TroopUpgradeEntry> troopLevels = new List<TroopUpgradeEntry>();
     // Best star rating (0-3) per wave; index = waveNumber - 1.

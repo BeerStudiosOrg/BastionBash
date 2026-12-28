@@ -17,8 +17,8 @@ MonoBehaviour:
   maxHealth: 50
   cost: 20
   attackCooldown: 1.15
-  attackDamage: 26
-  attackRange: 6
+  attackDamage: 24
+  attackRange: 5
   moveSpeed: 1.6
   damageType: 2
   armorType: 0

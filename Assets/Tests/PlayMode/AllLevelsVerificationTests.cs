@@ -208,7 +208,7 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.IsNotNull(howTo);
             Assert.IsNotNull(scrim);
 
-            // 1. Tutorial opens first launch over scrim, navigates 1..4 cleanly
+            // 1. Tutorial opens first launch over scrim, navigates 1..5 cleanly (includes Boss Shields slide)
             Assert.IsTrue(howTo.IsOpen);
             Assert.IsTrue(scrim.AnyPanelOpen, "ModalScrim must detect HowToPlayPanel");
             howTo.NextOrFinish();
@@ -217,6 +217,8 @@ namespace SiegeFront.Tests.PlayMode {
             Assert.AreEqual(2, howTo.CurrentSlide);
             howTo.NextOrFinish();
             Assert.AreEqual(3, howTo.CurrentSlide);
+            howTo.NextOrFinish();
+            Assert.AreEqual(4, howTo.CurrentSlide);
             howTo.NextOrFinish();
             Assert.IsFalse(howTo.IsOpen);
 

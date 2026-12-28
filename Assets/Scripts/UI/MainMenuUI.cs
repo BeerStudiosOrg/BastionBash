@@ -39,14 +39,18 @@ public class MainMenuUI : MonoBehaviour {
     [SerializeField] private TextMeshProUGUI[] chapterNodeLabels = new TextMeshProUGUI[0];
 
     [Header("Visual Scout Rows")]
+    [SerializeField] private DamageTypeBadgeUI damageTypeBadgePrefab;
     [SerializeField] private Image[] foeThumbImages = new Image[0];
     [SerializeField] private TextMeshProUGUI[] foeCountTexts = new TextMeshProUGUI[0];
     [SerializeField] private Image counterDamageIcon;
+    [SerializeField] private DamageTypeBadgeUI counterDamageBadge;
     [SerializeField] private Image[] counterTroopImages = new Image[0];
     [SerializeField] private GameObject counterLockedBadge;
     [SerializeField] private Sprite slashIconSprite;
     [SerializeField] private Sprite pierceIconSprite;
     [SerializeField] private Sprite bluntIconSprite;
+    private GameObject bossShieldScoutObj;
+    private Transform bossShieldScoutRoot;
 
     [Header("Shared Hearthwood Style Assets")]
     [SerializeField] private Sprite panelParchmentSprite;
@@ -787,6 +791,104 @@ public class MainMenuUI : MonoBehaviour {
         }
 
         RefreshVisualScoutRows(data, showCounter);
+        RefreshBossShieldScoutRow(isBossWave);
+    }
+
+    private void RefreshBossShieldScoutRow(bool isBossWave) {
+        if (!isBossWave || selectedWave < 10) {
+            if (bossShieldScoutObj != null) bossShieldScoutObj.SetActive(false);
+            return;
+        }
+        var phases = CampaignBalance.GetBossShieldPhases(selectedWave);
+        if (phases == null || phases.Length == 0) {
+            if (bossShieldScoutObj != null) bossShieldScoutObj.SetActive(false);
+            return;
+        }
+        EnsureBossShieldScoutPanel();
+        if (bossShieldScoutObj == null || bossShieldScoutRoot == null) return;
+
+        for (int i = bossShieldScoutRoot.childCount - 1; i >= 0; i--) {
+            Destroy(bossShieldScoutRoot.GetChild(i).gameObject);
+        }
+
+        TMP_FontAsset hFont = headingFont != null ? headingFont : TMP_Settings.defaultFontAsset;
+        for (int p = 0; p < phases.Length; p++) {
+            var phase = phases[p];
+            var rowGo = new GameObject($"ShieldPhase_{p}", typeof(RectTransform));
+            rowGo.layer = bossShieldScoutRoot.gameObject.layer;
+            var rRt = rowGo.GetComponent<RectTransform>();
+            rRt.SetParent(bossShieldScoutRoot, false);
+            rRt.sizeDelta = new Vector2(276f, 44f);
+
+            var pct = CreateRuntimeTMP("Pct", rowGo.transform, hFont, null, $"{Mathf.RoundToInt(phase.thresholdRatio * 100f)}%", 15f, UIStyleTokens.InkMuted, TextAlignmentOptions.Left);
+            pct.rectTransform.anchorMin = new Vector2(0f, 0f);
+            pct.rectTransform.anchorMax = new Vector2(0f, 1f);
+            pct.rectTransform.pivot = new Vector2(0f, 0.5f);
+            pct.rectTransform.anchoredPosition = new Vector2(4f, 0f);
+            pct.rectTransform.sizeDelta = new Vector2(44f, 0f);
+
+            if (damageTypeBadgePrefab != null) {
+                var badge = Instantiate(damageTypeBadgePrefab, rowGo.transform);
+                var bRt = badge.GetComponent<RectTransform>();
+                bRt.anchorMin = new Vector2(0f, 0.5f);
+                bRt.anchorMax = new Vector2(0f, 0.5f);
+                bRt.pivot = new Vector2(0f, 0.5f);
+                bRt.anchoredPosition = new Vector2(46f, 0f);
+                bRt.sizeDelta = new Vector2(114f, 32f);
+                badge.SetDamageType(phase.breakType, iconOnly: false);
+            }
+
+            float px = 166f;
+            if (profileManager != null) {
+                foreach (var td in profileManager.GetTroopsSortedByUnlockOrder()) {
+                    if (td == null || td.DamageType != phase.breakType || !profileManager.IsTroopUnlocked(td.TroopName) || td.TroopIcon == null) continue;
+                    if (px > 246f) break;
+                    var img = CreateIcon($"T_{td.TroopName}", rowGo.transform, td.TroopIcon, Vector2.zero, new Vector2(36f, 36f));
+                    img.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+                    img.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+                    img.rectTransform.pivot = new Vector2(0f, 0.5f);
+                    img.rectTransform.anchoredPosition = new Vector2(px, 0f);
+                    px += 38f;
+                }
+            }
+        }
+        bossShieldScoutObj.SetActive(true);
+    }
+
+    private void EnsureBossShieldScoutPanel() {
+        if (bossShieldScoutObj != null || menuPanel == null) return;
+        TMP_FontAsset hFont = headingFont != null ? headingFont : TMP_Settings.defaultFontAsset;
+        var card = MakeSlicedImage("BossShieldScoutCard", menuPanel.transform, cardFrameSprite, new Color(0.94f, 0.89f, 0.78f, 1f));
+        var rt = card.rectTransform;
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = new Vector2(540f, -96f);
+        rt.sizeDelta = new Vector2(304f, 148f);
+
+        var title = CreateRuntimeTMP("Title", card.transform, hFont, null, "BOSS SHIELDS (ORDER)", 16f, new Color32(0xA4, 0x28, 0x20, 0xFF), TextAlignmentOptions.Center);
+        title.rectTransform.anchorMin = new Vector2(0f, 1f);
+        title.rectTransform.anchorMax = new Vector2(1f, 1f);
+        title.rectTransform.anchoredPosition = new Vector2(0f, -22f);
+        title.rectTransform.sizeDelta = new Vector2(-16f, 26f);
+
+        var rootGo = new GameObject("Rows", typeof(RectTransform), typeof(VerticalLayoutGroup));
+        rootGo.layer = menuPanel.layer;
+        var vRt = rootGo.GetComponent<RectTransform>();
+        vRt.SetParent(card.transform, false);
+        vRt.anchorMin = Vector2.zero;
+        vRt.anchorMax = Vector2.one;
+        vRt.offsetMin = new Vector2(12f, 12f);
+        vRt.offsetMax = new Vector2(-12f, -40f);
+        var vlg = rootGo.GetComponent<VerticalLayoutGroup>();
+        vlg.spacing = 6f;
+        vlg.childAlignment = TextAnchor.MiddleCenter;
+        vlg.childControlWidth = false;
+        vlg.childControlHeight = false;
+        vlg.childForceExpandWidth = false;
+        vlg.childForceExpandHeight = false;
+
+        bossShieldScoutObj = card.gameObject;
+        bossShieldScoutRoot = rootGo.transform;
     }
 
     private void RefreshVisualScoutRows(WaveData data, bool showCounter) {
@@ -833,7 +935,11 @@ public class MainMenuUI : MonoBehaviour {
         }
 
         CampaignBalance.ScoutSummary s = CampaignBalance.Scout(data);
-        if (counterDamageIcon != null) {
+        if (counterDamageBadge != null) {
+            counterDamageBadge.gameObject.SetActive(true);
+            counterDamageBadge.SetDamageType(s.recommendedDamage, iconOnly: false);
+            if (counterDamageIcon != null) counterDamageIcon.gameObject.SetActive(false);
+        } else if (counterDamageIcon != null) {
             counterDamageIcon.gameObject.SetActive(true);
             counterDamageIcon.sprite = s.recommendedDamage switch {
                 DamageType.Blunt => bluntIconSprite,

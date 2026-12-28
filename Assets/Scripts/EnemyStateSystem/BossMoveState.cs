@@ -16,13 +16,22 @@ public class BossMoveState : IState {
     }
 
     public void Update() {
-        currentTimer -= Time.deltaTime;
-
-        if (currentTimer <= 0f) {
+        BossColorShield shield = boss.ColorShield;
+        if (shield != null && shield.IsStunned) {
             boss.SetMovingAnimation(false);
-            boss.FaceLeftOrCombatTarget();
-            boss.ChangeState(boss.GetSpecialAbilityState());
             return;
+        }
+
+        bool pauseAbilities = shield != null && shield.ShouldPauseAbilities;
+        if (!pauseAbilities) {
+            currentTimer -= Time.deltaTime;
+
+            if (currentTimer <= 0f) {
+                boss.SetMovingAnimation(false);
+                boss.FaceLeftOrCombatTarget();
+                boss.ChangeState(boss.GetSpecialAbilityState());
+                return;
+            }
         }
 
         if (boss.HasTroopTargetInRange()) {
@@ -35,7 +44,8 @@ public class BossMoveState : IState {
         if (pos.x > boss.StopPositionX) {
             boss.FaceLeftOrCombatTarget();
             boss.SetMovingAnimation(true);
-            pos.x = Mathf.Max(boss.StopPositionX, pos.x - boss.MoveSpeed * Time.deltaTime);
+            float speedMult = shield != null ? shield.MoveSpeedMultiplier : 1f;
+            pos.x = Mathf.Max(boss.StopPositionX, pos.x - boss.MoveSpeed * speedMult * Time.deltaTime);
             boss.transform.position = pos;
         } else {
             boss.SetMovingAnimation(false);

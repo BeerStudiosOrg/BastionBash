@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TroopData
   troopName: goblin_warrior
   troopIcon: {fileID: 21300000, guid: a3c57fd8aa1b4c444a8c370497163c25, type: 3}
-  maxHealth: 100
+  maxHealth: 96
   cost: 10
   attackCooldown: 1
-  attackDamage: 20
+  attackDamage: 18
   attackRange: 1.2
   moveSpeed: 2
   damageType: 1

@@ -26,12 +26,20 @@ MonoBehaviour:
     spawnTime: 8.7
   - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
     spawnTime: 10.7
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 12.0
   - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}
     spawnTime: 12.7
   - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
     spawnTime: 14.7
   - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 15.0
+  - Data: {fileID: 11400000, guid: 937e3b66a947e8740b6b694e6c392a14, type: 2}
+    spawnTime: 16.0
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
     spawnTime: 16.7
+  - Data: {fileID: 11400000, guid: c231618fde408b248b8357e5ca2412d2, type: 2}
+    spawnTime: 18.0
   - Data: {fileID: 11400000, guid: cb48250747698af49ae23040b710b856, type: 2}
     spawnTime: 18.7
   - Data: {fileID: 11400000, guid: a022d3ee5c7d7704c9f403c7318f18f9, type: 2}

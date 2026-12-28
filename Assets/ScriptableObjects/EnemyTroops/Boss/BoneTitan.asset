@@ -17,5 +17,5 @@ MonoBehaviour:
   maxHealth: 7000
   moveSpeed: 0.8
   abilityCooldown: 8
-  abilityDamage: 105
+  abilityDamage: 100
   abilityRadius: 4
