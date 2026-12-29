@@ -12,6 +12,7 @@ public class DeploymentUI : MonoBehaviour {
     [SerializeField] private GameObject menuContainer;
 
     private readonly List<TroopButton> activeButtons = new List<TroopButton>(8);
+    private readonly List<TroopButton> buttonPool = new List<TroopButton>(8);
     private bool dirtyButtons = true;
     private bool hasReceivedStateEvent;
     private CanvasGroup menuCanvasGroup;
@@ -115,8 +116,14 @@ public class DeploymentUI : MonoBehaviour {
     public void GenerateButtons() {
         if (horizontalLayoutGroup == null || troopButtonPrefab == null || playerProfileManager == null) return;
 
-        for (int i = horizontalLayoutGroup.childCount - 1; i >= 0; i--) {
-            Destroy(horizontalLayoutGroup.GetChild(i).gameObject);
+        for (int i = 0; i < horizontalLayoutGroup.childCount; i++) {
+            Transform child = horizontalLayoutGroup.GetChild(i);
+            TroopButton existing = child.GetComponent<TroopButton>();
+            if (existing != null) {
+                if (!buttonPool.Contains(existing)) buttonPool.Add(existing);
+            } else {
+                Destroy(child.gameObject);
+            }
         }
         activeButtons.Clear();
 
@@ -131,12 +138,29 @@ public class DeploymentUI : MonoBehaviour {
         });
         int currentEnergy = battleManager != null ? Mathf.FloorToInt(battleManager.currentEnergy) : 0;
 
-        foreach (TroopData data in unlockedTroops) {
+        int usedCount = 0;
+        for (int i = 0; i < unlockedTroops.Count; i++) {
+            TroopData data = unlockedTroops[i];
             if (data == null) continue;
-            TroopButton newButton = Instantiate(troopButtonPrefab, horizontalLayoutGroup);
+            TroopButton btn;
+            if (usedCount < buttonPool.Count && buttonPool[usedCount] != null) {
+                btn = buttonPool[usedCount];
+                btn.gameObject.SetActive(true);
+                btn.transform.SetSiblingIndex(usedCount);
+            } else {
+                btn = Instantiate(troopButtonPrefab, horizontalLayoutGroup);
+                btn.transform.SetSiblingIndex(usedCount);
+                if (usedCount < buttonPool.Count) buttonPool[usedCount] = btn;
+                else buttonPool.Add(btn);
+            }
             int level = playerProfileManager.GetTroopLevel(data.TroopName);
-            newButton.Initialize(data, level, currentEnergy);
-            activeButtons.Add(newButton);
+            btn.Initialize(data, level, currentEnergy);
+            activeButtons.Add(btn);
+            usedCount++;
+        }
+
+        for (int i = usedCount; i < buttonPool.Count; i++) {
+            if (buttonPool[i] != null) buttonPool[i].gameObject.SetActive(false);
         }
 
         dirtyButtons = false;

@@ -1,9 +1,51 @@
 using System;
+using System.Collections.Generic;
 using MyLib.Combat;
 using MyLib.Events;
 using UnityEngine;
 
 public class TroopCombat : MonoBehaviour {
+    public struct CachedTarget {
+        public IDamageable damageable;
+        public IArmored armored;
+        public UnitHealth unitHealth;
+        public SpriteHitFlash hitFlash;
+        public bool isCave;
+    }
+
+    private static readonly Dictionary<Collider2D, CachedTarget> TargetCache = new Dictionary<Collider2D, CachedTarget>(128);
+
+    public static void ClearTargetCache() {
+        TargetCache.Clear();
+    }
+
+    public static bool TryResolveTarget(Collider2D col, out CachedTarget cached) {
+        if (col == null) {
+            cached = default;
+            return false;
+        }
+        if (TargetCache.TryGetValue(col, out cached) && IsAliveUnityInterface(cached.damageable)) {
+            return true;
+        }
+        if (!col.TryGetComponent(out IDamageable potentialTarget) || !IsAliveUnityInterface(potentialTarget)) {
+            TargetCache.Remove(col);
+            cached = default;
+            return false;
+        }
+        cached = new CachedTarget {
+            damageable = potentialTarget,
+            armored = potentialTarget as IArmored,
+            unitHealth = potentialTarget as UnitHealth,
+            hitFlash = col.GetComponent<SpriteHitFlash>(),
+            isCave = col.TryGetComponent<CaveBase>(out _)
+        };
+        if (TargetCache.Count > 256) {
+            TargetCache.Clear();
+        }
+        TargetCache[col] = cached;
+        return true;
+    }
+
     private const float BattlefieldScanRadius = 28f;
     public const float RangedAttackThreshold = 3f;
 
@@ -11,6 +53,7 @@ public class TroopCombat : MonoBehaviour {
     private Collider2D[] detectionResults;
     private IDamageable currentTarget;
     private Collider2D currentTargetCollider;
+    private CachedTarget currentTargetCache;
     private bool currentTargetIsCave;
     private DamageType myDamageType;
     private Faction attackerFaction;
@@ -50,6 +93,7 @@ public class TroopCombat : MonoBehaviour {
     private void ClearCurrentTarget() {
         currentTarget = null;
         currentTargetCollider = null;
+        currentTargetCache = default;
         currentTargetIsCave = false;
     }
 
@@ -110,15 +154,14 @@ public class TroopCombat : MonoBehaviour {
         for (int i = 0; i < count; i++) {
             Collider2D col = detectionResults[i];
             if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) continue;
-            if (!col.TryGetComponent(out IDamageable potentialTarget) ||
-                !IsAliveUnityInterface(potentialTarget) ||
-                !potentialTarget.IsTargetable) {
+            if (!TryResolveTarget(col, out CachedTarget target) ||
+                !target.damageable.IsTargetable) {
                 continue;
             }
 
             Vector2 closestPt = col.ClosestPoint(transform.position);
             float dist = Vector2.Distance(transform.position, closestPt);
-            bool isCave = col.TryGetComponent<CaveBase>(out _);
+            bool isCave = target.isCave;
 
             if (!isCave) {
                 if (dist < minUnitDistance) {
@@ -167,20 +210,21 @@ public class TroopCombat : MonoBehaviour {
             int finalDamage = rawDamage;
             float multiplier = 1f;
 
-            if (currentTarget is IArmored armoredTarget && IsAliveUnityInterface(armoredTarget)) {
-                finalDamage = CombatCalculator.CalculateDamage(rawDamage, myDamageType, armoredTarget.Armor, out multiplier);
+            if (currentTargetCache.armored != null && IsAliveUnityInterface(currentTargetCache.armored)) {
+                finalDamage = CombatCalculator.CalculateDamage(rawDamage, myDamageType, currentTargetCache.armored.Armor, out multiplier);
             }
 
             Vector3 hitPos = currentTargetCollider != null
                 ? (Vector3)currentTargetCollider.ClosestPoint(transform.position)
                 : transform.position;
-            bool targetIsCave = currentTargetCollider != null && currentTargetCollider.TryGetComponent<CaveBase>(out _);
-            SpriteHitFlash targetFlash = currentTargetCollider != null ? currentTargetCollider.GetComponent<SpriteHitFlash>() : null;
+            bool targetIsCave = currentTargetCache.isCave;
+            SpriteHitFlash targetFlash = currentTargetCache.hitFlash;
             Faction targetFaction = attackerFaction == Faction.Player ? Faction.Enemy : Faction.Player;
 
             bool blockedByShield = false;
             int reportedDamage = finalDamage;
-            if (currentTarget is UnitHealth unitHealth) {
+            if (currentTargetCache.unitHealth != null) {
+                UnitHealth unitHealth = currentTargetCache.unitHealth;
                 bool hadShield = unitHealth.ShieldInterceptor != null && unitHealth.ShieldInterceptor.IsShieldActive;
                 int applied = unitHealth.DamageTakenTyped(rawDamage, finalDamage, myDamageType, out blockedByShield, out bool broke);
                 if (blockedByShield) {
@@ -222,10 +266,12 @@ public class TroopCombat : MonoBehaviour {
     private bool DetectEnemies() {
         int count = Physics2D.OverlapCircle(transform.position, attackRange.Value, enemyFilter, detectionResults);
 
+        CachedTarget closestUnitCache = default;
         IDamageable closestUnitTarget = null;
         Collider2D closestUnitCollider = null;
         float minUnitDistance = float.MaxValue;
 
+        CachedTarget closestCaveCache = default;
         IDamageable closestCaveTarget = null;
         Collider2D closestCaveCollider = null;
         float minCaveDistance = float.MaxValue;
@@ -234,24 +280,25 @@ public class TroopCombat : MonoBehaviour {
             Collider2D col = detectionResults[i];
             if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) continue;
 
-            if (col.TryGetComponent(out IDamageable potentialTarget) &&
-                IsAliveUnityInterface(potentialTarget) &&
-                potentialTarget.IsTargetable) {
+            if (TryResolveTarget(col, out CachedTarget target) &&
+                target.damageable.IsTargetable) {
                 Vector2 closestPt = col.ClosestPoint(transform.position);
                 float currDistance = Vector2.Distance(transform.position, closestPt);
-                bool isCave = col.TryGetComponent<CaveBase>(out _);
+                bool isCave = target.isCave;
 
                 if (!isCave) {
                     if (currDistance < minUnitDistance) {
                         minUnitDistance = currDistance;
-                        closestUnitTarget = potentialTarget;
+                        closestUnitTarget = target.damageable;
                         closestUnitCollider = col;
+                        closestUnitCache = target;
                     }
                 } else {
                     if (currDistance < minCaveDistance) {
                         minCaveDistance = currDistance;
-                        closestCaveTarget = potentialTarget;
+                        closestCaveTarget = target.damageable;
                         closestCaveCollider = col;
+                        closestCaveCache = target;
                     }
                 }
             }
@@ -260,12 +307,14 @@ public class TroopCombat : MonoBehaviour {
         if (closestUnitTarget != null) {
             currentTarget = closestUnitTarget;
             currentTargetCollider = closestUnitCollider;
+            currentTargetCache = closestUnitCache;
             currentTargetIsCave = false;
             return true;
         }
 
         currentTarget = closestCaveTarget;
         currentTargetCollider = closestCaveCollider;
+        currentTargetCache = closestCaveCache;
         currentTargetIsCave = closestCaveTarget != null;
         return currentTarget != null;
     }

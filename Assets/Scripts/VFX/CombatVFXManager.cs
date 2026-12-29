@@ -71,6 +71,13 @@ public class CombatVFXManager : MonoBehaviour {
     private bool knifeSlashToggle;
     private int createdSpriteCount;
     private int createdProjectileCount;
+    private readonly Gradient trailGradient = new Gradient();
+    private readonly GradientColorKey[] trailColorKeys = new GradientColorKey[2];
+    private readonly GradientAlphaKey[] trailAlphaKeys = new GradientAlphaKey[2];
+
+    private static bool ContainsCI(string source, string token) {
+        return !string.IsNullOrEmpty(source) && source.IndexOf(token, System.StringComparison.OrdinalIgnoreCase) >= 0;
+    }
 
     public int ActiveProjectileCount => activeProjectiles.Count;
     public int ActiveSpriteFxCount => activeSprites.Count + activeFlipbooks.Count + activeParticles.Count;
@@ -372,12 +379,16 @@ public class CombatVFXManager : MonoBehaviour {
         tr.time = time;
         tr.startWidth = width;
         tr.endWidth = width * 0.15f;
-        var grad = new Gradient();
-        grad.SetKeys(
-            new[] { new GradientColorKey(startCol, 0f), new GradientColorKey(endCol, 1f) },
-            new[] { new GradientAlphaKey(startCol.a, 0f), new GradientAlphaKey(0f, 1f) }
-        );
-        tr.colorGradient = grad;
+        trailColorKeys[0].color = startCol;
+        trailColorKeys[0].time = 0f;
+        trailColorKeys[1].color = endCol;
+        trailColorKeys[1].time = 1f;
+        trailAlphaKeys[0].alpha = startCol.a;
+        trailAlphaKeys[0].time = 0f;
+        trailAlphaKeys[1].alpha = 0f;
+        trailAlphaKeys[1].time = 1f;
+        trailGradient.SetKeys(trailColorKeys, trailAlphaKeys);
+        tr.colorGradient = trailGradient;
         tr.emitting = true;
     }
 
@@ -594,7 +605,7 @@ public class CombatVFXManager : MonoBehaviour {
     }
 
     private void HandleUnitAttacked(UnitAttackedEvent evt) {
-        string id = (evt.unitName ?? string.Empty).ToLowerInvariant();
+        string id = evt.unitName;
         Vector3 from = evt.worldPosition;
         Vector3 to = evt.targetPosition;
         Vector3 delta = to - from;
@@ -619,11 +630,11 @@ public class CombatVFXManager : MonoBehaviour {
             float trailTime;
             float trailWidth;
 
-            if (evt.isBoss || id.Contains("necromancer")) {
+            if (evt.isBoss || ContainsCI(id, "necromancer")) {
                 projSprite = necroOrbSprite != null ? necroOrbSprite : arrowEnemySprite;
                 speed = 11.5f; arc = 0.18f; scale = 0.85f;
                 trailStart = new Color32(0x42, 0xF5, 0xE6, 0xB8); trailTime = 0.18f; trailWidth = 0.24f;
-            } else if (id.Contains("crossbow")) {
+            } else if (ContainsCI(id, "crossbow")) {
                 // Blue-white muzzle kick-puff
                 SpawnSpriteTween(dustPuffSprite, from, from + delta.normalized * 0.2f,
                     Vector3.one * 0.16f, Vector3.one * 0.42f,
@@ -667,12 +678,12 @@ public class CombatVFXManager : MonoBehaviour {
 
         // 2. Boss Regular Melee Attacks
         if (evt.isBoss) {
-            if (id.Contains("slime")) {
+            if (ContainsCI(id, "slime")) {
                 SpawnFlipbook(bluntImpactFrames, 1, to, Random.Range(-12f, 12f), 1.05f, Color.white, 0.24f, CombatVfxBaseOrder + 4, bypassCap: true);
                 SpawnSlimeBurst(to, 3, 2.0f);
-            } else if (id.Contains("goblin")) {
+            } else if (ContainsCI(id, "goblin")) {
                 SpawnFlipbook(slashArcFrames, 0, Vector3.Lerp(from, to, 0.6f), aimAngle, 1.35f, new Color32(0xFF, 0xD8, 0xD8, 0xFF), 0.22f, CombatVfxBaseOrder + 5, flipX: false, bypassCap: true);
-            } else if (id.Contains("titan") || id.Contains("bone")) {
+            } else if (ContainsCI(id, "titan") || ContainsCI(id, "bone")) {
                 SpawnFlipbook(slashArcFrames, 0, Vector3.Lerp(from, to, 0.6f), aimAngle, 1.6f, new Color32(0xFF, 0x7A, 0x7A, 0xFF), 0.26f, CombatVfxBaseOrder + 5, flipX: false, bypassCap: true);
             }
             return;
@@ -683,19 +694,19 @@ public class CombatVFXManager : MonoBehaviour {
         Vector3 jitter = new Vector3(Random.Range(-0.12f, 0.12f), Random.Range(-0.12f, 0.12f), 0f);
         float rotJitter = Random.Range(-12f, 12f);
 
-        if (id.Contains("spear")) {
+        if (ContainsCI(id, "spear")) {
             // Elongated horizontal gleaming lance-streak directly bridging tip through target
             float stretch = Mathf.Clamp(dist / 3.2f, 0.65f, 1.35f);
             SpawnFlipbook(spearLanceFrames, 3, Vector3.Lerp(from, to, 0.55f), aimAngle, stretch, Color.white, 0.18f, CombatVfxBaseOrder + 3, bypassCap: true);
             SpawnFlipbook(pierceThrustFrames, 2, to + jitter, aimAngle + rotJitter, 0.85f, Color.white, 0.18f, CombatVfxBaseOrder + 4);
-        } else if (id.Contains("knife")) {
+        } else if (ContainsCI(id, "knife")) {
             knifeSlashToggle = !knifeSlashToggle;
             float altRot = aimAngle + (knifeSlashToggle ? 45f : -45f);
             SpawnFlipbook(slashArcFrames, 0, mid + jitter, altRot, 0.75f, Color.white, 0.14f, CombatVfxBaseOrder + 3);
-        } else if (id.Contains("sword")) {
+        } else if (ContainsCI(id, "sword")) {
             SpawnFlipbook(slashArcFrames, 0, mid + jitter, aimAngle + rotJitter, 1.0f, Color.white, 0.20f, CombatVfxBaseOrder + 3);
             SpawnSparkNeedles(to, 3, new Color32(0xFF, 0x4D, 0x42, 0xFF), aimAngle, 35f, 3.8f);
-        } else if (id.Contains("shield")) {
+        } else if (ContainsCI(id, "shield")) {
             // Forward-moving vertical curved push wave
             Vector3 start = mid + Vector3.right * (facingSign * 0.05f);
             Vector3 end = start + Vector3.right * (facingSign * 0.20f);
@@ -703,7 +714,7 @@ public class CombatVFXManager : MonoBehaviour {
                 start, end, new Vector3(0.45f, 0.85f, 1f), new Vector3(0.75f, 1.25f, 1f),
                 new Color32(0xFF, 0xF6, 0xD6, 0xE8), new Color32(0xFF, 0xA4, 0x2E, 0x00), 0f, 0f, 0.18f, CombatVfxBaseOrder + 3);
             SpawnDustBurst(to + Vector3.down * 0.28f, 2, 1.1f, 0.34f);
-        } else if (id.Contains("hammer")) {
+        } else if (ContainsCI(id, "hammer")) {
             SpawnFlipbook(bluntImpactFrames, 1, to + jitter, rotJitter, 1.25f, Color.white, 0.26f, CombatVfxBaseOrder + 4);
             if (telegraphCircleBorderSprite != null) {
                 SpawnSpriteTween(telegraphCircleBorderSprite, to + Vector3.down * 0.35f, to + Vector3.down * 0.35f,
@@ -714,7 +725,7 @@ public class CombatVFXManager : MonoBehaviour {
         } else if (isEnemy && evt.damageType == DamageType.Slashing) {
             // Mirror + deeper crimson tint (#D93025) so player and enemy slashes separate clearly!
             SpawnFlipbook(slashArcFrames, 0, mid + jitter, aimAngle + rotJitter, 0.92f, new Color32(0xD9, 0x30, 0x25, 0xFF), 0.20f, CombatVfxBaseOrder + 3);
-        } else if (id.Contains("slime")) {
+        } else if (ContainsCI(id, "slime")) {
             SpawnFlipbook(bluntImpactFrames, 1, to + jitter, rotJitter, 0.85f, Color.white, 0.22f, CombatVfxBaseOrder + 2);
             SpawnDustBurst(to + Vector3.down * 0.2f, 2, 1.1f, 0.30f);
             SpawnSlimeBurst(to, 2, 1.9f);
@@ -823,8 +834,7 @@ public class CombatVFXManager : MonoBehaviour {
     }
 
     private void HandleUnitDied(UnitDiedEvent evt) {
-        string id = (evt.unitName ?? string.Empty).ToLowerInvariant();
-        if (id.Contains("slime") && evt.isBoss) {
+        if (ContainsCI(evt.unitName, "slime") && evt.isBoss) {
             // Slime Queen death pop: 12 radial slime droplets + puff!
             SpawnSlimeBurst(evt.worldPosition + Vector3.up * 0.5f, 12, 3.6f);
             SpawnDustBurst(evt.worldPosition + Vector3.up * 0.3f, 5, 2.2f, 0.55f);

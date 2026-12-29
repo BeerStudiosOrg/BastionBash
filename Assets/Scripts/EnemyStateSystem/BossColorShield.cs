@@ -62,6 +62,8 @@ public class BossColorShield : MonoBehaviour {
     private float pulsePhase;
     private float hitFlashRemaining;
     private MonetizationManager cachedMonetization;
+    private bool monetizationSearched;
+    private Camera cachedMainCamera;
 
     // Runtime visual nodes (chunky #1A1A1A-outlined flat cartoon barrier + gloss arc + world-space countdown pill)
     private Transform shellRoot;
@@ -349,7 +351,10 @@ public class BossColorShield : MonoBehaviour {
 
     private void Update() {
         if (!battlePlaying || Time.timeScale <= 0f) return;
-        if (cachedMonetization == null) cachedMonetization = FindAnyObjectByType<MonetizationManager>();
+        if (!monetizationSearched && cachedMonetization == null) {
+            monetizationSearched = true;
+            cachedMonetization = FindAnyObjectByType<MonetizationManager>();
+        }
         if (cachedMonetization != null && cachedMonetization.IsFullscreenAdActive) return;
 
         float dt = Time.deltaTime;
@@ -409,7 +414,10 @@ public class BossColorShield : MonoBehaviour {
             }
             countdownCanvas.transform.localPosition = countdownOffset;
 
-            Camera cam = Camera.main;
+            if (cachedMainCamera == null || !cachedMainCamera.isActiveAndEnabled) {
+                cachedMainCamera = Camera.main;
+            }
+            Camera cam = cachedMainCamera;
             if (cam != null) {
                 float zDist = Mathf.Abs(cam.transform.position.z - transform.position.z);
                 Vector3 p = countdownCanvas.transform.position;

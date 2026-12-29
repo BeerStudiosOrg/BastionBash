@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -25,8 +24,14 @@ public class SpriteHitFlash : MonoBehaviour {
     private readonly List<SpriteRenderer> renderers = new List<SpriteRenderer>(12);
     private readonly List<Color> baseColors = new List<Color>(12);
     private MaterialPropertyBlock propBlock;
-    private Coroutine flashRoutine;
-    private Coroutine jiggleRoutine;
+    private bool flashActive;
+    private bool flashIsWindup;
+    private float flashElapsed;
+    private float flashTotal;
+    private Color activeFlashColor;
+    private float activePeakAmount;
+    private bool jiggleActive;
+    private float jiggleElapsed;
     private Transform jiggleTarget;
     private Vector3 jiggleBaseLocalPos;
     private bool hasShaderFlash;
@@ -37,6 +42,7 @@ public class SpriteHitFlash : MonoBehaviour {
             flashMaterial = Resources.Load<Material>("SiegeFront_SpriteFlash");
         }
         CacheRenderers();
+        enabled = false;
     }
 
     public void SetFlashMaterial(Material mat) {
@@ -115,25 +121,35 @@ public class SpriteHitFlash : MonoBehaviour {
     public void PlayCustomFlash(Color color, float duration, float peakAmount, bool knockJiggle) {
         if (!gameObject.activeInHierarchy || renderers.Count == 0) return;
 
-        if (flashRoutine != null) {
-            StopCoroutine(flashRoutine);
-        }
-        flashRoutine = StartCoroutine(FlashCoroutine(color, Mathf.Max(0.02f, duration), Mathf.Clamp01(peakAmount)));
+        flashActive = true;
+        flashIsWindup = false;
+        flashElapsed = 0f;
+        flashTotal = Mathf.Max(0.02f, duration);
+        activeFlashColor = color;
+        activePeakAmount = Mathf.Clamp01(peakAmount);
+        ApplyFlashState(activeFlashColor, activePeakAmount);
 
         if (knockJiggle && jiggleTarget != null) {
-            if (jiggleRoutine != null) {
-                StopCoroutine(jiggleRoutine);
+            if (!jiggleActive) {
+                jiggleBaseLocalPos = jiggleTarget.localPosition;
+            } else {
                 jiggleTarget.localPosition = jiggleBaseLocalPos;
             }
-            jiggleRoutine = StartCoroutine(KnockJiggleRoutine());
+            jiggleActive = true;
+            jiggleElapsed = 0f;
         }
+        enabled = true;
     }
 
     /// <summary>Boss anticipation cue: 2 rapid pulses between accentColor and white across windup window.</summary>
     public void PlayWindupFlash(float duration, Color accentColor) {
         if (!gameObject.activeInHierarchy || renderers.Count == 0) return;
-        if (flashRoutine != null) StopCoroutine(flashRoutine);
-        flashRoutine = StartCoroutine(WindupPulseCoroutine(Mathf.Max(0.1f, duration), accentColor));
+        flashActive = true;
+        flashIsWindup = true;
+        flashElapsed = 0f;
+        flashTotal = Mathf.Max(0.1f, duration);
+        activeFlashColor = accentColor;
+        enabled = true;
     }
 
     public void PlayInflateFlash(float duration) {
@@ -141,20 +157,57 @@ public class SpriteHitFlash : MonoBehaviour {
     }
 
     public void RestoreColors() {
-        if (flashRoutine != null) {
-            StopCoroutine(flashRoutine);
-            flashRoutine = null;
-        }
-        if (jiggleRoutine != null) {
-            StopCoroutine(jiggleRoutine);
-            jiggleRoutine = null;
+        flashActive = false;
+        flashIsWindup = false;
+        if (jiggleActive) {
+            jiggleActive = false;
             if (jiggleTarget != null) jiggleTarget.localPosition = jiggleBaseLocalPos;
         }
+        enabled = false;
         ApplyFlashState(Color.white, 0f);
         for (int i = 0; i < renderers.Count && i < baseColors.Count; i++) {
             if (renderers[i] != null) {
                 renderers[i].color = baseColors[i];
             }
+        }
+    }
+
+    private void Update() {
+        float dt = Time.deltaTime;
+        if (flashActive) {
+            flashElapsed += dt;
+            if (flashElapsed >= flashTotal) {
+                flashActive = false;
+                flashIsWindup = false;
+                ApplyFlashState(Color.white, 0f);
+            } else if (flashIsWindup) {
+                float t = Mathf.Clamp01(flashElapsed / flashTotal);
+                float wave = Mathf.PingPong(t * 4f, 1f);
+                Color c = Color.Lerp(activeFlashColor, Color.white, wave);
+                float amt = 0.45f + 0.50f * Mathf.Sin(t * Mathf.PI * 4f) * 0.5f + 0.25f;
+                ApplyFlashState(c, Mathf.Clamp01(amt));
+            }
+        }
+
+        if (jiggleActive) {
+            if (jiggleTarget == null) {
+                jiggleActive = false;
+            } else {
+                const float jiggleDur = 0.08f;
+                jiggleElapsed += dt;
+                if (jiggleElapsed >= jiggleDur) {
+                    jiggleTarget.localPosition = jiggleBaseLocalPos;
+                    jiggleActive = false;
+                } else {
+                    float u = Mathf.Clamp01(jiggleElapsed / jiggleDur);
+                    float offset = Mathf.Sin(u * Mathf.PI * 3f) * 0.04f * (1f - u);
+                    jiggleTarget.localPosition = jiggleBaseLocalPos + new Vector3(offset, 0f, 0f);
+                }
+            }
+        }
+
+        if (!flashActive && !jiggleActive) {
+            enabled = false;
         }
     }
 
@@ -172,44 +225,6 @@ public class SpriteHitFlash : MonoBehaviour {
                 sr.color = amount > 0.001f ? Color.Lerp(baseColors[i], color, amount) : baseColors[i];
             }
         }
-    }
-
-    private IEnumerator FlashCoroutine(Color color, float duration, float peakAmount) {
-        ApplyFlashState(color, peakAmount);
-        yield return new WaitForSeconds(duration);
-        ApplyFlashState(Color.white, 0f);
-        flashRoutine = null;
-    }
-
-    private IEnumerator WindupPulseCoroutine(float duration, Color accentColor) {
-        float elapsed = 0f;
-        while (elapsed < duration) {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            // 2 rapid pulses toggling accentColor <-> white
-            float wave = Mathf.PingPong(t * 4f, 1f);
-            Color c = Color.Lerp(accentColor, Color.white, wave);
-            float amt = 0.45f + 0.50f * Mathf.Sin(t * Mathf.PI * 4f) * 0.5f + 0.25f;
-            ApplyFlashState(c, Mathf.Clamp01(amt));
-            yield return null;
-        }
-        ApplyFlashState(Color.white, 0f);
-        flashRoutine = null;
-    }
-
-    private IEnumerator KnockJiggleRoutine() {
-        jiggleBaseLocalPos = jiggleTarget.localPosition;
-        const float jiggleDur = 0.08f;
-        float t = 0f;
-        while (t < jiggleDur) {
-            t += Time.deltaTime;
-            float u = Mathf.Clamp01(t / jiggleDur);
-            float offset = Mathf.Sin(u * Mathf.PI * 3f) * 0.04f * (1f - u);
-            jiggleTarget.localPosition = jiggleBaseLocalPos + new Vector3(offset, 0f, 0f);
-            yield return null;
-        }
-        jiggleTarget.localPosition = jiggleBaseLocalPos;
-        jiggleRoutine = null;
     }
 
     private void OnDisable() {

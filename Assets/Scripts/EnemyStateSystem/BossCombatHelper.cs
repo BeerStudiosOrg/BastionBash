@@ -54,26 +54,25 @@ public static class BossCombatHelper {
         for (int i = 0; i < count; i++) {
             Collider2D col = buffer[i];
             if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) continue;
-            if (!col.TryGetComponent(out IDamageable damageable) ||
-                (damageable is UnityEngine.Object unityObj && unityObj == null) ||
-                !damageable.IsTargetable) {
+            if (!TroopCombat.TryResolveTarget(col, out TroopCombat.CachedTarget target) ||
+                !target.damageable.IsTargetable) {
                 continue;
             }
 
             float dist = Vector2.Distance(origin, col.ClosestPoint(origin));
-            bool isCave = col.TryGetComponent<CaveBase>(out _);
+            bool isCave = target.isCave;
 
             if (!isCave) {
                 if (dist < minTroopDist) {
                     minTroopDist = dist;
                     bestTroopCol = col;
-                    bestTroopDmg = damageable;
+                    bestTroopDmg = target.damageable;
                 }
             } else {
                 if (dist < minCaveDist) {
                     minCaveDist = dist;
                     bestCaveCol = col;
-                    bestCaveDmg = damageable;
+                    bestCaveDmg = target.damageable;
                 }
             }
         }
@@ -153,24 +152,23 @@ public static class BossCombatHelper {
 
     public static void ApplyCalculatedDamageToCollider(Vector2 origin, Collider2D col, int rawDamage, DamageType damageType) {
         if (col == null || !col.enabled || !col.gameObject.activeInHierarchy) return;
-        if (!col.TryGetComponent(out IDamageable damageable) ||
-            (damageable is UnityEngine.Object unityObj && unityObj == null) ||
-            !damageable.IsTargetable) {
+        if (!TroopCombat.TryResolveTarget(col, out TroopCombat.CachedTarget target) ||
+            !target.damageable.IsTargetable) {
             return;
         }
 
         int finalDamage = rawDamage;
         float multiplier = 1f;
-        if (damageable is IArmored armoredTarget &&
-            (!(armoredTarget is UnityEngine.Object armoredObj) || armoredObj != null)) {
-            finalDamage = CombatCalculator.CalculateDamage(rawDamage, damageType, armoredTarget.Armor, out multiplier);
+        if (target.armored != null &&
+            (!(target.armored is UnityEngine.Object armoredObj) || armoredObj != null)) {
+            finalDamage = CombatCalculator.CalculateDamage(rawDamage, damageType, target.armored.Armor, out multiplier);
         }
 
         Vector3 hitPos = (Vector3)col.ClosestPoint(origin);
-        bool isCave = col.TryGetComponent<CaveBase>(out _);
-        SpriteHitFlash targetFlash = col.GetComponent<SpriteHitFlash>();
+        bool isCave = target.isCave;
+        SpriteHitFlash targetFlash = target.hitFlash;
 
-        damageable.DamageTaken(finalDamage);
+        target.damageable.DamageTaken(finalDamage);
         EventBus.Publish(new UnitDamagedEvent {
             targetFaction = Faction.Player,
             worldPosition = hitPos + Vector3.up * 0.7f,

@@ -1,4 +1,3 @@
-using System.Collections;
 using MyLib.Events;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -24,8 +23,9 @@ public class TroopBrain : MonoBehaviour, IArmored {
     private StatusEffectManager statusManager;
     private Collider2D bodyCollider;
     private Faction myFaction;
-    private Coroutine deathRoutine;
-    private Coroutine attackMotionRoutine;
+    private float deathReturnTimer;
+    private int attackMotionMode; // 0=none, 1=melee lunge, 2=ranged recoil
+    private float attackMotionElapsed;
     private Transform motionPivot;
     private Vector3 motionBasePos;
     private Vector3 motionBaseScale = Vector3.one;
@@ -51,6 +51,22 @@ public class TroopBrain : MonoBehaviour, IArmored {
         if (animator == null) animator = GetComponent<Animator>();
         if (sortingGroup == null) sortingGroup = GetComponent<SortingGroup>();
         if (hitFlash == null) hitFlash = GetComponent<SpriteHitFlash>();
+        CacheMotionPivot();
+    }
+
+    private void CacheMotionPivot() {
+        if (motionPivot == null) {
+            motionPivot = transform.Find("VisualRoot");
+        }
+        if (motionPivot != null && !motionBaseCaptured) {
+            motionBasePos = motionPivot.localPosition;
+            motionBaseScale = new Vector3(
+                Mathf.Max(0.01f, Mathf.Abs(motionPivot.localScale.x)),
+                Mathf.Max(0.01f, Mathf.Abs(motionPivot.localScale.y)),
+                Mathf.Max(0.01f, Mathf.Abs(motionPivot.localScale.z))
+            );
+            motionBaseCaptured = true;
+        }
     }
 
     private void OnEnable() {
@@ -110,10 +126,7 @@ public class TroopBrain : MonoBehaviour, IArmored {
         myFaction = faction;
         combatHalted = false;
 
-        if (deathRoutine != null) {
-            StopCoroutine(deathRoutine);
-            deathRoutine = null;
-        }
+        deathReturnTimer = 0f;
         ResetAttackMotion();
 
         if (bodyCollider != null) bodyCollider.enabled = true;
@@ -183,7 +196,28 @@ public class TroopBrain : MonoBehaviour, IArmored {
     }
 
     private void Update() {
-        if (combatHalted || Time.timeScale <= 0f) return;
+        if (Time.timeScale <= 0f) return;
+
+        if (state == TroopState.Dead) {
+            if (deathReturnTimer > 0f) {
+                deathReturnTimer -= Time.deltaTime;
+                if (deathReturnTimer <= 0f) {
+                    deathReturnTimer = 0f;
+                    if (myPool != null) {
+                        myPool.ReturnToPool(this);
+                    } else {
+                        gameObject.SetActive(false);
+                    }
+                }
+            }
+            return;
+        }
+
+        if (attackMotionMode != 0) {
+            TickAttackMotion(Time.deltaTime);
+        }
+
+        if (combatHalted) return;
 
         switch (state) {
             case TroopState.Idle:
@@ -237,32 +271,19 @@ public class TroopBrain : MonoBehaviour, IArmored {
             animator.SetTrigger(AnimAttack);
         }
         if (gameObject.activeInHierarchy && state != TroopState.Dead) {
-            if (motionPivot == null) {
-                Transform vr = transform.Find("VisualRoot");
-                motionPivot = vr != null ? vr : null;
-            }
+            CacheMotionPivot();
             if (motionPivot != null) {
-                if (!motionBaseCaptured) {
-                    motionBasePos = motionPivot.localPosition;
-                    motionBaseScale = new Vector3(
-                        Mathf.Max(0.01f, Mathf.Abs(motionPivot.localScale.x)),
-                        Mathf.Max(0.01f, Mathf.Abs(motionPivot.localScale.y)),
-                        Mathf.Max(0.01f, Mathf.Abs(motionPivot.localScale.z))
-                    );
-                    motionBaseCaptured = true;
-                }
-                if (attackMotionRoutine != null) StopCoroutine(attackMotionRoutine);
+                ResetAttackMotion();
                 bool isRanged = data != null && data.AttackRange >= TroopCombat.RangedAttackThreshold;
-                attackMotionRoutine = StartCoroutine(isRanged ? RangedRecoilRoutine() : MeleeLungeRoutine());
+                attackMotionMode = isRanged ? 2 : 1;
+                attackMotionElapsed = 0f;
             }
         }
     }
 
     private void ResetAttackMotion() {
-        if (attackMotionRoutine != null) {
-            StopCoroutine(attackMotionRoutine);
-            attackMotionRoutine = null;
-        }
+        attackMotionMode = 0;
+        attackMotionElapsed = 0f;
         if (motionPivot != null && motionBaseCaptured) {
             motionPivot.localPosition = motionBasePos;
             float sign = motionPivot.localScale.x < 0f ? -1f : 1f;
@@ -270,52 +291,36 @@ public class TroopBrain : MonoBehaviour, IArmored {
         }
     }
 
-    private IEnumerator MeleeLungeRoutine() {
-        float dir = motionPivot.localScale.x < 0f ? -1f : 1f;
-        Vector3 start = motionBasePos;
-        Vector3 peak = motionBasePos + new Vector3(dir * 0.15f, 0f, 0f);
-        float t = 0f;
-        while (t < 0.06f) {
-            t += Time.deltaTime;
-            motionPivot.localPosition = Vector3.Lerp(start, peak, Mathf.Clamp01(t / 0.06f));
-            yield return null;
+    private void TickAttackMotion(float dt) {
+        if (motionPivot == null) {
+            attackMotionMode = 0;
+            return;
         }
-        t = 0f;
-        while (t < 0.12f) {
-            t += Time.deltaTime;
-            motionPivot.localPosition = Vector3.Lerp(peak, start, Mathf.Clamp01(t / 0.12f));
-            yield return null;
+        attackMotionElapsed += dt;
+        if (attackMotionMode == 1) {
+            float dir = motionPivot.localScale.x < 0f ? -1f : 1f;
+            Vector3 peak = motionBasePos + new Vector3(dir * 0.15f, 0f, 0f);
+            if (attackMotionElapsed < 0.06f) {
+                motionPivot.localPosition = Vector3.Lerp(motionBasePos, peak, Mathf.Clamp01(attackMotionElapsed / 0.06f));
+            } else if (attackMotionElapsed < 0.18f) {
+                motionPivot.localPosition = Vector3.Lerp(peak, motionBasePos, Mathf.Clamp01((attackMotionElapsed - 0.06f) / 0.12f));
+            } else {
+                motionPivot.localPosition = motionBasePos;
+                attackMotionMode = 0;
+            }
+        } else if (attackMotionMode == 2) {
+            float sign = motionPivot.localScale.x < 0f ? -1f : 1f;
+            Vector3 normal = new Vector3(motionBaseScale.x * sign, motionBaseScale.y, motionBaseScale.z);
+            Vector3 squash = new Vector3(motionBaseScale.x * 1.14f * sign, motionBaseScale.y * 0.90f, motionBaseScale.z);
+            if (attackMotionElapsed < 0.05f) {
+                motionPivot.localScale = Vector3.Lerp(normal, squash, Mathf.Clamp01(attackMotionElapsed / 0.05f));
+            } else if (attackMotionElapsed < 0.15f) {
+                motionPivot.localScale = Vector3.Lerp(squash, normal, Mathf.Clamp01((attackMotionElapsed - 0.05f) / 0.10f));
+            } else {
+                motionPivot.localScale = normal;
+                attackMotionMode = 0;
+            }
         }
-        motionPivot.localPosition = start;
-        attackMotionRoutine = null;
-    }
-
-    private IEnumerator RangedRecoilRoutine() {
-        float sign = motionPivot.localScale.x < 0f ? -1f : 1f;
-        Vector3 normal = new Vector3(motionBaseScale.x * sign, motionBaseScale.y, motionBaseScale.z);
-        Vector3 squash = new Vector3(motionBaseScale.x * 1.14f * sign, motionBaseScale.y * 0.90f, motionBaseScale.z);
-        float t = 0f;
-        while (t < 0.05f) {
-            t += Time.deltaTime;
-            sign = motionPivot.localScale.x < 0f ? -1f : 1f;
-            normal.x = motionBaseScale.x * sign;
-            squash.x = motionBaseScale.x * 1.14f * sign;
-            motionPivot.localScale = Vector3.Lerp(normal, squash, Mathf.Clamp01(t / 0.05f));
-            yield return null;
-        }
-        t = 0f;
-        while (t < 0.10f) {
-            t += Time.deltaTime;
-            sign = motionPivot.localScale.x < 0f ? -1f : 1f;
-            normal.x = motionBaseScale.x * sign;
-            squash.x = motionBaseScale.x * 1.14f * sign;
-            motionPivot.localScale = Vector3.Lerp(squash, normal, Mathf.Clamp01(t / 0.10f));
-            yield return null;
-        }
-        sign = motionPivot.localScale.x < 0f ? -1f : 1f;
-        normal.x = motionBaseScale.x * sign;
-        motionPivot.localScale = normal;
-        attackMotionRoutine = null;
     }
 
     private void HandleDeath() {
@@ -337,14 +342,11 @@ public class TroopBrain : MonoBehaviour, IArmored {
             unitName = data != null ? data.TroopName : gameObject.name
         });
 
-        deathRoutine = StartCoroutine(AfterDeathRoutine());
+        deathReturnTimer = 0.65f;
     }
 
     public void ForceDespawn() {
-        if (deathRoutine != null) {
-            StopCoroutine(deathRoutine);
-            deathRoutine = null;
-        }
+        deathReturnTimer = 0f;
         ResetAttackMotion();
         statusManager?.ClearAllEffects();
         if (bodyCollider != null) bodyCollider.enabled = true;
@@ -356,23 +358,9 @@ public class TroopBrain : MonoBehaviour, IArmored {
         }
     }
 
-    private IEnumerator AfterDeathRoutine() {
-        yield return new WaitForSeconds(0.65f);
-        deathRoutine = null;
-        if (myPool != null) {
-            myPool.ReturnToPool(this);
-        } else {
-            gameObject.SetActive(false);
-        }
-    }
-
     private void OnDisable() {
         UnsubscribeEvents();
         ResetAttackMotion();
-        if (deathRoutine != null) {
-            StopCoroutine(deathRoutine);
-            deathRoutine = null;
-        }
-        StopAllCoroutines();
+        deathReturnTimer = 0f;
     }
 }

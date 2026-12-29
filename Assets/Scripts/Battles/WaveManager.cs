@@ -25,6 +25,7 @@ public class WaveManager : MonoBehaviour {
 
     [Header("Dependencies")]
     [SerializeField] private PlayerProfileManager profileManager;
+    private BattleManager cachedBattleManager;
 
     [Header("Boss Minion Dependencies")]
     [Tooltip("Assign the TroopData for the boss's summons so the WaveManager can pass the correct pool to them.")]
@@ -144,6 +145,8 @@ public class WaveManager : MonoBehaviour {
         isWaveActive = (stateChangedEvent.state == GameState.WavePlaying);
         if (stateChangedEvent.state == GameState.WaveWin) {
             RoutRemainingEnemies();
+        } else if (stateChangedEvent.state == GameState.MainMenu) {
+            TroopCombat.ClearTargetCache();
         }
     }
 
@@ -184,6 +187,7 @@ public class WaveManager : MonoBehaviour {
         if (profileManager == null) {
             profileManager = FindAnyObjectByType<PlayerProfileManager>();
         }
+        cachedBattleManager = FindAnyObjectByType<BattleManager>();
         activeWaveQueue = new Queue<TroopSpawnData>();
 
         runtimeWaves = new List<WaveData>();
@@ -426,7 +430,8 @@ public class WaveManager : MonoBehaviour {
 
         int chapterIndex = (waveNumber - 1) / 10;
         ConfigureCavesForWave(waveNumber, chapterIndex);
-        FindAnyObjectByType<BattleManager>()?.SetWaveEnergyRegenMultiplier(CampaignBalance.GetWaveEnergyRegenMultiplier(waveNumber));
+        if (cachedBattleManager == null) cachedBattleManager = FindAnyObjectByType<BattleManager>();
+        cachedBattleManager?.SetWaveEnergyRegenMultiplier(CampaignBalance.GetWaveEnergyRegenMultiplier(waveNumber));
 
         isBossWave = currentWave.IsBossWave;
         if (enemyCave != null) enemyCave.SetBossWaveMode(isBossWave);
