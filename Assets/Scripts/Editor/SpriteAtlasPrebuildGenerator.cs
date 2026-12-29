@@ -65,7 +65,6 @@ public class SpriteAtlasPrebuildGenerator : IPreprocessBuildWithReport {
             } else if (path.StartsWith("Assets/_Assets/Sprites/VFX/")) {
                 targetList = vfxSprites;
             } else if (path.StartsWith("Assets/_Assets/Sprites/Bosses/") ||
-                       path.StartsWith("Assets/_Assets/UI_Portraits/") ||
                        path.StartsWith("Assets/Layer Lab/2D Characters-CasualMonsters/") ||
                        path.StartsWith("Assets/Layer Lab/2D Characters-MinimalCharacters/")) {
                 targetList = charSprites;
