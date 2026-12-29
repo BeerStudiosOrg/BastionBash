@@ -1,0 +1,24 @@
+<linker>
+  <!-- Preserve Unity IAP / Purchasing reflection types under Medium managed stripping -->
+  <assembly fullname="UnityEngine.Purchasing" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="UnityEngine.Purchasing.Stores" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="UnityEngine.Purchasing.SecurityCore" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="UnityEngine.Purchasing.Security" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="UnityEngine.Purchasing.AppleCore" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="UnityEngine.Purchasing.Codeless" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="Unity.Services.Core" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="Unity.Services.Core.Internal" ignoreIfMissing="1" preserve="all" />
+
+  <!-- Preserve Google Mobile Ads managed bridge under Medium managed stripping -->
+  <assembly fullname="GoogleMobileAds" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="GoogleMobileAds.Common" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="GoogleMobileAds.Core" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="GoogleMobileAds.Api" ignoreIfMissing="1" preserve="all" />
+  <assembly fullname="GoogleMobileAds.Ump" ignoreIfMissing="1" preserve="all" />
+
+  <!-- Preserve JSON-serialized save DTOs and runtime event/UI types -->
+  <assembly fullname="SiegeFront.Runtime" ignoreIfMissing="1">
+    <type fullname="PlayerData" preserve="all" />
+    <type fullname="TroopUpgradeEntry" preserve="all" />
+  </assembly>
+</linker>
