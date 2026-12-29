@@ -217,10 +217,14 @@ public class SpriteHitFlash : MonoBehaviour {
             var sr = renderers[i];
             if (sr == null) continue;
             if (hasShaderFlash) {
-                sr.GetPropertyBlock(propBlock);
-                propBlock.SetColor(FlashColorId, color);
-                propBlock.SetFloat(FlashAmountId, amount);
-                sr.SetPropertyBlock(propBlock);
+                if (amount <= 0.001f) {
+                    sr.SetPropertyBlock(null);
+                } else {
+                    sr.GetPropertyBlock(propBlock);
+                    propBlock.SetColor(FlashColorId, color);
+                    propBlock.SetFloat(FlashAmountId, amount);
+                    sr.SetPropertyBlock(propBlock);
+                }
             } else {
                 sr.color = amount > 0.001f ? Color.Lerp(baseColors[i], color, amount) : baseColors[i];
             }
