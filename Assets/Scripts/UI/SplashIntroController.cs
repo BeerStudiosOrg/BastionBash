@@ -56,6 +56,8 @@ public class SplashIntroController : MonoBehaviour, IPointerDownHandler, IPointe
     private float fadeStartRealtime;
     private float lastFrameAdvanceRealtime;
     private long lastObservedFrame = -1;
+    private TMPro.TextMeshProUGUI skipHintLabel;
+    private float skipHintAlpha;
 
     public bool IsPlaying => isPlaying;
     public float MinSkipProgress => minSkipProgress;
@@ -103,6 +105,7 @@ public class SplashIntroController : MonoBehaviour, IPointerDownHandler, IPointe
         videoPrepared = false;
         videoCompletedOrErrored = false;
         lastObservedFrame = -1;
+        EnsureSkipHintLabel();
 
         monetizationManager?.HideBanner();
         overlayRoot.SetActive(true);
@@ -297,6 +300,7 @@ public class SplashIntroController : MonoBehaviour, IPointerDownHandler, IPointe
                         BeginFadeOut();
                     }
                 }
+                UpdateSkipHint(now);
                 break;
 
             case SplashPhase.FadingOut:
@@ -310,6 +314,35 @@ public class SplashIntroController : MonoBehaviour, IPointerDownHandler, IPointe
                 }
                 break;
         }
+    }
+
+    private void EnsureSkipHintLabel() {
+        if (skipHintLabel != null || overlayRoot == null) return;
+        var go = new GameObject("SplashSkipHint", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+        go.layer = overlayRoot.layer;
+        var rt = go.GetComponent<RectTransform>();
+        rt.SetParent(overlayRoot.transform, false);
+        rt.anchorMin = new Vector2(1f, 0f);
+        rt.anchorMax = new Vector2(1f, 0f);
+        rt.pivot = new Vector2(1f, 0f);
+        rt.anchoredPosition = new Vector2(-42f, 34f);
+        rt.sizeDelta = new Vector2(240f, 38f);
+        skipHintLabel = go.GetComponent<TMPro.TextMeshProUGUI>();
+        var bodyFont = Resources.Load<TMPro.TMP_FontAsset>("Fonts & Materials/Nunito-ExtraBold SDF");
+        if (bodyFont != null) skipHintLabel.font = bodyFont;
+        skipHintLabel.text = "Tap to skip";
+        skipHintLabel.fontSize = 20f;
+        skipHintLabel.alignment = TMPro.TextAlignmentOptions.Right;
+        skipHintLabel.color = new Color(1f, 0.98f, 0.95f, 0f);
+        skipHintLabel.raycastTarget = false;
+        skipHintAlpha = 0f;
+    }
+
+    private void UpdateSkipHint(float now) {
+        if (skipHintLabel == null) return;
+        float target = CanSkip ? 0.62f : 0f;
+        skipHintAlpha = Mathf.MoveTowards(skipHintAlpha, target, Time.unscaledDeltaTime * 2.5f);
+        skipHintLabel.color = new Color(1f, 0.98f, 0.95f, skipHintAlpha);
     }
 
     private void UnsubscribeVideoCallbacks() {

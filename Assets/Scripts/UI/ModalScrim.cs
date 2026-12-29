@@ -8,7 +8,7 @@ using UnityEngine.UI;
 [RequireComponent(typeof(Image))]
 public class ModalScrim : MonoBehaviour {
     [SerializeField] private GameObject[] watchedPanels = new GameObject[0];
-    [SerializeField] private float targetAlpha = 0.60f;
+    [SerializeField] private float targetAlpha = 0.68f;
     [SerializeField] private float fadeSpeed = 12f;
 
     private Image image;

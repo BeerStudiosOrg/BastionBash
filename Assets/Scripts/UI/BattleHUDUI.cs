@@ -114,21 +114,23 @@ public class BattleHUDUI : MonoBehaviour {
     private void EnsureStarThresholdTicks() {
         if (starTicksCreated || playerCaveFill == null) return;
         Transform barTrack = playerCaveFill.transform.parent;
+        if (barTrack != null && barTrack.GetComponent<Mask>() != null) {
+            barTrack = barTrack.parent;
+        }
         if (barTrack == null) return;
         starTicksCreated = true;
 
         Transform existing = barTrack.Find("StarThresholdTicks");
         if (existing != null) return;
 
-        var fillRt = playerCaveFill.rectTransform;
         var overlayGo = new GameObject("StarThresholdTicks", typeof(RectTransform));
         overlayGo.layer = barTrack.gameObject.layer;
         var overlayRt = overlayGo.GetComponent<RectTransform>();
         overlayRt.SetParent(barTrack, false);
-        overlayRt.anchorMin = fillRt.anchorMin;
-        overlayRt.anchorMax = fillRt.anchorMax;
-        overlayRt.anchoredPosition = fillRt.anchoredPosition;
-        overlayRt.sizeDelta = fillRt.sizeDelta;
+        overlayRt.anchorMin = Vector2.zero;
+        overlayRt.anchorMax = Vector2.one;
+        overlayRt.offsetMin = new Vector2(10f, 3f);
+        overlayRt.offsetMax = new Vector2(-10f, -3f);
         overlayRt.SetAsLastSibling();
 
         CreateStarTick(overlayRt, "TwoStarTick_50", CampaignBalance.TwoStarHealthRatio);
@@ -144,7 +146,7 @@ public class BattleHUDUI : MonoBehaviour {
         rt.anchorMax = new Vector2(ratio, 1f);
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = Vector2.zero;
-        rt.sizeDelta = new Vector2(4f, 6f);
+        rt.sizeDelta = new Vector2(3.5f, 0f); // Clipped strictly inside bar height (UI-35)
 
         var img = tickGo.GetComponent<Image>();
         img.color = UIStyleTokens.StarEarned;
@@ -152,7 +154,7 @@ public class BattleHUDUI : MonoBehaviour {
 
         var outline = tickGo.GetComponent<Outline>();
         outline.effectColor = UIStyleTokens.OutlineEspresso;
-        outline.effectDistance = new Vector2(1.5f, -1.5f);
+        outline.effectDistance = new Vector2(1f, -1f);
 
         if (starTickSprite != null) {
             var starGo = new GameObject("StarIcon", typeof(RectTransform), typeof(Image));
@@ -162,8 +164,8 @@ public class BattleHUDUI : MonoBehaviour {
             sRt.anchorMin = new Vector2(0.5f, 1f);
             sRt.anchorMax = new Vector2(0.5f, 1f);
             sRt.pivot = new Vector2(0.5f, 0.5f);
-            sRt.anchoredPosition = new Vector2(0f, 6f);
-            sRt.sizeDelta = new Vector2(18f, 18f);
+            sRt.anchoredPosition = new Vector2(0f, 2f); // Docked cleanly on upper rim (UI-35)
+            sRt.sizeDelta = new Vector2(16f, 16f);
             var sImg = starGo.GetComponent<Image>();
             sImg.sprite = starTickSprite;
             sImg.preserveAspect = true;
@@ -240,7 +242,7 @@ public class BattleHUDUI : MonoBehaviour {
             bossShieldHudRow.SetActive(evt.active);
             if (evt.active) {
                 if (bossShieldHudFill != null) {
-                    bossShieldHudFill.color = UIStyleTokens.BadgeColor(evt.requiredType);
+                    bossShieldHudFill.color = UIStyleTokens.ShieldVfxColor(evt.requiredType);
                     bossShieldHudFill.fillAmount = evt.maxHp > 0 ? Mathf.Clamp01((float)evt.currentHp / evt.maxHp) : 0f;
                 }
                 if (bossShieldHudBadge != null) {
@@ -248,6 +250,7 @@ public class BattleHUDUI : MonoBehaviour {
                 }
                 if (bossShieldHudText != null) {
                     bossShieldHudText.text = $"{evt.currentHp} / {evt.maxHp}";
+                    bossShieldHudText.color = UIStyleTokens.CtaWhiteText;
                 }
             }
         }
@@ -345,11 +348,11 @@ public class BattleHUDUI : MonoBehaviour {
             lastFoesShown = foes;
             lastBossAliveShown = bossAlive;
             if (bossAlive) {
-                enemiesLeftText.text = $"<color=#FF7A7A>BOSS</color> + {Mathf.Max(0, alive - 1)} FOES";
+                enemiesLeftText.text = $"BOSS + {Mathf.Max(0, alive - 1)} FOES";
             } else if (foes == 0) {
                 enemiesLeftText.text = (waveManager.IsCurrentWaveBoss && !waveManager.BossHasSpawned)
-                    ? "<color=#FF7A7A>BOSS INCOMING</color>"
-                    : "<color=#8CFFB0>STORM THE GATE!</color>";
+                    ? "BOSS INCOMING"
+                    : "STORM THE GATE!";
             } else {
                 enemiesLeftText.text = $"FOES LEFT  {foes}";
             }

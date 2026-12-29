@@ -921,6 +921,7 @@ MonoBehaviour:
   shieldFillSprite: {fileID: 21300000, guid: 8d45238315be5c442a5701fd77ab8349, type: 3}
   shieldRimSprite: {fileID: 21300000, guid: bfd2a791472872e4cae69c5034a33ed5, type: 3}
   shieldOutlineSprite: {fileID: 21300000, guid: dc134122c726e7a46a84158cc5c63ac9, type: 3}
+  shieldGlossSprite: {fileID: 21300000, guid: 8207c8553498eb048ab999b3e900fbb4, type: 3}
   stunStarsSprite: {fileID: 21300000, guid: 5729d37284b5f5044a57dff8bd07c11f, type: 3}
   barBgSprite: {fileID: 21300000, guid: 7d6fc8c6a4b572041a749ab8ff2bf6e4, type: 3}
   barFillSprite: {fileID: 21300000, guid: 7d6fc8c6a4b572041a749ab8ff2bf6e4, type: 3}
@@ -931,11 +932,10 @@ MonoBehaviour:
   countdownPillSprite: {fileID: 21300000, guid: 5288050972330394ba9d6f83888dcef1, type: 3}
   countdownFont: {fileID: 11400000, guid: 560a379003e1d2c4398d72c6e50480c1, type: 2}
   countdownFontMat: {fileID: 2100000, guid: 14704fd2126dd5d40b87386c79123162, type: 2}
-  countdownOffset: {x: 0, y: 3.62, z: 0}
-  shellOffset: {x: 0, y: 1.38, z: 0}
-  shellScale: {x: 1.48, y: 1.48}
-  barOffset: {x: 0, y: 3.58, z: 0}
-  barWidth: 1.95
+  countdownOffset: {x: 0, y: 4.1, z: 0}
+  shellOffset: {x: -0.56, y: 1.25, z: 0}
+  shellScale: {x: 1.86, y: 1.8}
+  barOffset: {x: 0, y: 3.84, z: 0}
 --- !u!1 &6858190669577441116
 GameObject:
   m_ObjectHideFlags: 0

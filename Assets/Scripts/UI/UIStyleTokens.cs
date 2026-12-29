@@ -60,4 +60,15 @@ public static class UIStyleTokens {
         DamageType.Slashing => BadgeSlash,
         _ => BadgePierce
     };
+
+    // High-visibility semantic Barrier / VFX colors matching the boss shield art spec
+    public static readonly Color ShieldVfxPierce = new Color32(0x4A, 0xC2, 0xFF, 0xFF);   // #4AC2FF
+    public static readonly Color ShieldVfxBlunt = new Color32(0xFF, 0xA4, 0x2E, 0xFF);    // #FFA42E
+    public static readonly Color ShieldVfxSlash = new Color32(0xFF, 0x4D, 0x42, 0xFF);    // #FF4D42
+
+    public static Color ShieldVfxColor(DamageType type) => type switch {
+        DamageType.Blunt => ShieldVfxBlunt,
+        DamageType.Slashing => ShieldVfxSlash,
+        _ => ShieldVfxPierce
+    };
 }

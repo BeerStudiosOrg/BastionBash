@@ -33,6 +33,15 @@ public class BattlefieldThemeController : MonoBehaviour {
     private ChapterPalette fromPalette;
     private ChapterPalette toPalette;
     private SpriteRenderer midHillsPines;
+    private SpriteRenderer laneRoad;
+    private SpriteRenderer laneRoadBorder;
+    private SpriteRenderer laneRoadHighlight;
+    private Color baseRoadColor = Color.white;
+    private Color baseRoadBorderColor = Color.white;
+    private Color baseRoadHighlightColor = Color.white;
+    private Color fromRoadTint = Color.white;
+    private Color toRoadTint = Color.white;
+    private bool baseRoadColorsCaptured;
     private float transitionElapsed = 1f;
     private int currentChapter = -1;
 
@@ -82,8 +91,30 @@ public class BattlefieldThemeController : MonoBehaviour {
     private void Awake() {
         var mp = GameObject.Find("MidHillsPines");
         if (mp != null) midHillsPines = mp.GetComponent<SpriteRenderer>();
+        var r = GameObject.Find("BattleLaneRoad");
+        if (r != null) laneRoad = r.GetComponent<SpriteRenderer>();
+        var rb = GameObject.Find("RoadEdgeBorder");
+        if (rb != null) laneRoadBorder = rb.GetComponent<SpriteRenderer>();
+        var rh = GameObject.Find("RoadCenterPathHighlight");
+        if (rh != null) laneRoadHighlight = rh.GetComponent<SpriteRenderer>();
+        CaptureBaseRoadColors();
         ApplyImmediate(0);
     }
+
+    private void CaptureBaseRoadColors() {
+        if (baseRoadColorsCaptured) return;
+        baseRoadColorsCaptured = true;
+        if (laneRoad != null) baseRoadColor = laneRoad.color;
+        if (laneRoadBorder != null) baseRoadBorderColor = laneRoadBorder.color;
+        if (laneRoadHighlight != null) baseRoadHighlightColor = laneRoadHighlight.color;
+    }
+
+    private static Color GetRoadTint(int chapterIndex) => Mathf.Clamp(chapterIndex, 0, 3) switch {
+        0 => Color.white,                               // Slime Mire: warm daylight sandy road
+        1 => new Color(0.95f, 0.87f, 0.80f, 1f),        // Goblin Stronghold: warm sunset earth
+        2 => new Color(0.56f, 0.54f, 0.72f, 1f),        // Necropolis Crypt: cool violet-slate night road
+        _ => new Color(0.68f, 0.55f, 0.52f, 1f)         // Obsidian Citadel: muted ash-ember dusk road
+    };
 
     private void OnEnable() {
         EventBus.Subscribe<ChapterThemeChangedEvent>(HandleChapterThemeChanged);
@@ -102,6 +133,11 @@ public class BattlefieldThemeController : MonoBehaviour {
         if (chapterIndex == currentChapter) return;
         fromPalette = SampleCurrent();
         toPalette = GetPalette(chapterIndex);
+        fromRoadTint = laneRoad != null && baseRoadColorsCaptured ? new Color(
+            baseRoadColor.r > 0.001f ? laneRoad.color.r / baseRoadColor.r : 1f,
+            baseRoadColor.g > 0.001f ? laneRoad.color.g / baseRoadColor.g : 1f,
+            baseRoadColor.b > 0.001f ? laneRoad.color.b / baseRoadColor.b : 1f, 1f) : toRoadTint;
+        toRoadTint = GetRoadTint(chapterIndex);
         currentChapter = chapterIndex;
         transitionElapsed = 0f;
     }
@@ -110,6 +146,8 @@ public class BattlefieldThemeController : MonoBehaviour {
         currentChapter = Mathf.Clamp(chapterIndex, 0, 3);
         toPalette = GetPalette(currentChapter);
         fromPalette = toPalette;
+        toRoadTint = GetRoadTint(currentChapter);
+        fromRoadTint = toRoadTint;
         transitionElapsed = transitionSeconds;
         Apply(toPalette);
     }
@@ -164,6 +202,14 @@ public class BattlefieldThemeController : MonoBehaviour {
             Color c = Color.Lerp(p.mountains, p.hills, 0.55f);
             c.a = 0.72f;
             midHillsPines.color = c;
+        }
+        // Subtle chapter-appropriate tinting of BattleLaneRoad & edges so night/dusk roads match their skies (UI-31).
+        if (laneRoad != null || laneRoadBorder != null || laneRoadHighlight != null) {
+            float k = transitionSeconds > 0.01f ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(transitionElapsed / transitionSeconds)) : 1f;
+            Color roadTint = Color.Lerp(fromRoadTint, toRoadTint, k);
+            if (laneRoad != null) laneRoad.color = baseRoadColor * roadTint;
+            if (laneRoadBorder != null) laneRoadBorder.color = baseRoadBorderColor * roadTint;
+            if (laneRoadHighlight != null) laneRoadHighlight.color = baseRoadHighlightColor * roadTint;
         }
         if (field != null) field.color = p.field;
         if (clouds == null) return;

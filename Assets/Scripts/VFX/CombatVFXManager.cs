@@ -42,6 +42,7 @@ public class CombatVFXManager : MonoBehaviour {
     [SerializeField] private Sprite telegraphCircleFillSprite;
     [SerializeField] private Sprite telegraphBoxBorderSprite;
     [SerializeField] private Sprite telegraphBoxFillSprite;
+    [SerializeField] private Sprite bossShieldShardSprite;
 
     // 5-Layer Sorting Stack mapped onto numeric bands inside Default sorting layer (or dedicated layers)
     private const int GroundDecalsOrder = -12;
@@ -243,6 +244,7 @@ public class CombatVFXManager : MonoBehaviour {
     private void OnEnable() {
         EventBus.Subscribe<UnitDamagedEvent>(HandleUnitDamaged);
         EventBus.Subscribe<BossShieldHitBlockedEvent>(HandleShieldHitBlocked);
+        EventBus.Subscribe<BossShieldChangedEvent>(HandleBossShieldChanged);
         EventBus.Subscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Subscribe<SpecialAbilityTriggeredEvent>(HandleSpecialAbility);
         EventBus.Subscribe<UnitSpawnedEvent>(HandleUnitSpawned);
@@ -252,6 +254,7 @@ public class CombatVFXManager : MonoBehaviour {
     private void OnDisable() {
         EventBus.Unsubscribe<UnitDamagedEvent>(HandleUnitDamaged);
         EventBus.Unsubscribe<BossShieldHitBlockedEvent>(HandleShieldHitBlocked);
+        EventBus.Unsubscribe<BossShieldChangedEvent>(HandleBossShieldChanged);
         EventBus.Unsubscribe<UnitDiedEvent>(HandleUnitDied);
         EventBus.Unsubscribe<SpecialAbilityTriggeredEvent>(HandleSpecialAbility);
         EventBus.Unsubscribe<UnitSpawnedEvent>(HandleUnitSpawned);
@@ -722,10 +725,49 @@ public class CombatVFXManager : MonoBehaviour {
     }
 
     private void HandleShieldHitBlocked(BossShieldHitBlockedEvent evt) {
-        if (resistClinkSprite == null) return;
-        SpawnSpriteTween(resistClinkSprite, evt.worldPosition, evt.worldPosition,
-            Vector3.one * 0.55f, Vector3.one * 1.10f,
-            new Color(1f, 1f, 1f, 0.94f), new Color(0.85f, 0.90f, 0.95f, 0f), Random.Range(-18f, 18f), 0f, 0.16f, CombatVfxBaseOrder + 8);
+        if (resistClinkSprite != null) {
+            SpawnSpriteTween(resistClinkSprite, evt.worldPosition, evt.worldPosition,
+                Vector3.one * 0.55f, Vector3.one * 1.15f,
+                new Color(1f, 1f, 1f, 0.96f), new Color(0.85f, 0.90f, 0.95f, 0f), Random.Range(-18f, 18f), 0f, 0.18f, CombatVfxBaseOrder + 8);
+        }
+    }
+
+    private void HandleBossShieldChanged(BossShieldChangedEvent evt) {
+        if (!evt.justBroken) return;
+        Color shardColor = UIStyleTokens.ShieldVfxColor(evt.requiredType);
+        Vector3 origin = evt.worldPosition;
+        if (hornWaveRingSprite != null) {
+            SpawnSpriteTween(hornWaveRingSprite, origin, origin,
+                Vector3.one * 0.85f, Vector3.one * 2.85f,
+                new Color(shardColor.r, shardColor.g, shardColor.b, 0.95f),
+                new Color(shardColor.r, shardColor.g, shardColor.b, 0f),
+                0f, 0f, 0.34f, CombatVfxBaseOrder + 10);
+        }
+        if (critStarburstSprite != null) {
+            SpawnSpriteTween(critStarburstSprite, origin, origin,
+                Vector3.one * 0.45f, Vector3.one * 1.9f,
+                Color.white, new Color(shardColor.r, shardColor.g, shardColor.b, 0f),
+                Random.Range(-15f, 15f), 120f, 0.24f, CombatVfxBaseOrder + 11);
+        }
+        Sprite shard = bossShieldShardSprite != null ? bossShieldShardSprite : rockChipSprite;
+        if (shard != null) {
+            const int shardCount = 8;
+            for (int i = 0; i < shardCount; i++) {
+                float angle = (i * (360f / shardCount) + Random.Range(-14f, 14f)) * Mathf.Deg2Rad;
+                Vector3 dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                Vector3 startPos = origin + dir * 0.85f;
+                Vector3 endPos = origin + dir * Random.Range(2.2f, 3.0f) + Vector3.down * 0.65f;
+                float rot = angle * Mathf.Rad2Deg - 90f;
+                SpawnSpriteTween(shard, startPos, endPos,
+                    Vector3.one * Random.Range(0.45f, 0.68f), Vector3.one * 0.16f,
+                    Color.Lerp(shardColor, Color.white, 0.25f),
+                    new Color(shardColor.r, shardColor.g, shardColor.b, 0f),
+                    rot, Random.Range(-260f, 260f), Random.Range(0.36f, 0.52f), CombatVfxBaseOrder + 12);
+            }
+        }
+        if (cameraShake != null) {
+            cameraShake.Shake(0.16f, 0.16f);
+        }
     }
 
     private void HandleUnitDamaged(UnitDamagedEvent evt) {

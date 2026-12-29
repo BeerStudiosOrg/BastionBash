@@ -69,7 +69,7 @@ public class DamageTypeBadgeUI : MonoBehaviour {
 
     public static string FullBadgeLabel(DamageType type) => type switch {
         DamageType.Blunt => "BLUNT",
-        DamageType.Slashing => "SLASHING",
-        _ => "PIERCING"
+        DamageType.Slashing => "SLASH",
+        _ => "PIERCE"
     };
 }

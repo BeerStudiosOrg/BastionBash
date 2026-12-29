@@ -21,6 +21,8 @@ public class UpgradeShopCardUI : MonoBehaviour {
     [SerializeField] private DamageTypeBadgeUI damageTypeBadge;
     [SerializeField] private GameObject lockOverlay;
     [SerializeField] private GameObject upgradeBadge;
+    [SerializeField] private Sprite upgradeBadgeSprite;
+    [SerializeField] private Sprite unlockBadgeSprite;
     [SerializeField] private UIButtonJuice cardJuice;
 
     private TroopData troopData;
@@ -74,20 +76,22 @@ public class UpgradeShopCardUI : MonoBehaviour {
         }
 
         bool canAffordAction;
+        bool isUnlockBadge = false;
         if (!unlocked) {
             int waveReq = profileManager.GetUnlockWaveRequirement(troopData.TroopName);
             int unlockCost = profileManager.GetUnlockGoldCost(troopData.TroopName);
             canAffordAction = profileManager.Gold >= unlockCost;
+            isUnlockBadge = true;
             if (levelText != null) {
                 levelText.text = $"Wv.{waveReq}";
-                levelText.color = new Color32(0x8C, 0x4A, 0x18, 0xFF);
+                levelText.color = new Color32(0x7A, 0x3D, 0x10, 0xFF);
             }
             if (lockOverlay != null) lockOverlay.SetActive(true);
         } else if (level >= PlayerProfileManager.MaxUpgradeLevel) {
             canAffordAction = false;
             if (levelText != null) {
                 levelText.text = "MAX";
-                levelText.color = new Color32(0x9C, 0x60, 0x06, 0xFF);
+                levelText.color = new Color32(0x7A, 0x46, 0x00, 0xFF);
             }
             if (lockOverlay != null) lockOverlay.SetActive(false);
         } else {
@@ -100,7 +104,19 @@ public class UpgradeShopCardUI : MonoBehaviour {
             if (lockOverlay != null) lockOverlay.SetActive(false);
         }
 
-        if (upgradeBadge != null) upgradeBadge.SetActive(canAffordAction);
+        if (upgradeBadge != null) {
+            upgradeBadge.SetActive(canAffordAction);
+            var badgeImg = upgradeBadge.GetComponent<Image>();
+            if (badgeImg != null) {
+                if (isUnlockBadge) {
+                    if (unlockBadgeSprite != null) badgeImg.sprite = unlockBadgeSprite;
+                    badgeImg.color = new Color32(0xFF, 0xC8, 0x32, 0xFF); // Distinct gold tint for Unlock Early (UI-25)
+                } else {
+                    if (upgradeBadgeSprite != null) badgeImg.sprite = upgradeBadgeSprite;
+                    badgeImg.color = Color.white;
+                }
+            }
+        }
         RefreshVisualTint();
     }
 

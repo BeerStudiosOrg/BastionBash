@@ -56,6 +56,7 @@ public struct BossShieldChangedEvent : IEvent {
     public bool justBroken;
     public int waveNumber;
     public string bossName;
+    public Vector3 worldPosition;
 }
 
 public struct BossShieldReminderEvent : IEvent {

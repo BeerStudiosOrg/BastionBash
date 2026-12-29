@@ -152,16 +152,17 @@ public class GameEndUI : MonoBehaviour {
 
         var rt = victoryTeaserObj.GetComponent<RectTransform>();
         if (rt != null) {
-            // Place inside the middle slot when no troop just unlocked; tuck below the card when UnlockSpotlightCard occupies it.
-            rt.anchoredPosition = hasTroopUnlock ? new Vector2(0f, -388f) : new Vector2(0f, -12f);
-            rt.sizeDelta = hasTroopUnlock ? new Vector2(396f, 52f) : new Vector2(440f, 58f);
+            // Keep VictoryNextUnlockTeaser cleanly INSIDE VictoryPanel at all times — zero AdBannerBar overlap (UI-39)!
+            rt.anchoredPosition = hasTroopUnlock ? new Vector2(0f, -33f) : new Vector2(0f, 10f);
+            rt.sizeDelta = hasTroopUnlock ? new Vector2(428f, 40f) : new Vector2(440f, 48f);
         }
 
         if (victoryTeaserIcon != null) {
             if (teaser.isTroop && teaser.icon != null) {
                 victoryTeaserIcon.gameObject.SetActive(true);
                 victoryTeaserIcon.sprite = teaser.icon;
-                victoryTeaserIcon.color = new Color(0.15f, 0.10f, 0.08f, 0.94f);
+                // Softened slate-brown silhouette so locked troop shape stays readable (UI-14).
+                victoryTeaserIcon.color = new Color32(0x4A, 0x42, 0x3A, 0xF5);
                 victoryTeaserText.rectTransform.offsetMin = new Vector2(54f, 2f);
             } else if (starFilledSprite != null) {
                 victoryTeaserIcon.gameObject.SetActive(true);
@@ -183,18 +184,19 @@ public class GameEndUI : MonoBehaviour {
         var rt = banner.rectTransform;
         rt.anchorMin = new Vector2(0.5f, 1f);
         rt.anchorMax = new Vector2(0.5f, 1f);
-        rt.anchoredPosition = new Vector2(0f, 78f);
-        rt.sizeDelta = new Vector2(610f, 64f);
+        // Tuck StarPerkUnlockedBanner cleanly INSIDE VictoryPanel below stars — zero top-edge clip on 21:9 + notch (UI-39)!
+        rt.anchoredPosition = new Vector2(0f, -136f);
+        rt.sizeDelta = new Vector2(560f, 38f);
 
-        starPerkBannerText = CreateEndTMP("Text", banner.transform, hFont, headingMat, "", 22f, UIStyleTokens.HeaderTextGold, TextAlignmentOptions.Center);
+        starPerkBannerText = CreateEndTMP("Text", banner.transform, hFont, headingMat, "", 18f, UIStyleTokens.HeaderTextGold, TextAlignmentOptions.Center);
         starPerkBannerText.rectTransform.anchorMin = Vector2.zero;
         starPerkBannerText.rectTransform.anchorMax = Vector2.one;
-        starPerkBannerText.rectTransform.offsetMin = new Vector2(36f, 4f);
+        starPerkBannerText.rectTransform.offsetMin = new Vector2(36f, 2f);
         starPerkBannerText.rectTransform.offsetMax = new Vector2(-36f, -2f);
         starPerkBannerText.textWrappingMode = TextWrappingModes.NoWrap;
         starPerkBannerText.enableAutoSizing = true;
-        starPerkBannerText.fontSizeMin = 15f;
-        starPerkBannerText.fontSizeMax = 22f;
+        starPerkBannerText.fontSizeMin = 12f;
+        starPerkBannerText.fontSizeMax = 18f;
         starPerkBannerObj = banner.gameObject;
     }
 
@@ -292,7 +294,25 @@ public class GameEndUI : MonoBehaviour {
             if (string.IsNullOrEmpty(chips) && latestReward.waveNumber >= PlayerProfileManager.TotalCampaignWaves) {
                 chips = "<color=#9C6006>ALL 40 WAVES CONQUERED!</color>";
             }
-            victoryBonusChipsText.text = chips.Trim();
+            string trimmedChips = chips.Trim();
+            victoryBonusChipsText.text = trimmedChips;
+            // Center gold/summary slightly lower when bonus row is empty so card doesn't show a bare lower void (UI-40)
+            bool hasChips = !string.IsNullOrEmpty(trimmedChips);
+            victoryBonusChipsText.gameObject.SetActive(hasChips);
+            if (victorySummaryText != null) {
+                var srt = victorySummaryText.rectTransform;
+                // Anchor is top-center (0.5, 1), so negative Y sits below the top border of VictorySummaryCard.
+                srt.anchoredPosition = new Vector2(srt.anchoredPosition.x, hasChips ? -22f : -30f);
+            }
+            if (victoryHeroGoldText != null && victoryHeroGoldText.transform.parent != null) {
+                var hrt = victoryHeroGoldText.rectTransform;
+                float goldY = hasChips ? 0f : -14f;
+                hrt.anchoredPosition = new Vector2(hrt.anchoredPosition.x, goldY);
+                var coinTr = victoryHeroGoldText.transform.parent.Find("RewardCoin") as RectTransform;
+                if (coinTr != null) {
+                    coinTr.anchoredPosition = new Vector2(coinTr.anchoredPosition.x, goldY);
+                }
+            }
         }
 
         if (victorySummaryText != null) {
@@ -305,6 +325,11 @@ public class GameEndUI : MonoBehaviour {
             if (hasUnlock) {
                 if (unlockSpotlightText != null) {
                     unlockSpotlightText.text = $"NEW TROOP: {TroopDisplay.FormatName(latestReward.newlyUnlockedTroopName).ToUpperInvariant()}!";
+                    unlockSpotlightText.ForceMeshUpdate(true);
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(unlockSpotlightText.rectTransform);
+                }
+                if (unlockSpotlightCard.transform is RectTransform spotRt) {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(spotRt);
                 }
                 if (unlockSpotlightPortrait != null && profileManager != null) {
                     foreach (TroopData td in profileManager.AllAvailableTroops) {
@@ -357,6 +382,16 @@ public class GameEndUI : MonoBehaviour {
         if (defeatTipText != null) defeatTipText.text = tipText;
         if (defeatSummaryText != null) {
             defeatSummaryText.text = $"WAVE {latestReward.waveNumber} FAILED  •  +{latestReward.goldEarned}";
+            defeatSummaryText.ForceMeshUpdate();
+            var coinTr = defeatSummaryText.transform.parent != null
+                ? defeatSummaryText.transform.parent.Find("DefeatGoldIcon") as RectTransform
+                : null;
+            if (coinTr != null) {
+                float textW = defeatSummaryText.preferredWidth;
+                float y = defeatSummaryText.rectTransform.anchoredPosition.y;
+                coinTr.anchoredPosition = new Vector2(textW * 0.5f + 18f, y);
+                coinTr.gameObject.SetActive(true);
+            }
         }
         EnsureDefeatNearMissReadout();
         if (defeatNearMissObj != null && defeatNearMissText != null) {

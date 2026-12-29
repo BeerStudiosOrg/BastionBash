@@ -143,16 +143,16 @@ public static class CampaignBalance {
 
     public static string ShieldTypeFullName(DamageType type) => type switch {
         DamageType.Blunt => "Blunt",
-        DamageType.Slashing => "Slashing",
-        _ => "Piercing"
+        DamageType.Slashing => "Slash",
+        _ => "Pierce"
     };
 
     public static string ShieldTypeArticle(DamageType type) => "a";
 
     public static string ShieldBadgeHexColor(DamageType type) => type switch {
-        DamageType.Blunt => "#A8550A",
-        DamageType.Slashing => "#AE2A22",
-        _ => "#1D608C"
+        DamageType.Blunt => "#8A4100",
+        DamageType.Slashing => "#8F1D17",
+        _ => "#13486E"
     };
 
     public const string Wave10SacrificeScoutNote =
@@ -308,9 +308,9 @@ public static class CampaignBalance {
         if (s.totalEnemies == 0) return "No enemy units sighted.";
 
         var parts = new List<string>(3);
-        if (s.unarmored > 0) parts.Add($"{s.unarmored} None");
-        if (s.light > 0) parts.Add($"{s.light} Light");
-        if (s.heavy > 0) parts.Add($"{s.heavy} Heavy");
+        if (s.unarmored > 0) parts.Add($"{s.unarmored} No Armor");
+        if (s.light > 0) parts.Add($"{s.light} Light Armor");
+        if (s.heavy > 0) parts.Add($"{s.heavy} Heavy Armor");
 
         var sb = new StringBuilder(160);
         sb.Append("<color=#5E4533>ARMOR:</color> <color=#332117>")
@@ -386,11 +386,11 @@ public static class CampaignBalance {
         _ => "#7FD8FF"
     };
 
-    /// <summary>High-contrast ink colors for warm parchment cards.</summary>
+    /// <summary>High-contrast ink colors for warm parchment cards (>=4.5:1).</summary>
     public static string DamageTypeHexColorOnLight(DamageType type) => type switch {
-        DamageType.Blunt => "#A8550A",
-        DamageType.Slashing => "#AE2A22",
-        _ => "#1D608C"
+        DamageType.Blunt => "#8A4100",
+        DamageType.Slashing => "#8F1D17",
+        _ => "#13486E"
     };
 
     private static string RecommendedTroopsFor(DamageType type) => type switch {

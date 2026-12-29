@@ -312,7 +312,7 @@ namespace SiegeFront.Tests.PlayMode {
             var tip = FindInScene("DefeatTipText")?.GetComponent<TMPro.TextMeshProUGUI>();
             Assert.IsNotNull(tip);
             StringAssert.Contains("The shield held. Bring a", tip.text);
-            StringAssert.Contains("Piercing", tip.text);
+            StringAssert.Contains("Pierce", tip.text);
         }
 
         [UnityTest]
@@ -412,7 +412,7 @@ namespace SiegeFront.Tests.PlayMode {
             var tip = FindInScene("DefeatTipText")?.GetComponent<TMPro.TextMeshProUGUI>();
             Assert.IsNotNull(tip);
             StringAssert.Contains("The shield held. Bring a", tip.text);
-            StringAssert.Contains("Piercing", tip.text);
+            StringAssert.Contains("Pierce", tip.text);
         }
 
         private static GameObject FindInScene(string objectName) {

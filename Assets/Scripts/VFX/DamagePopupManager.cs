@@ -45,7 +45,7 @@ public class DamagePopupManager : MonoBehaviour {
         if (activeCount >= maxActivePopups) return;
         DamagePopup popup = pool.Count > 0 ? pool.Dequeue() : CreatePopup();
         activeCount++;
-        popup.Setup("Blocked", evt.worldPosition, new Color32(0xB8, 0xBE, 0xC4, 0xFF), 0.92f, 0.95f, Random.Range(-0.22f, 0.22f), ReturnPopup);
+        popup.Setup("BLOCKED", evt.worldPosition, new Color32(0xE8, 0xEE, 0xF5, 0xFF), 1.06f, 0.95f, Random.Range(-0.18f, 0.18f), ReturnPopup);
     }
 
     private void HandleUnitDamaged(UnitDamagedEvent evt) {
@@ -74,14 +74,14 @@ public class DamagePopupManager : MonoBehaviour {
                 ? cachedCrits[evt.damage]
                 : (evt.damage + "!");
         } else if (isOverpen) {
-            color = new Color32(0x9A, 0xA8, 0xB8, 0xFF); // Muted Steel-Grey (§3.3)
-            scale = 0.85f;
+            color = new Color32(0xC6, 0xD4, 0xE3, 0xFF); // Crisp muted steel-blue for readability over dusk/night skies
+            scale = 0.88f;
             speedY = 0.88f;
             driftX = (isPlayerHit ? -0.65f : 0.65f);
             text = evt.damage >= 0 && evt.damage < CachedNumbers.Length ? CachedNumbers[evt.damage] : evt.damage.ToString();
         } else if (isResisted) {
-            color = new Color32(0xB8, 0xBE, 0xC4, 0xFF); // Muted Light Grey (§3.3)
-            scale = 0.85f;
+            color = new Color32(0xD0, 0xD8, 0xE2, 0xFF); // Crisp muted light-grey for readability over all 4 chapters
+            scale = 0.88f;
             speedY = 0.82f;
             driftX = Random.Range(0.45f, 0.78f) * (Random.value > 0.5f ? 1f : -1f);
             text = evt.damage >= 0 && evt.damage < CachedNumbers.Length ? CachedNumbers[evt.damage] : evt.damage.ToString();

@@ -45,6 +45,8 @@ public class UpgradeShopUI : MonoBehaviour {
     [SerializeField] private Image actionCoinIcon;
     [SerializeField] private TextMeshProUGUI actionButtonText;
     [SerializeField] private UIButtonJuice actionJuice;
+    [SerializeField] private ScrollRect rosterScrollRect;
+    [SerializeField] private Image scrollFadeBottom;
 
     [Header("Button & Semantic Sprites")]
     [SerializeField] private Sprite upgradeBtnSprite;
@@ -56,6 +58,8 @@ public class UpgradeShopUI : MonoBehaviour {
     [SerializeField] private Sprite armorNoneSprite;
     [SerializeField] private Sprite armorLightSprite;
     [SerializeField] private Sprite armorHeavySprite;
+    [SerializeField] private Material headingMat;
+    [SerializeField] private Material goldBtnMat;
 
     private readonly List<UpgradeShopCardUI> cards = new List<UpgradeShopCardUI>(8);
     private TroopData selectedTroop;
@@ -68,7 +72,19 @@ public class UpgradeShopUI : MonoBehaviour {
         if (goldCounter != null) goldCounter.ConfigureFormat("{0}");
         if (closeButton != null) closeButton.onClick.AddListener(CloseShop);
         if (actionButton != null) actionButton.onClick.AddListener(OnInspectorActionClicked);
+        if (rosterScrollRect != null) rosterScrollRect.onValueChanged.AddListener(HandleRosterScrolled);
         if (shopPanel != null) shopPanel.SetActive(false);
+    }
+
+    private void HandleRosterScrolled(Vector2 normalizedPos) {
+        if (scrollFadeBottom == null || rosterScrollRect == null) return;
+        bool canScroll = rosterScrollRect.content != null && rosterScrollRect.viewport != null &&
+                         rosterScrollRect.content.rect.height > rosterScrollRect.viewport.rect.height + 4f;
+        float alpha = canScroll ? Mathf.Clamp01(normalizedPos.y * 6f) : 0f;
+        Color c = scrollFadeBottom.color;
+        c.a = alpha;
+        scrollFadeBottom.color = c;
+        scrollFadeBottom.enabled = alpha > 0.02f;
     }
 
     private void OnEnable() {
@@ -111,6 +127,8 @@ public class UpgradeShopUI : MonoBehaviour {
 
         if (shopPanel != null) shopPanel.SetActive(true);
         RefreshAll(true);
+        Canvas.ForceUpdateCanvases();
+        if (rosterScrollRect != null) HandleRosterScrolled(rosterScrollRect.normalizedPosition);
         var es = UnityEngine.EventSystems.EventSystem.current;
         if (es != null && closeButton != null) {
             es.SetSelectedGameObject(closeButton.gameObject);
@@ -230,12 +248,12 @@ public class UpgradeShopUI : MonoBehaviour {
 
         if (inspectorHpText != null) {
             inspectorHpText.text = canPreviewNext
-                ? $"HP:  {curHp}  →  <color=#1E7A28>{nextHp} (+{nextHp - curHp})</color>"
+                ? $"HP:  {curHp}  <size=110%><b>></b></size>  <color=#1E7A28>{nextHp} (+{nextHp - curHp})</color>"
                 : $"HP:  {curHp}";
         }
         if (inspectorDmgText != null) {
             inspectorDmgText.text = canPreviewNext
-                ? $"DMG:  {curDmg}  →  <color=#1E7A28>{nextDmg} (+{nextDmg - curDmg})</color>"
+                ? $"DMG:  {curDmg}  <size=110%><b>></b></size>  <color=#1E7A28>{nextDmg} (+{nextDmg - curDmg})</color>"
                 : $"DMG:  {curDmg}";
         }
         if (inspectorCostText != null) {
@@ -260,14 +278,20 @@ public class UpgradeShopUI : MonoBehaviour {
                 inspectorLockNoteText.text = $"Free after Wave {waveReq}";
             }
             if (actionButton != null) actionButton.interactable = canUnlock;
-            if (actionCoinIcon != null) actionCoinIcon.enabled = true;
+            if (actionCoinIcon != null) {
+                actionCoinIcon.gameObject.SetActive(true);
+                actionCoinIcon.enabled = true;
+                actionCoinIcon.color = canUnlock ? Color.white : new Color(1f, 1f, 1f, 0.42f);
+            }
             if (actionButtonText != null) {
                 actionButtonText.text = $"UNLOCK EARLY  {unlockCost}";
-                actionButtonText.color = canUnlock ? UIStyleTokens.CtaGoldText : UIStyleTokens.CtaWhiteText;
+                actionButtonText.color = canUnlock ? UIStyleTokens.CtaGoldText : new Color32(0xC8, 0xCF, 0xD6, 0xD8);
+                Material mat = canUnlock ? goldBtnMat : headingMat;
+                if (mat != null) actionButtonText.fontSharedMaterial = mat;
             }
             if (actionButtonImage != null) {
                 actionButtonImage.sprite = canUnlock && unlockBtnSprite != null ? unlockBtnSprite : (disabledBtnSprite != null ? disabledBtnSprite : actionButtonImage.sprite);
-                actionButtonImage.color = canUnlock ? Color.white : new Color(0.84f, 0.82f, 0.78f, 1f);
+                actionButtonImage.color = canUnlock ? Color.white : new Color(0.76f, 0.78f, 0.80f, 1f);
             }
         } else if (level >= PlayerProfileManager.MaxUpgradeLevel) {
             if (inspectorLockNoteText != null) {
@@ -275,29 +299,45 @@ public class UpgradeShopUI : MonoBehaviour {
                 inspectorLockNoteText.text = "MASTERED — MAX LEVEL";
             }
             if (actionButton != null) actionButton.interactable = false;
-            if (actionCoinIcon != null) actionCoinIcon.enabled = false;
+            if (actionCoinIcon != null) {
+                actionCoinIcon.enabled = false;
+                actionCoinIcon.gameObject.SetActive(false);
+            }
             if (actionButtonText != null) {
                 actionButtonText.text = "MAXED";
-                actionButtonText.color = UIStyleTokens.CtaWhiteText;
+                actionButtonText.color = new Color32(0xE8, 0xDF, 0xC5, 0xE6);
+                if (headingMat != null) actionButtonText.fontSharedMaterial = headingMat;
             }
             if (actionButtonImage != null) {
                 actionButtonImage.sprite = disabledBtnSprite != null ? disabledBtnSprite : actionButtonImage.sprite;
-                actionButtonImage.color = new Color(0.90f, 0.84f, 0.68f, 1f);
+                actionButtonImage.color = new Color(0.84f, 0.80f, 0.68f, 1f);
             }
         } else {
             int upgradeCost = profileManager.GetUpgradeCost(selectedTroop.TroopName);
             bool canUpgrade = profileManager.Gold >= upgradeCost;
             if (inspectorLockNoteText != null) inspectorLockNoteText.gameObject.SetActive(false);
             if (actionButton != null) actionButton.interactable = canUpgrade;
-            if (actionCoinIcon != null) actionCoinIcon.enabled = true;
+            if (actionCoinIcon != null) {
+                actionCoinIcon.gameObject.SetActive(true);
+                actionCoinIcon.enabled = true;
+                actionCoinIcon.color = canUpgrade ? Color.white : new Color(1f, 1f, 1f, 0.42f);
+            }
             if (actionButtonText != null) {
                 actionButtonText.text = $"UPGRADE  {upgradeCost}";
-                actionButtonText.color = UIStyleTokens.CtaWhiteText;
+                actionButtonText.color = canUpgrade ? UIStyleTokens.CtaWhiteText : new Color32(0xC8, 0xCF, 0xD6, 0xD8);
+                if (headingMat != null) actionButtonText.fontSharedMaterial = headingMat;
             }
             if (actionButtonImage != null) {
                 actionButtonImage.sprite = canUpgrade && upgradeBtnSprite != null ? upgradeBtnSprite : (disabledBtnSprite != null ? disabledBtnSprite : actionButtonImage.sprite);
-                actionButtonImage.color = canUpgrade ? Color.white : new Color(0.84f, 0.82f, 0.78f, 1f);
+                actionButtonImage.color = canUpgrade ? Color.white : new Color(0.76f, 0.78f, 0.80f, 1f);
             }
+        }
+        if (actionButtonText != null) {
+            actionButtonText.ForceMeshUpdate(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(actionButtonText.rectTransform);
+        }
+        if (actionButton != null && actionButton.transform is RectTransform actRt) {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(actRt);
         }
     }
 

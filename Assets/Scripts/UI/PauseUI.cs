@@ -13,6 +13,9 @@ public class PauseUI : MonoBehaviour {
     [SerializeField] private Button resumeButton;
     [SerializeField] private Button restartButton;
     [SerializeField] private Button soundButton;
+    [SerializeField] private Image soundButtonIcon;
+    [SerializeField] private Sprite soundOnSprite;
+    [SerializeField] private Sprite soundOffSprite;
     [SerializeField] private TextMeshProUGUI soundButtonLabel;
     [SerializeField] private Slider musicSlider;
     [SerializeField] private TextMeshProUGUI musicValueLabel;
@@ -60,6 +63,9 @@ public class PauseUI : MonoBehaviour {
         bool muted = audioController != null && audioController.IsMuted;
         if (soundButtonLabel != null && audioController != null) {
             soundButtonLabel.text = muted ? "SOUND: OFF" : "SOUND: ON";
+        }
+        if (soundButtonIcon != null && soundOnSprite != null && soundOffSprite != null) {
+            soundButtonIcon.sprite = muted ? soundOffSprite : soundOnSprite;
         }
         float dimAlpha = muted ? 0.48f : 1f;
         if (musicRowGroup != null) musicRowGroup.alpha = dimAlpha;

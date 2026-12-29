@@ -7,6 +7,7 @@ using UnityEngine.UI;
 #if ADMOB_SDK
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Common;
+using GoogleMobileAds.Ump.Api;
 #endif
 #if UNITY_IAP
 using System.Threading.Tasks;
@@ -29,10 +30,10 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     [SerializeField] private int wavesPerInterstitial = 3;
     [SerializeField] private float simulatedAdSeconds = 1.5f;
 
-    [Header("AdMob Android Ad Unit IDs (Test IDs — replace with live IDs before Play upload)")]
-    [SerializeField] private string androidBannerAdUnitId = "ca-app-pub-3940256099942544/6300978111";
-    [SerializeField] private string androidInterstitialAdUnitId = "ca-app-pub-3940256099942544/1033173712";
-    [SerializeField] private string androidRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917";
+    [Header("AdMob Android Ad Unit IDs (Live Production IDs)")]
+    [SerializeField] private string androidBannerAdUnitId = "ca-app-pub-2709050600623754/3412908929";
+    [SerializeField] private string androidInterstitialAdUnitId = "ca-app-pub-2709050600623754/3360249676";
+    [SerializeField] private string androidRewardedAdUnitId = "ca-app-pub-2709050600623754/1069128251";
 
     [Header("Optional UI Preview Elements")]
     [SerializeField] private GameObject bannerBarObject;
@@ -40,6 +41,8 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     [SerializeField] private TextMeshProUGUI simulatedAdTitleText;
     [SerializeField] private TextMeshProUGUI simulatedAdCountdownText;
     [SerializeField] private Button simulatedAdSkipButton;
+    [SerializeField] private Sprite toastPillSprite;
+    [SerializeField] private TMP_FontAsset toastFont;
 
     private int wavesSinceInterstitial;
     private bool rewardedGoldUsedThisVictory;
@@ -94,12 +97,24 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
 
     private bool deferredInitStarted;
     private Coroutine deferredSdkInitRoutine;
+    private GameObject toastCanvasObj;
+    private CanvasGroup toastGroup;
+    private TextMeshProUGUI toastLabel;
+    private Coroutine toastRoutine;
 
     private void Awake() {
         Initialize(IsRemoveAdsActive);
         if (simulatedAdOverlay != null) simulatedAdOverlay.SetActive(false);
         if (simulatedAdSkipButton != null) {
             simulatedAdSkipButton.onClick.AddListener(CompleteSimulatedAdEarly);
+        }
+        MyLib.Events.EventBus.Subscribe<GameStateChangedEvent>(HandleGameStateForToast);
+    }
+
+    private void HandleGameStateForToast(GameStateChangedEvent evt) {
+        if (evt.state == GameState.WavePaused || evt.state == GameState.WaveWin || evt.state == GameState.WaveLost) {
+            if (toastRoutine != null) { StopCoroutine(toastRoutine); toastRoutine = null; }
+            if (toastCanvasObj != null) toastCanvasObj.SetActive(false);
         }
     }
 
@@ -267,6 +282,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
                 return;
             }
             LoadRewarded();
+            ShowNoticeToast("Ad not ready — try again in a moment");
             onCompleted?.Invoke(false);
             return;
         }
@@ -462,6 +478,7 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     }
 
     private void OnDestroy() {
+        MyLib.Events.EventBus.Unsubscribe<GameStateChangedEvent>(HandleGameStateForToast);
         if (IsFullscreenAdActive || hasPausedTimeScaleForAd || pausedAudioForAd) {
             EndAdPause();
         }
@@ -668,12 +685,135 @@ public class MonetizationManager : MonoBehaviour, IAdService, IIAPService {
     }
 #endif
 
+    public void ShowNoticeToast(string message, float duration = 2.2f) {
+        if (string.IsNullOrEmpty(message) || !gameObject.activeInHierarchy) return;
+        EnsureToastVisual();
+        if (toastCanvasObj == null || toastLabel == null || toastGroup == null) return;
+        toastLabel.text = message;
+        if (toastRoutine != null) StopCoroutine(toastRoutine);
+        toastRoutine = StartCoroutine(ToastNoticeRoutine(duration));
+    }
+
+    private void EnsureToastVisual() {
+        if (toastCanvasObj != null) return;
+        var canvasGo = new GameObject("MonetizationNoticeCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        canvasGo.transform.SetParent(transform, false);
+        var canvas = canvasGo.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 9; // Below Static_Canvas (10) modals/popups (UI-28)
+        var scaler = canvasGo.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        var pillGo = new GameObject("NoticePill", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        pillGo.transform.SetParent(canvasGo.transform, false);
+        var pRt = pillGo.GetComponent<RectTransform>();
+        pRt.anchorMin = new Vector2(0.5f, 0f);
+        pRt.anchorMax = new Vector2(0.5f, 0f);
+        pRt.pivot = new Vector2(0.5f, 0.5f);
+        pRt.anchoredPosition = new Vector2(0f, 272f); // Clear of 7-card deployment dock (UI-28)
+        pRt.sizeDelta = new Vector2(560f, 62f);
+        var bg = pillGo.GetComponent<Image>();
+        if (toastPillSprite != null) {
+            bg.sprite = toastPillSprite;
+            bg.type = toastPillSprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            bg.color = Color.white;
+        } else {
+            bg.color = new Color32(0x1C, 0x25, 0x2C, 0xF0);
+        }
+        bg.raycastTarget = false;
+        toastGroup = pillGo.GetComponent<CanvasGroup>();
+        toastGroup.alpha = 0f;
+        toastGroup.blocksRaycasts = false;
+        toastGroup.interactable = false;
+
+        var lblGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        lblGo.transform.SetParent(pillGo.transform, false);
+        var lRt = lblGo.GetComponent<RectTransform>();
+        lRt.anchorMin = Vector2.zero;
+        lRt.anchorMax = Vector2.one;
+        lRt.offsetMin = new Vector2(28f, 8f);
+        lRt.offsetMax = new Vector2(-28f, -8f);
+        toastLabel = lblGo.GetComponent<TextMeshProUGUI>();
+        TMP_FontAsset chosenFont = toastFont != null ? toastFont : Resources.Load<TMP_FontAsset>("Fonts & Materials/Nunito-ExtraBold SDF");
+        toastLabel.font = chosenFont != null ? chosenFont : TMP_Settings.defaultFontAsset;
+        toastLabel.fontSize = 22f;
+        toastLabel.color = UIStyleTokens.HeaderTextGold;
+        toastLabel.alignment = TextAlignmentOptions.Center;
+        toastLabel.textWrappingMode = TextWrappingModes.NoWrap;
+        toastLabel.enableAutoSizing = true;
+        toastLabel.fontSizeMin = 14f;
+        toastLabel.fontSizeMax = 22f;
+        toastLabel.raycastTarget = false;
+
+        toastCanvasObj = canvasGo;
+        toastCanvasObj.SetActive(false);
+    }
+
+    private IEnumerator ToastNoticeRoutine(float duration) {
+        toastCanvasObj.SetActive(true);
+        const float fadeIn = 0.14f;
+        const float fadeOut = 0.25f;
+        float t = 0f;
+        while (t < fadeIn) {
+            t += Time.unscaledDeltaTime;
+            toastGroup.alpha = Mathf.Clamp01(t / fadeIn);
+            yield return null;
+        }
+        toastGroup.alpha = 1f;
+        yield return new WaitForSecondsRealtime(Mathf.Max(0.4f, duration));
+        t = 0f;
+        while (t < fadeOut) {
+            t += Time.unscaledDeltaTime;
+            toastGroup.alpha = 1f - Mathf.Clamp01(t / fadeOut);
+            yield return null;
+        }
+        toastGroup.alpha = 0f;
+        toastCanvasObj.SetActive(false);
+        toastRoutine = null;
+    }
+
 #if ADMOB_SDK
     private void InitializeAdMob() {
         if (adMobInitialized || adMobInitializing) return;
         adMobInitializing = true;
         MobileAdsEventExecutor.Initialize();
 
+        var consentRequest = new ConsentRequestParameters {
+            TagForUnderAgeOfConsent = false
+        };
+
+        ConsentInformation.Update(consentRequest, updateError => {
+            MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                if (updateError != null) {
+                    Debug.LogWarning($"[MonetizationManager] UMP ConsentInformation.Update warning: {updateError.Message}");
+                    if (ConsentInformation.CanRequestAds()) {
+                        StartMobileAdsSdk();
+                    } else {
+                        adMobInitializing = false;
+                    }
+                    return;
+                }
+
+                ConsentForm.LoadAndShowConsentFormIfRequired(formError => {
+                    MobileAdsEventExecutor.ExecuteInUpdate(() => {
+                        if (formError != null) {
+                            Debug.LogWarning($"[MonetizationManager] UMP ConsentForm warning: {formError.Message}");
+                        }
+                        if (ConsentInformation.CanRequestAds()) {
+                            StartMobileAdsSdk();
+                        } else {
+                            adMobInitializing = false;
+                        }
+                    });
+                });
+            });
+        });
+    }
+
+    private void StartMobileAdsSdk() {
+        if (adMobInitialized) return;
         MobileAds.Initialize(_ => {
             MobileAdsEventExecutor.ExecuteInUpdate(() => {
                 adMobInitialized = true;

@@ -59,6 +59,7 @@ public class MainMenuUI : MonoBehaviour {
     [SerializeField] private Sprite pillSprite;
     [SerializeField] private Sprite btnCrimsonSprite;
     [SerializeField] private Sprite barFrameSprite;
+    [SerializeField] private Sprite barMaskSprite;
     [SerializeField] private Sprite barFillSprite;
     [SerializeField] private Sprite closeXSprite;
     [SerializeField] private Sprite lockIconSprite;
@@ -116,8 +117,6 @@ public class MainMenuUI : MonoBehaviour {
     private GameObject nextUnlockTeaserObj;
     private Image nextUnlockTeaserIcon;
     private TextMeshProUGUI nextUnlockTeaserText;
-    private GameObject wave10NoteObj;
-    private TextMeshProUGUI wave10NoteText;
 
     public bool IsRemoveAdsPopupOpen => removeAdsPopup != null && removeAdsPopup.activeInHierarchy;
     public bool IsStarMilestonesPopupOpen => starMilestonesPopup != null && starMilestonesPopup.activeInHierarchy;
@@ -142,6 +141,10 @@ public class MainMenuUI : MonoBehaviour {
         EventBus.Subscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
         SettingsManager.OnAudioMuteChanged += HandleAudioMuteChanged;
         if (monetizationManager != null) monetizationManager.StoreStateUpdated += HandleStoreStateUpdated;
+        if (howToPlayUI != null) {
+            howToPlayUI.Opened += HandleHowToPlayOpened;
+            howToPlayUI.Closed += HandleHowToPlayClosed;
+        }
     }
 
     private void OnDisable() {
@@ -149,7 +152,28 @@ public class MainMenuUI : MonoBehaviour {
         EventBus.Unsubscribe<CampaignUpdatedEvent>(HandleCampaignUpdated);
         SettingsManager.OnAudioMuteChanged -= HandleAudioMuteChanged;
         if (monetizationManager != null) monetizationManager.StoreStateUpdated -= HandleStoreStateUpdated;
+        if (howToPlayUI != null) {
+            howToPlayUI.Opened -= HandleHowToPlayOpened;
+            howToPlayUI.Closed -= HandleHowToPlayClosed;
+        }
         CloseStarMilestonesPopup();
+    }
+
+    private void HandleHowToPlayOpened() {
+        UpdateNextUnlockTeaserVisibility();
+    }
+
+    private void HandleHowToPlayClosed() {
+        UpdateNextUnlockTeaserVisibility();
+    }
+
+    private void UpdateNextUnlockTeaserVisibility() {
+        if (nextUnlockTeaserObj == null) return;
+        bool onMenu = gameManager == null || gameManager.CurrentState == GameState.MainMenu;
+        bool modalOpen = (howToPlayUI != null && howToPlayUI.IsOpen) ||
+                         IsRemoveAdsPopupOpen ||
+                         IsStarMilestonesPopupOpen;
+        nextUnlockTeaserObj.SetActive(onMenu && !modalOpen);
     }
 
     private void HandleStoreStateUpdated() => RefreshUI(false);
@@ -171,6 +195,7 @@ public class MainMenuUI : MonoBehaviour {
 
         if (profileManager != null && !profileManager.TutorialSeen && howToPlayUI != null &&
             gameManager != null && gameManager.CurrentState == GameState.MainMenu) {
+            if (nextUnlockTeaserObj != null) nextUnlockTeaserObj.SetActive(false);
             howToPlayUI.Open();
         }
     }
@@ -180,6 +205,7 @@ public class MainMenuUI : MonoBehaviour {
         EventBus.Publish(new UIClickEvent());
         CloseRemoveAdsPopup();
         CloseStarMilestonesPopup();
+        if (nextUnlockTeaserObj != null) nextUnlockTeaserObj.SetActive(false);
         howToPlayUI?.Open();
     }
 
@@ -250,10 +276,11 @@ public class MainMenuUI : MonoBehaviour {
         EventBus.Publish(new UIClickEvent());
         if (removeAdsPopup != null) {
             if (removeAdsPopupPriceText != null && monetizationManager != null) {
-                removeAdsPopupPriceText.text = $"REMOVE BANNERS ({monetizationManager.RemoveAdsPriceLabel})";
+                removeAdsPopupPriceText.text = $"REMOVE ADS ({monetizationManager.RemoveAdsPriceLabel})";
             }
             removeAdsPopup.SetActive(true);
             removeAdsPopup.transform.SetAsLastSibling();
+            UpdateNextUnlockTeaserVisibility();
         } else {
             OnRemoveAdsConfirmed();
         }
@@ -272,12 +299,14 @@ public class MainMenuUI : MonoBehaviour {
         if (removeAdsPopup != null && removeAdsPopup.activeSelf) {
             removeAdsPopup.SetActive(false);
         }
+        UpdateNextUnlockTeaserVisibility();
     }
 
     public void CloseStarMilestonesPopup() {
         if (starMilestonesPopup != null && starMilestonesPopup.activeSelf) {
             starMilestonesPopup.SetActive(false);
         }
+        UpdateNextUnlockTeaserVisibility();
     }
 
     private void WireStarPillButton() {
@@ -307,6 +336,7 @@ public class MainMenuUI : MonoBehaviour {
             RefreshStarMilestonesPopup();
             starMilestonesPopup.transform.SetAsLastSibling();
         }
+        UpdateNextUnlockTeaserVisibility();
     }
 
     private void EnsureStarMilestonesPopup() {
@@ -317,44 +347,51 @@ public class MainMenuUI : MonoBehaviour {
         var overlay = new GameObject("StarMilestonesPopup", typeof(RectTransform), typeof(Image), typeof(Button));
         overlay.layer = menuPanel.layer;
         var overlayRt = overlay.GetComponent<RectTransform>();
-        // Parent directly to the root Canvas (outside SafeArea) so the dim scrim spans edge-to-edge across camera-cutout gutters.
+        // Parent directly to the root Canvas (outside SafeArea) so the unified 0.68 dim scrim spans edge-to-edge (UI-20).
         Canvas rootCanvas = menuPanel.GetComponentInParent<Canvas>();
         Transform overlayParent = rootCanvas != null ? rootCanvas.transform : menuPanel.transform;
         overlayRt.SetParent(overlayParent, false);
         StretchFull(overlayRt);
-        overlay.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.10f, 0.78f);
+        overlay.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.10f, 0.68f);
         overlay.GetComponent<Button>().onClick.AddListener(CloseStarMilestonesPopup);
 
+        // SafeArea wrapper inside the full-bleed scrim so the card respects notch insets (UI-20).
+        var safeGo = new GameObject("SafeArea", typeof(RectTransform), typeof(SafeAreaFitter));
+        safeGo.layer = menuPanel.layer;
+        var safeRt = safeGo.GetComponent<RectTransform>();
+        safeRt.SetParent(overlay.transform, false);
+        StretchFull(safeRt);
+
         // Parchment card frame with corner studs (exact WaveSelectorCard sprite)
-        var card = MakeSlicedImage("Card", overlay.transform, panelParchmentSprite, Color.white);
+        var card = MakeSlicedImage("Card", safeGo.transform, panelParchmentSprite, Color.white);
         var cardRt = card.rectTransform;
         cardRt.anchorMin = new Vector2(0.5f, 0.5f);
         cardRt.anchorMax = new Vector2(0.5f, 0.5f);
         cardRt.anchoredPosition = new Vector2(0f, 12f);
-        cardRt.sizeDelta = new Vector2(744f, 560f);
+        cardRt.sizeDelta = new Vector2(768f, 568f);
         card.gameObject.AddComponent<UIPanelAnimator>();
 
-        // Wooden ribbon header overlapping top edge (exact ChapterRibbon / VictoryHeader style)
+        // Wider wooden ribbon header overlapping top edge with generous margin from gold rivets (UI-20)
         var header = MakeSlicedImage("HeaderRibbon", card.transform, headerRibbonSprite, Color.white);
         var headerRt = header.rectTransform;
         headerRt.anchorMin = new Vector2(0.5f, 1f);
         headerRt.anchorMax = new Vector2(0.5f, 1f);
-        headerRt.anchoredPosition = new Vector2(0f, 14f);
-        headerRt.sizeDelta = new Vector2(490f, 74f);
+        headerRt.anchoredPosition = new Vector2(0f, 16f);
+        headerRt.sizeDelta = new Vector2(532f, 74f);
 
         starPopupHeaderText = CreateRuntimeTMP("Title", header.transform, hFont, headingMat, "STAR MILESTONES  0 / 120", 30f, UIStyleTokens.HeaderTextGold, TextAlignmentOptions.Center);
         starPopupHeaderText.rectTransform.anchorMin = Vector2.zero;
         starPopupHeaderText.rectTransform.anchorMax = Vector2.one;
-        starPopupHeaderText.rectTransform.offsetMin = new Vector2(28f, 4f);
-        starPopupHeaderText.rectTransform.offsetMax = new Vector2(-28f, -2f);
+        starPopupHeaderText.rectTransform.offsetMin = new Vector2(44f, 4f);
+        starPopupHeaderText.rectTransform.offsetMax = new Vector2(-44f, -2f);
 
-        // Red beveled rounded close button with crisp X icon
+        // Red beveled rounded close button tucked cleanly inside top-right corner clear of stud & header (UI-20)
         var closeBtnGo = MakeSlicedImage("CloseBtn", card.transform, btnCrimsonSprite, Color.white);
         closeBtnGo.raycastTarget = true;
         var closeRt = closeBtnGo.rectTransform;
         closeRt.anchorMin = new Vector2(1f, 1f);
         closeRt.anchorMax = new Vector2(1f, 1f);
-        closeRt.anchoredPosition = new Vector2(-24f, -24f);
+        closeRt.anchoredPosition = new Vector2(-44f, -44f);
         closeRt.sizeDelta = new Vector2(58f, 58f);
         var closeBtn = closeBtnGo.gameObject.AddComponent<Button>();
         closeBtn.targetGraphic = closeBtnGo;
@@ -368,20 +405,35 @@ public class MainMenuUI : MonoBehaviour {
             StretchFull(closeLbl.rectTransform);
         }
 
-        // Capsule progress bar (exact CampBarBg / CampBarFill sprites) with 5 threshold notches
+        // Capsule progress bar (exact CampBarBg / CampBarFill sprites) clipped inside inner mask, with 5 threshold notches
         var barBg = MakeSlicedImage("ProgressBg", card.transform, barFrameSprite, Color.white);
+        barBg.pixelsPerUnitMultiplier = 64f / 36f;
         var barBgRt = barBg.rectTransform;
         barBgRt.anchorMin = new Vector2(0.5f, 1f);
         barBgRt.anchorMax = new Vector2(0.5f, 1f);
-        barBgRt.anchoredPosition = new Vector2(0f, -66f);
-        barBgRt.sizeDelta = new Vector2(644f, 34f);
+        barBgRt.anchoredPosition = new Vector2(-22f, -66f);
+        barBgRt.sizeDelta = new Vector2(588f, 36f);
 
-        var barFill = CreateIcon("ProgressFill", barBg.transform, barFillSprite, Vector2.zero, Vector2.zero);
+        Transform fillParent = barBg.transform;
+        Vector2 fillOffMin = new Vector2(6f, 6f);
+        Vector2 fillOffMax = new Vector2(-6f, -6f);
+        if (barMaskSprite != null) {
+            var maskImg = MakeSlicedImage("FillMask", barBg.transform, barMaskSprite, Color.white);
+            maskImg.pixelsPerUnitMultiplier = 64f / 36f;
+            StretchFull(maskImg.rectTransform);
+            var mask = maskImg.gameObject.AddComponent<Mask>();
+            mask.showMaskGraphic = false;
+            fillParent = maskImg.transform;
+            fillOffMin = Vector2.zero;
+            fillOffMax = Vector2.zero;
+        }
+
+        var barFill = CreateIcon("ProgressFill", fillParent, barFillSprite, Vector2.zero, Vector2.zero);
         var barFillRt = barFill.rectTransform;
         barFillRt.anchorMin = Vector2.zero;
         barFillRt.anchorMax = Vector2.one;
-        barFillRt.offsetMin = new Vector2(6f, 6f);
-        barFillRt.offsetMax = new Vector2(-6f, -6f);
+        barFillRt.offsetMin = fillOffMin;
+        barFillRt.offsetMax = fillOffMax;
         barFill.color = UIStyleTokens.StarEarned;
         barFill.preserveAspect = false;
         if (barFillSprite != null) {
@@ -391,19 +443,20 @@ public class MainMenuUI : MonoBehaviour {
         }
         starPopupProgressFill = barFill;
 
+        // Clip notches strictly inside bar fill mask height so nothing pokes above/below rounded border (UI-20)
         var notchTrack = new GameObject("ThresholdNotches", typeof(RectTransform));
         notchTrack.layer = menuPanel.layer;
         var notchTrackRt = notchTrack.GetComponent<RectTransform>();
-        notchTrackRt.SetParent(barBg.transform, false);
+        notchTrackRt.SetParent(fillParent, false);
         notchTrackRt.anchorMin = Vector2.zero;
         notchTrackRt.anchorMax = Vector2.one;
-        notchTrackRt.offsetMin = new Vector2(6f, 4f);
-        notchTrackRt.offsetMax = new Vector2(-6f, -4f);
+        notchTrackRt.offsetMin = new Vector2(4f, 0f);
+        notchTrackRt.offsetMax = new Vector2(-4f, 0f);
 
         int maxStars = Mathf.Max(1, PlayerProfileManager.TotalCampaignWaves * CampaignBalance.MaxStars);
         for (int i = 0; i < StarMilestoneManager.Perks.Length; i++) {
             float ratio = (float)StarMilestoneManager.Perks[i].requiredStars / maxStars;
-            var notch = new GameObject($"Notch_{StarMilestoneManager.Perks[i].requiredStars}", typeof(RectTransform), typeof(Image), typeof(Outline));
+            var notch = new GameObject($"Notch_{StarMilestoneManager.Perks[i].requiredStars}", typeof(RectTransform), typeof(Image));
             notch.layer = menuPanel.layer;
             var nRt = notch.GetComponent<RectTransform>();
             nRt.SetParent(notchTrackRt, false);
@@ -411,13 +464,10 @@ public class MainMenuUI : MonoBehaviour {
             nRt.anchorMax = new Vector2(ratio, 1f);
             nRt.pivot = new Vector2(0.5f, 0.5f);
             nRt.anchoredPosition = Vector2.zero;
-            nRt.sizeDelta = new Vector2(4f, 4f);
+            nRt.sizeDelta = new Vector2(3f, 0f);
             var nImg = notch.GetComponent<Image>();
-            nImg.color = UIStyleTokens.ParchmentFill;
+            nImg.color = UIStyleTokens.OutlineEspresso;
             nImg.raycastTarget = false;
-            var nOl = notch.GetComponent<Outline>();
-            nOl.effectColor = UIStyleTokens.OutlineEspresso;
-            nOl.effectDistance = new Vector2(1.5f, -1.5f);
         }
 
         // 5 rounded 9-slice rows matching ScoutWell / card frame style
@@ -528,7 +578,7 @@ public class MainMenuUI : MonoBehaviour {
         var rt = pill.rectTransform;
         rt.anchorMin = new Vector2(0.5f, 0.5f);
         rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(0f, -320f);
+        rt.anchoredPosition = new Vector2(0f, -328f);
         rt.sizeDelta = new Vector2(376f, 48f);
 
         nextUnlockTeaserIcon = CreateIcon("TeaserIcon", pill.transform, starFilledSprite, new Vector2(28f, 0f), new Vector2(32f, 32f));
@@ -559,8 +609,8 @@ public class MainMenuUI : MonoBehaviour {
             if (teaser.isTroop && teaser.icon != null) {
                 nextUnlockTeaserIcon.gameObject.SetActive(true);
                 nextUnlockTeaserIcon.sprite = teaser.icon;
-                // Dark silhouette for next locked troop.
-                nextUnlockTeaserIcon.color = new Color(0.15f, 0.10f, 0.08f, 0.94f);
+                // Softened slate-brown silhouette so locked troop shape stays readable (UI-14).
+                nextUnlockTeaserIcon.color = new Color32(0x4A, 0x42, 0x3A, 0xF5);
                 nextUnlockTeaserText.rectTransform.offsetMin = new Vector2(50f, 2f);
             } else if (starFilledSprite != null) {
                 nextUnlockTeaserIcon.gameObject.SetActive(true);
@@ -572,38 +622,7 @@ public class MainMenuUI : MonoBehaviour {
                 nextUnlockTeaserText.rectTransform.offsetMin = new Vector2(16f, 2f);
             }
         }
-    }
-
-    private void EnsureWave10SacrificeNote() {
-        if (wave10NoteObj != null || menuPanel == null) return;
-        TMP_FontAsset hFont = headingFont != null ? headingFont : TMP_Settings.defaultFontAsset;
-        TMP_FontAsset bFont = bodyFont != null ? bodyFont : (scoutReportText != null ? scoutReportText.font : hFont);
-
-        // Parchment well matching FOES/COUNTER well, placed cleanly to the right of WaveSelectorCard so it never overlaps ChapterRibbon or GameTitleBanner at 16:9 or 20:9.
-        var note = MakeSlicedImage("Wave10SacrificeNote", menuPanel.transform, cardFrameSprite, new Color(0.94f, 0.89f, 0.78f, 1f));
-        var rt = note.rectTransform;
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(540f, 76f);
-        rt.sizeDelta = new Vector2(304f, 154f);
-
-        var title = CreateRuntimeTMP("NoteTitle", note.transform, hFont, null, "BOSS SACRIFICE", 18f, new Color32(0xA4, 0x28, 0x20, 0xFF), TextAlignmentOptions.Center);
-        title.rectTransform.anchorMin = new Vector2(0f, 1f);
-        title.rectTransform.anchorMax = new Vector2(1f, 1f);
-        title.rectTransform.anchoredPosition = new Vector2(0f, -24f);
-        title.rectTransform.sizeDelta = new Vector2(-24f, 28f);
-
-        wave10NoteText = CreateRuntimeTMP("Text", note.transform, bFont, parchmentMat, CampaignBalance.Wave10SacrificeScoutNote, 14f, UIStyleTokens.InkEspresso, TextAlignmentOptions.Center);
-        wave10NoteText.rectTransform.anchorMin = Vector2.zero;
-        wave10NoteText.rectTransform.anchorMax = Vector2.one;
-        wave10NoteText.rectTransform.offsetMin = new Vector2(16f, 14f);
-        wave10NoteText.rectTransform.offsetMax = new Vector2(-16f, -42f);
-        wave10NoteText.textWrappingMode = TextWrappingModes.Normal;
-        wave10NoteText.enableAutoSizing = true;
-        wave10NoteText.fontSizeMin = 11.5f;
-        wave10NoteText.fontSizeMax = 14.5f;
-        wave10NoteObj = note.gameObject;
-        note.gameObject.SetActive(false);
+        UpdateNextUnlockTeaserVisibility();
     }
 
     private Image MakeSlicedImage(string name, Transform parent, Sprite sprite, Color color) {
@@ -691,7 +710,13 @@ public class MainMenuUI : MonoBehaviour {
         };
 
         if (bossWaveBadgeObject != null) bossWaveBadgeObject.SetActive(isBossWave);
-        if (selectedWaveText != null) selectedWaveText.text = $"WAVE {selectedWave}";
+        if (selectedWaveText != null) {
+            selectedWaveText.text = $"WAVE {selectedWave}";
+            selectedWaveText.ForceMeshUpdate(true);
+            if (selectedWaveText.transform.parent is RectTransform titleRowRt) {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(titleRowRt);
+            }
+        }
         if (chapterLabelText != null) chapterLabelText.text = chapterName;
         if (battleButtonBg != null && normalBattleSprite != null && bossBattleSprite != null) {
             battleButtonBg.sprite = isBossWave ? bossBattleSprite : normalBattleSprite;
@@ -713,14 +738,8 @@ public class MainMenuUI : MonoBehaviour {
 
         if (removeAdsButton != null && monetizationManager != null) {
             bool purchased = monetizationManager.IsRemoveAdsPurchased;
+            removeAdsButton.gameObject.SetActive(!purchased);
             removeAdsButton.interactable = !purchased;
-            if (removeAdsButtonIcon != null) {
-                removeAdsButtonIcon.color = purchased ? new Color(1f, 1f, 1f, 0.42f) : Color.white;
-            }
-            Image rmBg = removeAdsButton.GetComponent<Image>();
-            if (rmBg != null) {
-                rmBg.color = purchased ? new Color(0.75f, 0.75f, 0.75f, 0.55f) : Color.white;
-            }
         }
     }
 
@@ -783,12 +802,6 @@ public class MainMenuUI : MonoBehaviour {
             scoutReportText.overflowMode = TextOverflowModes.Overflow;
             scoutReportText.text = data != null ? CampaignBalance.BuildScoutWellCaption(data, isBossWave) : string.Empty;
         }
-        if (selectedWave == 10) {
-            EnsureWave10SacrificeNote();
-        }
-        if (wave10NoteObj != null) {
-            wave10NoteObj.SetActive(selectedWave == 10);
-        }
 
         RefreshVisualScoutRows(data, showCounter);
         RefreshBossShieldScoutRow(isBossWave);
@@ -839,16 +852,29 @@ public class MainMenuUI : MonoBehaviour {
             }
 
             float px = 166f;
+            int shownTroops = 0;
+            int totalMatches = 0;
             if (profileManager != null) {
-                foreach (var td in profileManager.GetTroopsSortedByUnlockOrder()) {
+                var sorted = profileManager.GetTroopsSortedByUnlockOrder();
+                foreach (var td in sorted) {
                     if (td == null || td.DamageType != phase.breakType || !profileManager.IsTroopUnlocked(td.TroopName) || td.TroopIcon == null) continue;
-                    if (px > 246f) break;
-                    var img = CreateIcon($"T_{td.TroopName}", rowGo.transform, td.TroopIcon, Vector2.zero, new Vector2(36f, 36f));
+                    totalMatches++;
+                    if (shownTroops >= 3) continue;
+                    var img = CreateIcon($"T_{td.TroopName}", rowGo.transform, td.TroopIcon, Vector2.zero, new Vector2(34f, 34f));
                     img.rectTransform.anchorMin = new Vector2(0f, 0.5f);
                     img.rectTransform.anchorMax = new Vector2(0f, 0.5f);
                     img.rectTransform.pivot = new Vector2(0f, 0.5f);
                     img.rectTransform.anchoredPosition = new Vector2(px, 0f);
-                    px += 38f;
+                    px += 35f;
+                    shownTroops++;
+                }
+                if (totalMatches > shownTroops) {
+                    var more = CreateRuntimeTMP("More", rowGo.transform, hFont, null, $"+{totalMatches - shownTroops}", 13f, UIStyleTokens.InkMuted, TextAlignmentOptions.Left);
+                    more.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+                    more.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+                    more.rectTransform.pivot = new Vector2(0f, 0.5f);
+                    more.rectTransform.anchoredPosition = new Vector2(px + 2f, 0f);
+                    more.rectTransform.sizeDelta = new Vector2(30f, 24f);
                 }
             }
         }
@@ -862,14 +888,27 @@ public class MainMenuUI : MonoBehaviour {
         var rt = card.rectTransform;
         rt.anchorMin = new Vector2(0.5f, 0.5f);
         rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(540f, -96f);
-        rt.sizeDelta = new Vector2(304f, 148f);
+        // Align consistently with a 24px gutter right of WaveSelectorCard (half-width 360 + 24 + half 152 = 536) (UI-10).
+        rt.anchoredPosition = new Vector2(536f, 44f);
+        rt.sizeDelta = new Vector2(304f, 158f);
 
-        var title = CreateRuntimeTMP("Title", card.transform, hFont, null, "BOSS SHIELDS (ORDER)", 16f, new Color32(0xA4, 0x28, 0x20, 0xFF), TextAlignmentOptions.Center);
+        var title = CreateRuntimeTMP("Title", card.transform, hFont, null, "BOSS SHIELDS (ORDER)", 16f, new Color32(0x8F, 0x1D, 0x17, 0xFF), TextAlignmentOptions.Center);
         title.rectTransform.anchorMin = new Vector2(0f, 1f);
         title.rectTransform.anchorMax = new Vector2(1f, 1f);
         title.rectTransform.anchoredPosition = new Vector2(0f, -22f);
         title.rectTransform.sizeDelta = new Vector2(-16f, 26f);
+
+        var divGo = new GameObject("Divider", typeof(RectTransform), typeof(Image));
+        divGo.layer = menuPanel.layer;
+        var dRt = divGo.GetComponent<RectTransform>();
+        dRt.SetParent(card.transform, false);
+        dRt.anchorMin = new Vector2(0f, 1f);
+        dRt.anchorMax = new Vector2(1f, 1f);
+        dRt.anchoredPosition = new Vector2(0f, -38f);
+        dRt.sizeDelta = new Vector2(-28f, 2f);
+        var dImg = divGo.GetComponent<Image>();
+        dImg.color = new Color32(0x5E, 0x45, 0x33, 0x55);
+        dImg.raycastTarget = false;
 
         var rootGo = new GameObject("Rows", typeof(RectTransform), typeof(VerticalLayoutGroup));
         rootGo.layer = menuPanel.layer;
@@ -918,6 +957,45 @@ public class MainMenuUI : MonoBehaviour {
             if (foeCountTexts != null && i < foeCountTexts.Length && foeCountTexts[i] != null) {
                 foeCountTexts[i].gameObject.SetActive(has);
                 if (has) foeCountTexts[i].text = $"×{counts[order[i]]}";
+                // Toggle pill backing sibling if added by UI-09 setup
+                var pill = foeCountTexts[i].transform.parent != null ? foeCountTexts[i].transform.parent.Find($"CountPill_{i}") : null;
+                if (pill != null) pill.gameObject.SetActive(has);
+            }
+        }
+        // Show "+N" overflow chip when wave has >3 distinct enemy types (UI-09).
+        if (foeThumbImages.Length > 0 && foeThumbImages[0] != null) {
+            Transform scoutWell = foeThumbImages[0].transform.parent;
+            if (scoutWell != null) {
+                int extraTypes = order.Count - foeThumbImages.Length;
+                Transform moreChip = scoutWell.Find("FoeMoreChip");
+                if (extraTypes > 0) {
+                    if (moreChip == null) {
+                        TMP_FontAsset hFont = headingFont != null ? headingFont : TMP_Settings.defaultFontAsset;
+                        var chipGo = new GameObject("FoeMoreChip", typeof(RectTransform), typeof(Image));
+                        chipGo.layer = scoutWell.gameObject.layer;
+                        var cRt = chipGo.GetComponent<RectTransform>();
+                        cRt.SetParent(scoutWell, false);
+                        cRt.anchorMin = new Vector2(0.5f, 0.5f);
+                        cRt.anchorMax = new Vector2(0.5f, 0.5f);
+                        cRt.anchoredPosition = new Vector2(-46f, 22f);
+                        cRt.sizeDelta = new Vector2(32f, 22f);
+                        var cImg = chipGo.GetComponent<Image>();
+                        cImg.sprite = pillSprite;
+                        cImg.type = pillSprite != null && pillSprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+                        cImg.pixelsPerUnitMultiplier = 2.4f;
+                        cImg.color = UIStyleTokens.OutlineEspresso;
+                        cImg.raycastTarget = false;
+                        var mTmp = CreateRuntimeTMP("Txt", chipGo.transform, hFont, null, $"+{extraTypes}", 13f, UIStyleTokens.HeaderTextGold, TextAlignmentOptions.Center);
+                        StretchFull(mTmp.rectTransform);
+                        moreChip = chipGo.transform;
+                    } else {
+                        var mTmp = moreChip.GetComponentInChildren<TextMeshProUGUI>();
+                        if (mTmp != null) mTmp.text = $"+{extraTypes}";
+                    }
+                    moreChip.gameObject.SetActive(true);
+                } else if (moreChip != null) {
+                    moreChip.gameObject.SetActive(false);
+                }
             }
         }
 

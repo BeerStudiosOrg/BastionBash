@@ -160,9 +160,9 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
             if (!shieldPulseOutline.gameObject.activeSelf) shieldPulseOutline.gameObject.SetActive(true);
             shieldPulsePhase += Time.unscaledDeltaTime * 6.5f;
             float s = 0.5f + 0.5f * Mathf.Sin(shieldPulsePhase);
-            Color bc = UIStyleTokens.BadgeColor(shieldMatchType);
-            shieldPulseOutline.color = new Color(bc.r, bc.g, bc.b, Mathf.Lerp(0.72f, 1f, s));
-            shieldPulseOutline.transform.localScale = Vector3.one * Mathf.Lerp(1.00f, 1.055f, s);
+            Color bc = UIStyleTokens.ShieldVfxColor(shieldMatchType);
+            shieldPulseOutline.color = new Color(bc.r, bc.g, bc.b, Mathf.Lerp(0.76f, 1f, s));
+            shieldPulseOutline.transform.localScale = Vector3.one * Mathf.Lerp(1.00f, 1.022f, s);
         }
     }
 
@@ -198,8 +198,10 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
         bool canAfford = currentEnergy >= myData.Cost;
         energyChargeWipe.enabled = !canAfford;
         if (!canAfford) {
+            // Keep charge indicator soft/translucent so troop faces remain clearly visible while charging (UI-32).
             float progress = myData.Cost > 0 ? Mathf.Clamp01(exactEnergy / myData.Cost) : 1f;
-            energyChargeWipe.fillAmount = 1f - progress; // Dark veil recedes from bottom upward as energy charges.
+            energyChargeWipe.fillAmount = 1f - progress;
+            energyChargeWipe.color = new Color(0.10f, 0.14f, 0.18f, 0.34f);
         }
     }
 

@@ -59,6 +59,7 @@ public class HowToPlayUI : MonoBehaviour, IBeginDragHandler, IEndDragHandler {
     public bool IsOpen => panel != null && panel.activeInHierarchy;
     public int CurrentSlide => currentSlide;
     public int SlideCount => slides != null ? slides.Length : 0;
+    public event Action Opened;
     public event Action Closed;
 
     private void Awake() {
@@ -85,6 +86,7 @@ public class HowToPlayUI : MonoBehaviour, IBeginDragHandler, IEndDragHandler {
         ShowSlide(0);
         panel.SetActive(true);
         panel.transform.SetAsLastSibling();
+        Opened?.Invoke();
     }
 
     public void ShowSlide(int index) {
@@ -111,11 +113,26 @@ public class HowToPlayUI : MonoBehaviour, IBeginDragHandler, IEndDragHandler {
             stepCounterText.text = $"{currentSlide + 1} / {slides.Length}";
         }
         if (prevButton != null) {
-            prevButton.interactable = currentSlide > 0;
+            bool canPrev = currentSlide > 0;
+            prevButton.interactable = canPrev;
+            var prevLbl = prevButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (prevLbl != null) {
+                Color c = prevLbl.color;
+                c.a = canPrev ? 1f : 0.52f;
+                prevLbl.color = c;
+            }
+            var prevArr = prevButton.transform.Find("ArrowIcon")?.GetComponent<Image>();
+            if (prevArr != null) {
+                Color ac = prevArr.color;
+                ac.a = canPrev ? 1f : 0.45f;
+                prevArr.color = ac;
+            }
         }
         if (nextButtonText != null) {
             bool isLast = currentSlide >= slides.Length - 1;
-            nextButtonText.text = isLast ? "PLAY!" : "NEXT >";
+            var nextArr = nextButton != null ? nextButton.transform.Find("ArrowIcon") : null;
+            nextButtonText.text = isLast ? "PLAY!" : (nextArr != null ? "NEXT" : "NEXT >");
+            if (nextArr != null) nextArr.gameObject.SetActive(!isLast);
         }
     }
 

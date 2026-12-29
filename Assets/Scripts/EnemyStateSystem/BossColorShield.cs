@@ -17,6 +17,7 @@ public class BossColorShield : MonoBehaviour {
     [SerializeField] private Sprite shieldFillSprite;
     [SerializeField] private Sprite shieldRimSprite;
     [SerializeField] private Sprite shieldOutlineSprite;
+    [SerializeField] private Sprite shieldGlossSprite;
     [SerializeField] private Sprite stunStarsSprite;
     [SerializeField] private Sprite barBgSprite;
     [SerializeField] private Sprite barFillSprite;
@@ -58,12 +59,16 @@ public class BossColorShield : MonoBehaviour {
     private bool initialReminderSent;
     private bool battlePlaying = true;
     private float bobPhase;
+    private float pulsePhase;
+    private float hitFlashRemaining;
     private MonetizationManager cachedMonetization;
 
-    // Runtime visual nodes (pure SpriteRenderers + flat world-space countdown pill, zero particles/glow/gradients)
+    // Runtime visual nodes (chunky #1A1A1A-outlined flat cartoon barrier + gloss arc + world-space countdown pill)
     private Transform shellRoot;
     private SpriteRenderer fillSr;
     private SpriteRenderer rimSr;
+    private SpriteRenderer outlineSr;
+    private SpriteRenderer glossSr;
     private SpriteRenderer stunStarsSr;
     private Canvas countdownCanvas;
     private Image countdownPillBg;
@@ -106,10 +111,12 @@ public class BossColorShield : MonoBehaviour {
         Sprite fill, Sprite rim, Sprite outline, Sprite stunStars,
         Sprite barBg, Sprite barFill,
         Sprite bluntIcon, Sprite slashIcon, Sprite pierceIcon,
-        Vector3 shellOff, Vector2 shellSz, Vector3 overheadBarOff) {
+        Vector3 shellOff, Vector2 shellSz, Vector3 overheadBarOff,
+        Sprite gloss = null) {
         shieldFillSprite = fill;
         shieldRimSprite = rim;
         shieldOutlineSprite = outline;
+        if (gloss != null) shieldGlossSprite = gloss;
         stunStarsSprite = stunStars;
         barBgSprite = barBg;
         barFillSprite = barFill;
@@ -145,10 +152,14 @@ public class BossColorShield : MonoBehaviour {
 
     private void HandleGameStateChanged(GameStateChangedEvent evt) {
         battlePlaying = evt.state == GameState.WavePlaying;
-        if (evt.state == GameState.MainMenu || evt.state == GameState.WaveWin || evt.state == GameState.WaveLost) {
-            if (evt.state != GameState.WaveLost) {
-                ClearVisuals();
+        if (evt.state == GameState.WavePaused) {
+            if (countdownCanvas != null) countdownCanvas.gameObject.SetActive(false);
+        } else if (evt.state == GameState.WavePlaying) {
+            if (countdownCanvas != null && IsCountdownActive) {
+                UpdateCountdownVisual(true, Mathf.Clamp(Mathf.CeilToInt(CountdownSecondsRemaining), 1, 10));
             }
+        } else if (evt.state == GameState.MainMenu || evt.state == GameState.WaveWin) {
+            ClearVisuals();
         }
     }
 
@@ -224,6 +235,7 @@ public class BossColorShield : MonoBehaviour {
         if (shieldActive) {
             if (!hasDamageType || damageType != activeType) {
                 blockedByShield = true;
+                hitFlashRemaining = 0.12f;
                 if (blockedFeedbackCooldown <= 0f) {
                     blockedFeedbackCooldown = CampaignBalance.BossShieldBlockedFeedbackCooldown;
                     EventBus.Publish(new BossShieldHitBlockedEvent {
@@ -237,6 +249,7 @@ public class BossColorShield : MonoBehaviour {
             // Matching type damages shield using RAW damage (no armor multiplier) and resets stalemate timer!
             int dmgToShield = Mathf.Max(1, rawDamage);
             shieldHp = Mathf.Max(0, shieldHp - dmgToShield);
+            hitFlashRemaining = 0.12f;
             noProgressTimer = 0f;
             ResetStalemateTimer();
             initialReminderSent = false;
@@ -256,7 +269,8 @@ public class BossColorShield : MonoBehaviour {
                     justActivated = false,
                     justBroken = true,
                     waveNumber = waveNumber,
-                    bossName = bossDisplayName
+                    bossName = bossDisplayName,
+                    worldPosition = transform.position + shellOffset
                 });
             } else {
                 UpdateVisualState();
@@ -268,7 +282,8 @@ public class BossColorShield : MonoBehaviour {
                     justActivated = false,
                     justBroken = false,
                     waveNumber = waveNumber,
-                    bossName = bossDisplayName
+                    bossName = bossDisplayName,
+                    worldPosition = transform.position + shellOffset
                 });
             }
             return 0; // Boss HP cannot drop on shield-break hit either.
@@ -327,7 +342,8 @@ public class BossColorShield : MonoBehaviour {
             justActivated = true,
             justBroken = false,
             waveNumber = waveNumber,
-            bossName = bossDisplayName
+            bossName = bossDisplayName,
+            worldPosition = transform.position + shellOffset
         });
     }
 
@@ -358,6 +374,18 @@ public class BossColorShield : MonoBehaviour {
         }
 
         if (shieldActive) {
+            pulsePhase += dt * 3.8f;
+            if (shellRoot != null) {
+                float breathe = 1f + 0.025f * Mathf.Sin(pulsePhase);
+                shellRoot.localScale = new Vector3(shellScale.x * breathe, shellScale.y * breathe, 1f);
+            }
+            if (hitFlashRemaining > 0f) {
+                hitFlashRemaining = Mathf.Max(0f, hitFlashRemaining - dt);
+                float flashT = hitFlashRemaining / 0.12f;
+                Color baseCol = UIStyleTokens.ShieldVfxColor(activeType);
+                if (fillSr != null) fillSr.color = Color.Lerp(new Color(baseCol.r, baseCol.g, baseCol.b, 0.22f), new Color(1f, 1f, 1f, 0.58f), flashT);
+                if (rimSr != null) rimSr.color = Color.Lerp(new Color(baseCol.r, baseCol.g, baseCol.b, 0.96f), Color.white, flashT);
+            }
             noProgressTimer += dt;
             float waitTarget = initialReminderSent
                 ? CampaignBalance.BossShieldReminderRepeatSeconds
@@ -372,7 +400,7 @@ public class BossColorShield : MonoBehaviour {
     }
 
     private void LateUpdate() {
-        // Keep stalemate countdown unflipped and safely below the top HUD across 16:9 and 20:9.
+        // Keep stalemate countdown unflipped, inside horizontal viewport edges, and below the top HUD across 16:9 and 21:9.
         if (countdownCanvas != null && countdownCanvas.gameObject.activeSelf) {
             if (countdownCanvas.transform.lossyScale.x < 0f) {
                 Vector3 s = countdownCanvas.transform.localScale;
@@ -384,12 +412,17 @@ public class BossColorShield : MonoBehaviour {
             Camera cam = Camera.main;
             if (cam != null) {
                 float zDist = Mathf.Abs(cam.transform.position.z - transform.position.z);
-                float maxCdWorldY = cam.ViewportToWorldPoint(new Vector3(0.5f, 0.78f, zDist)).y;
-                if (countdownCanvas.transform.position.y > maxCdWorldY) {
-                    Vector3 p = countdownCanvas.transform.position;
-                    p.y = maxCdWorldY;
-                    countdownCanvas.transform.position = p;
+                Vector3 p = countdownCanvas.transform.position;
+                float maxCdWorldY = cam.ViewportToWorldPoint(new Vector3(0.5f, 0.815f, zDist)).y;
+                if (p.y > maxCdWorldY) p.y = maxCdWorldY;
+
+                float halfPillWorldW = 2.05f;
+                float leftBound = cam.ViewportToWorldPoint(new Vector3(0.03f, 0.5f, zDist)).x + halfPillWorldW;
+                float rightBound = cam.ViewportToWorldPoint(new Vector3(0.97f, 0.5f, zDist)).x - halfPillWorldW;
+                if (leftBound <= rightBound) {
+                    p.x = Mathf.Clamp(p.x, leftBound, rightBound);
                 }
+                countdownCanvas.transform.position = p;
             }
         }
     }
@@ -480,15 +513,17 @@ public class BossColorShield : MonoBehaviour {
         shellGo.transform.localScale = new Vector3(shellScale.x, shellScale.y, 1f);
         shellRoot = shellGo.transform;
 
-        // Light see-through flat fill + thin crisp coloured ring matching troop outline thickness (no thick black circle).
+        // Chunky cartoon energy barrier matching Bastion Bash's #1A1A1A-outlined chibi art style
         fillSr = MakeSr("ShieldFill", shellRoot, shieldFillSprite, 28);
         rimSr = MakeSr("ShieldRim", shellRoot, shieldRimSprite, 29);
+        outlineSr = MakeSr("ShieldOutline", shellRoot, shieldOutlineSprite, 30);
+        glossSr = MakeSr("ShieldGloss", shellRoot, shieldGlossSprite, 31);
 
         stunStarsSr = MakeSr("StunStars", transform, stunStarsSprite, 49);
         stunStarsSr.transform.localPosition = barOffset + new Vector3(0f, -0.32f, -0.05f);
         stunStarsSr.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
 
-        // Flat cartoon world-space stalemate countdown above the boss shield
+        // Chunky beveled cartoon world-space stalemate countdown above the boss shield
         var cdGo = new GameObject("ShieldCountdownCanvas", typeof(RectTransform), typeof(Canvas));
         cdGo.transform.SetParent(transform, false);
         cdGo.transform.localPosition = countdownOffset;
@@ -497,7 +532,7 @@ public class BossColorShield : MonoBehaviour {
         countdownCanvas.renderMode = RenderMode.WorldSpace;
         countdownCanvas.sortingOrder = 55;
         var cdRt = cdGo.GetComponent<RectTransform>();
-        cdRt.sizeDelta = new Vector2(468f, 64f);
+        cdRt.sizeDelta = new Vector2(492f, 70f);
 
         var pillGo = new GameObject("CountdownPill", typeof(RectTransform), typeof(Image), typeof(Outline));
         pillGo.transform.SetParent(cdGo.transform, false);
@@ -512,8 +547,8 @@ public class BossColorShield : MonoBehaviour {
         countdownPillBg.color = UIStyleTokens.BadgePierce;
         countdownPillBg.raycastTarget = false;
         var ol = pillGo.GetComponent<Outline>();
-        ol.effectColor = UIStyleTokens.OutlineEspresso;
-        ol.effectDistance = new Vector2(3f, -3f);
+        ol.effectColor = new Color32(0x1A, 0x1A, 0x1A, 0xFF);
+        ol.effectDistance = new Vector2(4f, -4f);
 
         if (badgePrefab != null) {
             countdownBadge = Instantiate(badgePrefab, pillGo.transform);
@@ -554,7 +589,7 @@ public class BossColorShield : MonoBehaviour {
         if (!active) return;
         if (countdownPillBg != null) countdownPillBg.color = UIStyleTokens.BadgeColor(activeType);
         if (countdownBadge != null) countdownBadge.SetDamageType(activeType, iconOnly: false);
-        if (countdownLabel != null) countdownLabel.text = $"Break the shield!  {secondsLeft}";
+        if (countdownLabel != null) countdownLabel.text = $"Break the shield!  {secondsLeft}s";
     }
 
     private static SpriteRenderer MakeSr(string name, Transform parent, Sprite sprite, int sortOrder) {
@@ -569,8 +604,11 @@ public class BossColorShield : MonoBehaviour {
     private void UpdateVisualState() {
         if (!visualsBuilt) return;
 
-        Color c = UIStyleTokens.BadgeColor(activeType);
-        if (shellRoot != null) shellRoot.gameObject.SetActive(shieldActive);
+        Color vfxCol = UIStyleTokens.ShieldVfxColor(activeType);
+        if (shellRoot != null) {
+            shellRoot.gameObject.SetActive(shieldActive);
+            shellRoot.localScale = new Vector3(shellScale.x, shellScale.y, 1f);
+        }
         if (stunStarsSr != null) stunStarsSr.enabled = stunRemaining > 0f;
 
         if (!shieldActive) {
@@ -579,8 +617,16 @@ public class BossColorShield : MonoBehaviour {
         }
         UpdateCountdownVisual(IsCountdownActive, Mathf.Clamp(Mathf.CeilToInt(CountdownSecondsRemaining), 1, 10));
 
-        if (fillSr != null) fillSr.color = new Color(c.r, c.g, c.b, 0.16f);
-        if (rimSr != null) rimSr.color = new Color(c.r, c.g, c.b, 0.96f);
+        if (fillSr != null) fillSr.color = new Color(vfxCol.r, vfxCol.g, vfxCol.b, 0.22f);
+        if (rimSr != null) rimSr.color = new Color(vfxCol.r, vfxCol.g, vfxCol.b, 0.96f);
+        if (outlineSr != null) {
+            outlineSr.color = Color.white;
+            outlineSr.enabled = shieldOutlineSprite != null;
+        }
+        if (glossSr != null) {
+            glossSr.color = new Color(1f, 1f, 1f, 0.88f);
+            glossSr.enabled = shieldGlossSprite != null;
+        }
     }
 
     private void ClearVisuals() {
@@ -605,7 +651,8 @@ public class BossColorShield : MonoBehaviour {
             justActivated = false,
             justBroken = false,
             waveNumber = waveNumber,
-            bossName = bossDisplayName
+            bossName = bossDisplayName,
+            worldPosition = transform.position + shellOffset
         });
     }
 

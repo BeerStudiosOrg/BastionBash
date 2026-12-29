@@ -17,6 +17,7 @@ public class QuitUI : MonoBehaviour {
     [SerializeField] private BattleHUDUI battleHudUI;
     [SerializeField] private HowToPlayUI howToPlayUI;
     [SerializeField] private MainMenuUI mainMenuUI;
+    [SerializeField] private PauseUI pauseUI;
     [SerializeField] private SplashIntroController splashIntro;
 
     [Header("Controls")]
@@ -111,10 +112,20 @@ public class QuitUI : MonoBehaviour {
         }
     }
 
+    private GameObject hiddenPausePanel;
+
     public void OpenQuitDialog() {
         if (quitOverlay == null) return;
 
         bool inPausedWave = gameManager != null && gameManager.CurrentState == GameState.WavePaused;
+        if (inPausedWave) {
+            // Temporarily hide PausePanel so RESUME / EXIT GAME don't peek behind QuitPanel (UI-22).
+            var pauseGo = pauseUI != null ? pauseUI.transform.Find("SafeArea/PausePanel")?.gameObject : GameObject.Find("PausePanel");
+            if (pauseGo != null && pauseGo.activeSelf) {
+                hiddenPausePanel = pauseGo;
+                hiddenPausePanel.SetActive(false);
+            }
+        }
         if (titleText != null) {
             titleText.text = inPausedWave ? "LEAVE BATTLEFIELD?" : "EXIT GAME?";
         }
@@ -172,6 +183,10 @@ public class QuitUI : MonoBehaviour {
 
     private void HideQuitDialogSilently() {
         if (quitOverlay != null) quitOverlay.SetActive(false);
+        if (hiddenPausePanel != null && gameManager != null && gameManager.CurrentState == GameState.WavePaused) {
+            hiddenPausePanel.SetActive(true);
+        }
+        hiddenPausePanel = null;
         var es = UnityEngine.EventSystems.EventSystem.current;
         if (es != null) es.SetSelectedGameObject(null);
     }
