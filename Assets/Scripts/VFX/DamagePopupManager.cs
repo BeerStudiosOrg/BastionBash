@@ -118,6 +118,7 @@ public class DamagePopupManager : MonoBehaviour {
         tmp.fontStyle = FontStyles.Bold;
         tmp.sortingOrder = 500;
         tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        tmp.raycastTarget = false;
 
         var rect = tmp.rectTransform;
         rect.sizeDelta = new Vector2(3.4f, 1.3f);

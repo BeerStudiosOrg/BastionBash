@@ -37,6 +37,9 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
     private bool shieldMatchActive;
     private DamageType shieldMatchType;
     private float shieldPulsePhase;
+    private bool chargeWipeStateInitialized;
+    private bool lastChargeWipeEnabled;
+    private float lastChargeWipeFill = -1f;
 
     private void Awake() {
         if (myButton == null) myButton = GetComponent<Button>();
@@ -86,6 +89,8 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
         exactEnergy = initialWholeEnergy;
         wasAffordable = false;
         glowFlashTimer = 0f;
+        chargeWipeStateInitialized = false;
+        lastChargeWipeFill = -1f;
 
         if (myData == null) return;
 
@@ -196,12 +201,24 @@ public class TroopButton : MonoBehaviour, IPointerClickHandler {
     private void UpdateChargeWipe() {
         if (energyChargeWipe == null || myData == null) return;
         bool canAfford = currentEnergy >= myData.Cost;
-        energyChargeWipe.enabled = !canAfford;
-        if (!canAfford) {
-            // Keep charge indicator soft/translucent so troop faces remain clearly visible while charging (UI-32).
+        bool wantEnabled = !canAfford;
+        if (!chargeWipeStateInitialized || lastChargeWipeEnabled != wantEnabled) {
+            chargeWipeStateInitialized = true;
+            lastChargeWipeEnabled = wantEnabled;
+            energyChargeWipe.enabled = wantEnabled;
+            if (wantEnabled) {
+                // Keep charge indicator soft/translucent so troop faces remain clearly visible while charging (UI-32).
+                energyChargeWipe.color = new Color(0.10f, 0.14f, 0.18f, 0.34f);
+            }
+            lastChargeWipeFill = -1f;
+        }
+        if (wantEnabled) {
             float progress = myData.Cost > 0 ? Mathf.Clamp01(exactEnergy / myData.Cost) : 1f;
-            energyChargeWipe.fillAmount = 1f - progress;
-            energyChargeWipe.color = new Color(0.10f, 0.14f, 0.18f, 0.34f);
+            float fill = 1f - progress;
+            if (Mathf.Abs(fill - lastChargeWipeFill) > 0.001f) {
+                lastChargeWipeFill = fill;
+                energyChargeWipe.fillAmount = fill;
+            }
         }
     }
 

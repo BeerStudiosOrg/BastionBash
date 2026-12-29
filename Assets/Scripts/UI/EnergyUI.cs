@@ -24,6 +24,9 @@ public class EnergyUI : MonoBehaviour {
     private bool isBattleActive;
     private bool hasReceivedStateEvent;
     private float smoothFill;
+    private float lastWrittenFill = -1f;
+    private bool lastBoostVisible;
+    private float lastBoostAlpha = -1f;
     private CanvasGroup containerCanvasGroup;
     private CanvasGroup boostCanvasGroup;
     private Vector3 baseContainerScale = Vector3.one;
@@ -81,6 +84,7 @@ public class EnergyUI : MonoBehaviour {
             lastDisplayedWhole = -1;
             if (battleManager != null && battleManager.MaxEnergy > 0) {
                 smoothFill = battleManager.currentEnergy / battleManager.MaxEnergy;
+                lastWrittenFill = smoothFill;
                 if (fillBar != null) fillBar.fillAmount = smoothFill;
             }
             RefreshBoostButton();
@@ -92,22 +96,32 @@ public class EnergyUI : MonoBehaviour {
 
         if (fillBar != null && battleManager.MaxEnergy > 0) {
             float target = Mathf.Clamp01(battleManager.currentEnergy / battleManager.MaxEnergy);
-            smoothFill = Mathf.Lerp(smoothFill, target, 1f - Mathf.Exp(-16f * Time.unscaledDeltaTime));
-            fillBar.fillAmount = smoothFill;
+            if (Mathf.Abs(smoothFill - target) > 0.0005f) {
+                smoothFill = Mathf.Lerp(smoothFill, target, 1f - Mathf.Exp(-16f * Time.unscaledDeltaTime));
+                if (Mathf.Abs(smoothFill - target) <= 0.0005f) smoothFill = target;
+            }
+            if (Mathf.Abs(smoothFill - lastWrittenFill) > 0.0005f) {
+                lastWrittenFill = smoothFill;
+                fillBar.fillAmount = smoothFill;
+            }
         }
 
         if (energyBoostButton != null && battleManager.MaxEnergy > 0) {
             bool available = monetizationManager != null && monetizationManager.CanUseRewardedEnergy;
             bool lowEnergy = (battleManager.currentEnergy / battleManager.MaxEnergy) < 0.30f;
             bool showBoost = available;
-            if (energyBoostButton.gameObject.activeSelf != showBoost) {
+            if (energyBoostButton.gameObject.activeSelf != showBoost || showBoost != lastBoostVisible) {
+                lastBoostVisible = showBoost;
                 energyBoostButton.gameObject.SetActive(showBoost);
             }
-            if (energyBoostPulse != null) {
-                energyBoostPulse.enabled = showBoost && lowEnergy;
+            bool wantPulse = showBoost && lowEnergy;
+            if (energyBoostPulse != null && energyBoostPulse.enabled != wantPulse) {
+                energyBoostPulse.enabled = wantPulse;
             }
-            if (boostCanvasGroup != null) {
-                boostCanvasGroup.alpha = lowEnergy ? 1f : 0.82f;
+            float wantAlpha = lowEnergy ? 1f : 0.82f;
+            if (boostCanvasGroup != null && Mathf.Abs(wantAlpha - lastBoostAlpha) > 0.001f) {
+                lastBoostAlpha = wantAlpha;
+                boostCanvasGroup.alpha = wantAlpha;
             }
         }
 
