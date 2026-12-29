@@ -52,8 +52,26 @@ sysinfo.txt
 # Builds & packages
 *.apk
 *.aab
+*symbols.zip
 *.unitypackage
 *.app
+
+# Security, signing keys & secrets (NEVER commit)
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+.env
+.env.*
+*secret*
+*credentials*
+
+# Local AI / agent tooling scratch folders
+.agent/
+.gemini/
+.antigravity/
+.claude/
 
 # Crashlytics generated file
 crashlytics-build.properties
