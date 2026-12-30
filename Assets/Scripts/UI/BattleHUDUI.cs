@@ -75,6 +75,10 @@ public class BattleHUDUI : MonoBehaviour {
     public bool IsShieldTutorialOpen => firstShieldCardOverlay != null && firstShieldCardOverlay.activeInHierarchy;
     private float preTutorialTimeScale = 1f;
     private bool pausedForShieldTutorial;
+    private DamageType? activeShieldTutorialType;
+    private DamageType? pendingShieldTutorialType;
+    private MonetizationManager cachedMonetization;
+    private bool monetizationSearched;
     private Coroutine shieldReminderCoroutine;
     private int lastTimerWhole = -1;
     private float activeParSeconds = 45f;
@@ -202,6 +206,11 @@ public class BattleHUDUI : MonoBehaviour {
             enemyCave.HealthComponent.OnHealthChanged.RemoveListener(UpdateEnemyCaveHp);
         }
         UnsubscribeBossHealth();
+        if (IsShieldTutorialOpen || pausedForShieldTutorial) {
+            pendingShieldTutorialType = null;
+            activeShieldTutorialType = null;
+            CloseShieldTutorialSilently(restoreTimeScale: true);
+        }
     }
 
     private void Start() {
@@ -210,7 +219,7 @@ public class BattleHUDUI : MonoBehaviour {
                 (gameManager.CurrentState == GameState.WavePlaying || gameManager.CurrentState == GameState.WavePaused);
             if (hudContainer != null) hudContainer.SetActive(visible);
         }
-        SetHudInteractable(gameManager != null && gameManager.CurrentState == GameState.WavePlaying);
+        SetHudInteractable(gameManager != null && gameManager.CurrentState == GameState.WavePlaying && !IsShieldTutorialOpen && !pausedForShieldTutorial);
         RefreshControlLabels();
     }
 
@@ -259,8 +268,20 @@ public class BattleHUDUI : MonoBehaviour {
             shieldReminderBanner.SetActive(false);
         }
         if (evt.justActivated && profileManager != null && !profileManager.BossShieldTutorialSeen) {
-            ShowFirstShieldTutorial(evt.requiredType);
+            if ((gameManager != null && gameManager.CurrentState != GameState.WavePlaying) || IsFullscreenAdActive()) {
+                pendingShieldTutorialType = evt.requiredType;
+            } else {
+                ShowFirstShieldTutorial(evt.requiredType);
+            }
         }
+    }
+
+    private bool IsFullscreenAdActive() {
+        if (!monetizationSearched && cachedMonetization == null) {
+            monetizationSearched = true;
+            cachedMonetization = FindAnyObjectByType<MonetizationManager>();
+        }
+        return cachedMonetization != null && cachedMonetization.IsFullscreenAdActive;
     }
 
     private void HandleBossShieldReminder(BossShieldReminderEvent evt) {
@@ -281,6 +302,8 @@ public class BattleHUDUI : MonoBehaviour {
 
     private void ShowFirstShieldTutorial(DamageType requiredType) {
         if (firstShieldCardOverlay == null) return;
+        pendingShieldTutorialType = null;
+        activeShieldTutorialType = requiredType;
         string colorName = CampaignBalance.ShieldColorName(requiredType);
         string typeName = CampaignBalance.ShieldTypeFullName(requiredType);
         if (firstShieldCardText != null) {
@@ -307,26 +330,43 @@ public class BattleHUDUI : MonoBehaviour {
             }
         }
         if (!pausedForShieldTutorial) {
-            preTutorialTimeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
+            preTutorialTimeScale = Time.timeScale > 0f
+                ? Time.timeScale
+                : (gameManager != null ? gameManager.BattleSpeedMultiplier : 1f);
             pausedForShieldTutorial = true;
-            Time.timeScale = 0f;
-            if (gameManager != null && gameManager.CurrentState == GameState.WavePlaying) {
-                SetHudInteractable(false);
-            }
         }
+        Time.timeScale = 0f;
+        SetHudInteractable(false);
         firstShieldCardOverlay.SetActive(true);
         firstShieldCardOverlay.transform.SetAsLastSibling();
     }
 
     public void DismissShieldTutorial() {
+        if (!IsShieldTutorialOpen && !pausedForShieldTutorial) return;
+        EventBus.Publish(new UIClickEvent());
+        pendingShieldTutorialType = null;
+        activeShieldTutorialType = null;
         if (firstShieldCardOverlay != null) firstShieldCardOverlay.SetActive(false);
         profileManager?.MarkBossShieldTutorialSeen();
-        if (pausedForShieldTutorial) {
+        RestoreAfterShieldTutorial();
+    }
+
+    private void CloseShieldTutorialSilently(bool restoreTimeScale) {
+        if (firstShieldCardOverlay != null) firstShieldCardOverlay.SetActive(false);
+        if (restoreTimeScale) {
+            RestoreAfterShieldTutorial();
+        } else {
             pausedForShieldTutorial = false;
-            if (gameManager == null || gameManager.CurrentState == GameState.WavePlaying) {
-                Time.timeScale = preTutorialTimeScale;
-                SetHudInteractable(true);
-            }
+        }
+    }
+
+    private void RestoreAfterShieldTutorial() {
+        if (!pausedForShieldTutorial) return;
+        pausedForShieldTutorial = false;
+        if ((gameManager == null || gameManager.CurrentState == GameState.WavePlaying) && !IsFullscreenAdActive()) {
+            float targetScale = gameManager != null ? gameManager.BattleSpeedMultiplier : preTutorialTimeScale;
+            Time.timeScale = targetScale > 0f ? targetScale : 1f;
+            SetHudInteractable(true);
         }
     }
 
@@ -363,8 +403,26 @@ public class BattleHUDUI : MonoBehaviour {
         hasReceivedStateEvent = true;
         bool visible = evt.state == GameState.WavePlaying || evt.state == GameState.WavePaused;
         if (hudContainer != null) hudContainer.SetActive(visible);
-        SetHudInteractable(evt.state == GameState.WavePlaying);
-        if (!visible) {
+
+        if (evt.state == GameState.WavePlaying) {
+            if (pendingShieldTutorialType.HasValue && profileManager != null && !profileManager.BossShieldTutorialSeen && !IsFullscreenAdActive()) {
+                ShowFirstShieldTutorial(pendingShieldTutorialType.Value);
+            } else if (IsShieldTutorialOpen || pausedForShieldTutorial) {
+                Time.timeScale = 0f;
+                SetHudInteractable(false);
+            } else {
+                SetHudInteractable(true);
+            }
+        } else if (evt.state == GameState.WavePaused) {
+            SetHudInteractable(false);
+            if (IsShieldTutorialOpen || pausedForShieldTutorial) {
+                if (activeShieldTutorialType.HasValue) {
+                    pendingShieldTutorialType = activeShieldTutorialType.Value;
+                }
+                CloseShieldTutorialSilently(restoreTimeScale: false);
+            }
+        } else {
+            SetHudInteractable(false);
             if (alertCoroutine != null) {
                 StopCoroutine(alertCoroutine);
                 alertCoroutine = null;
@@ -377,7 +435,9 @@ public class BattleHUDUI : MonoBehaviour {
             if (bossIntroBannerObject != null) bossIntroBannerObject.SetActive(false);
             if (bossShieldHudRow != null) bossShieldHudRow.SetActive(false);
             if (shieldReminderBanner != null) shieldReminderBanner.SetActive(false);
-            if (IsShieldTutorialOpen) DismissShieldTutorial();
+            pendingShieldTutorialType = null;
+            activeShieldTutorialType = null;
+            CloseShieldTutorialSilently(restoreTimeScale: false);
         }
         RefreshControlLabels();
     }
@@ -431,6 +491,11 @@ public class BattleHUDUI : MonoBehaviour {
         activeParSeconds = CampaignBalance.GetParSeconds(evt.waveNumber);
         if (bossShieldHudRow != null) bossShieldHudRow.SetActive(false);
         if (shieldReminderBanner != null) shieldReminderBanner.SetActive(false);
+        pendingShieldTutorialType = null;
+        activeShieldTutorialType = null;
+        if (IsShieldTutorialOpen || pausedForShieldTutorial) {
+            CloseShieldTutorialSilently(restoreTimeScale: true);
+        }
         if (waveProgressFill != null) waveProgressFill.fillAmount = 0f;
         progressRefreshTimer = 0f;
         RefreshTimerParDisplay();
